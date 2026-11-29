@@ -344,6 +344,41 @@ object VoiceCleaner {
     return out
   }
 
+  /**
+   * Recupera el brillo que RNNoise recorta: coge las altas de [source] (la toma sin RNNoise) y las
+   * añade a [clean] solo donde la versión limpia tiene voz. Así no se devuelve el suelo de ruido de
+   * los silencios. Filtro paso alto de un polo, sin FFT ni librerías nuevas.
+   */
+  fun restoreHighs(
+    clean: FloatArray,
+    source: FloatArray,
+    sr: Int,
+    cutoffHz: Float = 3500f,
+    gain: Float = 0.4f,
+  ): FloatArray {
+    if (clean.isEmpty()) return clean
+    val n = min(clean.size, source.size)
+    val out = clean.copyOf()
+    val a = (1.0 / (1.0 + 2.0 * PI * cutoffHz / sr)).toFloat()
+    val rms = frameRms(clean, sr)
+    val thr = max(speechThreshold(rms), 1e-5f)
+    val frame = frameLen(sr)
+    var prevIn = 0f
+    var prevHigh = 0f
+    var gate = 0f
+    for (i in 0 until n) {
+      val x = source[i]
+      val high = a * (prevHigh + x - prevIn)
+      prevIn = x
+      prevHigh = high
+      val f = i / frame
+      val target = if (f < rms.size) ((rms[f] - thr * 0.6f) / (thr * 0.6f)).coerceIn(0f, 1f) else 0f
+      gate += (target - gate) * 0.01f // suavizado de ~4 ms para evitar chasquidos
+      out[i] = (out[i] + high * gain * gate).coerceIn(-0.97f, 0.97f)
+    }
+    return out
+  }
+
   /** Volumen de la voz a ~-20 dBFS (RMS) y límite suave de picos; con fundido de 10 ms. */
   fun normalize(x: FloatArray, sr: Int): FloatArray {
     if (x.isEmpty()) return x

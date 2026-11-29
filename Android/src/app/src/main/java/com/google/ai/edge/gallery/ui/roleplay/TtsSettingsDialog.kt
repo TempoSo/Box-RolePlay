@@ -275,7 +275,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
                         steps = t
                         t.toIntOrNull()?.let { store.setNumSteps(it) }
                     },
-                    label = { Text("Pasos (1-10: menos = más rápido, más = mejor calidad)") },
+                    label = { Text("Pasos (1-10: 5 recomendado, 10 máxima calidad)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),

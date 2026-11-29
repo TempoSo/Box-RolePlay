@@ -160,11 +160,15 @@ private fun buildAnalysis(
   val cleanDenoised = denoised?.takeIf { it.applied }
   val referenceNotes =
     fx.notes +
-      (if (cleanDenoised != null) listOf("Referencia con RNNoise: reduce el ruido que Pocket TTS clonaría.") else emptyList())
+      (if (cleanDenoised != null)
+        listOf("Referencia con RNNoise y altas recuperadas de la toma original (solo donde hay voz).")
+      else emptyList())
   // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
   val reference =
     VoiceCleaner.clean(
-      cleanDenoised?.samples ?: fx.samples,
+      if (cleanDenoised != null)
+        VoiceCleaner.restoreHighs(cleanDenoised.samples, fx.samples, sample.pcm.sampleRate)
+      else fx.samples,
       sample.pcm.sampleRate,
       config.maxSeconds,
       VoiceCleaner.PauseMode.NATURAL,

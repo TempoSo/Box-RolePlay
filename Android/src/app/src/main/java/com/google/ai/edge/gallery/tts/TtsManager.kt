@@ -401,8 +401,9 @@ object TtsManager {
         if (generation.get() == myGen && captured.isNotEmpty()) {
           _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)
         }
-        if (generation.get() == myGen) {
-          t.stop() // deja que termine de sonar lo ya escrito
+        if (generation.get() == myGen && totalFrames > 0) {
+          // No parar antes de tiempo: stop() congela la cola y playbackHeadPosition deja de avanzar,
+          // así que el botón «Parar» seguía activo hasta el timeout y se cortaba el final del audio.
           val deadline = System.currentTimeMillis() + (totalFrames * 1000L / sr) + 3000
           while (generation.get() == myGen && t.playbackHeadPosition < totalFrames && System.currentTimeMillis() < deadline) {
             Thread.sleep(50)

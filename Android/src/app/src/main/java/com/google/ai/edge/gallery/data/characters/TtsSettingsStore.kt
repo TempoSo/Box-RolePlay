@@ -25,10 +25,16 @@ class TtsSettingsStore(context: Context) {
 
   fun setSpeed(v: Float) = prefs.edit().putFloat("speed", v.coerceIn(0.5f, 2.0f)).apply()
 
-  /** Pasos de difusión: menos = más rápido, más = mejor calidad. */
-  fun numSteps(): Int = prefs.getInt("num_steps", 3).coerceIn(1, 10)
+  /** Pasos de difusión: menos = más rápido, más = mejor calidad. 5 es el valor de sherpa-onnx. */
+  fun numSteps(): Int {
+    // Migración única: las instalaciones anteriores arrancaban con 3 pasos, por debajo del
+    // valor recomendado. Al guardar cualquier valor se marca la migración como hecha.
+    val migrated = prefs.getBoolean("steps_fix_v1", false)
+    return (if (migrated) prefs.getInt("num_steps", 5) else 5).coerceIn(1, 10)
+  }
 
-  fun setNumSteps(v: Int) = prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).apply()
+  fun setNumSteps(v: Int) =
+    prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).putBoolean("steps_fix_v1", true).apply()
 
   /** Ruta del WAV de la voz predeterminada (copiado a la app), o null. */
   fun defaultVoicePath(): String? = prefs.getString("default_voice", null)?.takeIf { it.isNotBlank() }

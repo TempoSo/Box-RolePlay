@@ -33,6 +33,27 @@ class VoiceCleanerTest {
     assertTrue("Pico del limpiador: $peak", peak < 0.8f)
   }
 
+  @Test fun recuperaLasAltasSinLevantarElRuidoDelSilencio() {
+    val r = java.util.Random(3)
+    val source =
+      FloatArray(sr * 4) { i ->
+        val t = i / sr.toFloat()
+        val voz = if (t in 1f..3f) (0.25 * sin(2 * PI * 5000 * t) + 0.2 * sin(2 * PI * 200 * t)).toFloat() else 0f
+        voz + 0.01f * r.nextGaussian().toFloat()
+      }
+    val clean =
+      FloatArray(source.size) { i ->
+        val t = i / sr.toFloat()
+        if (t in 1f..3f) (0.2 * sin(2 * PI * 200 * t)).toFloat() else 0f
+      }
+    val out = VoiceCleaner.restoreHighs(clean, source, sr)
+    val conVoz = (sr until 3 * sr).sumOf { i -> out[i].toDouble() * out[i] }
+    val sinVoz = (0 until sr).sumOf { i -> out[i].toDouble() * out[i] } +
+      (3 * sr until 4 * sr).sumOf { i -> out[i].toDouble() * out[i] }
+    assertTrue("Con voz=$conVoz, sin voz=$sinVoz", conVoz > sinVoz * 10)
+    assertTrue(out.all { !it.isNaN() && abs(it) <= 0.97f })
+  }
+
   @Test fun noSeInventaVozEnSilencio() {
     val res = VoiceCleaner.clean(FloatArray(sr * 5), sr)
     assertFalse(res.report.notes.isEmpty())
