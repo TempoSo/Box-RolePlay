@@ -36,6 +36,13 @@ class VoiceLabTest {
     assertTrue(out.indices.all { abs(out[it] - 0.2f) > 0.01f })
   }
 
+  @Test fun elRefuerzoOpcionalRespetaElPicoSeguro() {
+    val x = FloatArray(sr) { (0.3 * sin(2 * PI * 180 * it / sr)).toFloat() }
+    val out = VoiceLab.normalizePeak(x, 0.55f)
+    assertEquals(0.55f, out.maxOrNull()!!, 0.02f)
+    assertTrue(out.all { abs(it) <= 0.56f })
+  }
+
   @Test fun metricasDeSilencioSonFinitas() {
     val m = VoiceLab.metrics(FloatArray(sr), sr)
     assertEquals(-120f, m.peakDb, 0.01f)

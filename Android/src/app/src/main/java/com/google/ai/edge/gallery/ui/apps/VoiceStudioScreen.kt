@@ -105,8 +105,10 @@ private data class StudioAnalysis(
   val fxWav: ByteArray,
   val fxNotes: List<String>,
   val gatePct: Float,
-  /** Referencia para Pocket: limpia pero con pausas naturales. Es la que se guarda por defecto. */
+  /** Referencia para Pocket: con RNNoise si está activo y con pausas naturales. Es la que se guarda. */
   val reference: StudioVariant,
+  /** Indica si la referencia guardada pasó por RNNoise, para explicarlo en el paso 4. */
+  val referenceFromRnnoise: Boolean,
   val basic: StudioVariant,
   val enhanced: StudioVariant?,
   val before: VoiceLab.Metrics,
@@ -152,35 +154,47 @@ private fun buildAnalysis(
       notes,
     )
   }
+  // Pocket TTS clona el suelo de ruido y el nivel de la referencia, así que RNNoise se aplica antes
+  // de limpiar también a la variante que se guarda, no solo a la de comparación.
+  val denoised = if (config.rnnoise) VoiceDenoiser.denoise(fx.samples, sample.pcm.sampleRate) else null
+  val cleanDenoised = denoised?.takeIf { it.applied }
+  val referenceNotes =
+    fx.notes +
+      (if (cleanDenoised != null) listOf("Referencia con RNNoise: reduce el ruido que Pocket TTS clonaría.") else emptyList())
   // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
-  val reference = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds, VoiceCleaner.PauseMode.NATURAL, config.maxPauseSec)
+  val reference =
+    VoiceCleaner.clean(
+      cleanDenoised?.samples ?: fx.samples,
+      sample.pcm.sampleRate,
+      config.maxSeconds,
+      VoiceCleaner.PauseMode.NATURAL,
+      config.maxPauseSec,
+    )
   val referenceVariant =
     variant(
       "reference",
       "Referencia",
       reference,
-      fx.notes + reference.report.notes + listOf("Pausas naturales: se conservan hasta %.1f s.".format(config.maxPauseSec)),
+      referenceNotes + reference.report.notes + listOf("Pausas naturales: se conservan hasta %.1f s.".format(config.maxPauseSec)),
     )
   val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds)
   val basicVariant = variant("basic", "Limpia", basic, fx.notes + basic.report.notes)
   val enhancedVariant =
-    if (config.rnnoise) {
-      val denoised = VoiceDenoiser.denoise(fx.samples, sample.pcm.sampleRate)
-      if (denoised.applied) {
-        val result = VoiceCleaner.clean(denoised.samples, sample.pcm.sampleRate, config.maxSeconds)
-        variant(
-          "rnnoise",
-          "Con RNNoise",
-          result,
-          fx.notes + result.report.notes + VoiceDenoiser.describe(denoised.speechProbability),
-        )
-      } else null
+    if (cleanDenoised != null) {
+      val result = VoiceCleaner.clean(cleanDenoised.samples, sample.pcm.sampleRate, config.maxSeconds)
+      variant(
+        "rnnoise",
+        "Con RNNoise",
+        result,
+        fx.notes + result.report.notes + VoiceDenoiser.describe(cleanDenoised.speechProbability),
+      )
     } else null
   return StudioAnalysis(
     WavWriter.pcm16Mono(fx.samples, sample.pcm.sampleRate),
     fx.notes,
     fx.gateReducedPct,
     referenceVariant,
+    cleanDenoised != null,
     basicVariant,
     enhancedVariant,
     VoiceLab.metrics(selected, sample.pcm.sampleRate),
@@ -670,11 +684,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(trimSilence = it)))
                 }
                 HorizontalDivider()
-                SwitchRow("Reducir ruido con RNNoise", "Versión E de la comparación; solo sobre la muestra.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
-                SwitchRow("Normalizar al guardar", "Ajusta el pico de la muestra limpia.", config.normalize) { changeConfig(config.copy(normalize = it)) }
+                SwitchRow("Reducir ruido con RNNoise", "Se aplica a la referencia que se guarda y a la variante de comparación.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
+                SwitchRow("Normalizar al guardar", "Refuerza el pico; el limpiador ya ajusta el nivel, así que no hace falta.", config.normalize) { changeConfig(config.copy(normalize = it)) }
                 SwitchRow("Analizar al grabar", "Puntúa cada toma en cuanto termina.", config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
                 SwitchRow("Conservar tomas originales", "Guarda cada grabación en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
-                SliderRow("Pico objetivo", "%.2f".format(config.targetPeak), config.targetPeak, 0.5f..1f) { v -> changeConfig(config.copy(targetPeak = v)) }
+                SliderRow("Pico objetivo", "%.2f".format(config.targetPeak), config.targetPeak, 0.3f..0.8f) { v -> changeConfig(config.copy(targetPeak = v)) }
                 Text("Referencia máxima: ${config.maxSeconds.toInt()} s (el motor usa 12 s)", style = MaterialTheme.typography.bodySmall)
                 Slider(value = config.maxSeconds, onValueChange = { changeConfig(config.copy(maxSeconds = it)) }, valueRange = 6f..12f)
                 Text("Pausas de la referencia: hasta ${"%.1f".format(config.maxPauseSec)} s (las más largas se recortan)", style = MaterialTheme.typography.bodySmall)
@@ -761,7 +775,10 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
               Text("4 · Guardar", style = MaterialTheme.typography.titleSmall)
               Text(
-                "Se guarda siempre la variante «Referencia» (pausas naturales), aunque estés escuchando otra.",
+                if (analysis?.referenceFromRnnoise == true)
+                  "Se guarda la variante «Referencia»: con RNNoise y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
+                else
+                  "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise para que salga limpia.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )

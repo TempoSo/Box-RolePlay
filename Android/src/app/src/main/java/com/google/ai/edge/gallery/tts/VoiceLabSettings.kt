@@ -4,9 +4,12 @@ import android.content.Context
 
 /** Preferencias del laboratorio de voz. Se guardan solas al tocar cada control. */
 data class VoiceLabConfig(
+  /** RNNoise se aplica a la referencia guardada, no solo a la variante de comparación. */
   val rnnoise: Boolean = true,
-  val normalize: Boolean = true,
-  val targetPeak: Float = 0.92f,
+  /** El limpiador ya fija el nivel de la voz; este refuerzo queda desactivado por defecto. */
+  val normalize: Boolean = false,
+  /** Pico del refuerzo opcional: 0,55 deja margen para no clonar una voz casi saturada. */
+  val targetPeak: Float = 0.55f,
   val maxSeconds: Float = 12f,
   /** Tope de pausa en la variante «Referencia»; las más largas se recortan a este valor. */
   val maxPauseSec: Float = 0.8f,
@@ -37,14 +40,17 @@ object VoiceLabSettings {
   private const val K_BRIGHT = "fx_bright"
   private const val K_FADE = "fx_fade"
   private const val K_TRIM = "fx_trim"
+  /** Migración única: las instalaciones anteriores guardaban doble normalización a pico 0,92. */
+  private const val K_LEVEL_FIX = "level_fix_v2"
 
   fun load(context: Context): VoiceLabConfig {
     val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val default = VoiceFx.Chain()
+    val migrated = p.getBoolean(K_LEVEL_FIX, false)
     return VoiceLabConfig(
       rnnoise = p.getBoolean(K_RNNOISE, true),
-      normalize = p.getBoolean(K_NORMALIZE, true),
-      targetPeak = p.getFloat(K_PEAK, 0.92f),
+      normalize = if (migrated) p.getBoolean(K_NORMALIZE, false) else false,
+      targetPeak = if (migrated) p.getFloat(K_PEAK, 0.55f) else 0.55f,
       maxSeconds = p.getFloat(K_MAX, 12f),
       maxPauseSec = p.getFloat(K_PAUSE, 0.8f),
       autoAnalyze = p.getBoolean(K_AUTO, true),
@@ -82,6 +88,7 @@ object VoiceLabSettings {
       putFloat(K_BRIGHT, config.fx.brightness)
       putInt(K_FADE, config.fx.fadeMs)
       putBoolean(K_TRIM, config.fx.trimSilence)
+      putBoolean(K_LEVEL_FIX, true)
       apply()
     }
   }

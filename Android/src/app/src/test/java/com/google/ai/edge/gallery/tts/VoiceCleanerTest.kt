@@ -27,6 +27,12 @@ class VoiceCleanerTest {
     assertTrue(res.samples.all { abs(it) <= 0.97f && !it.isNaN() })
   }
 
+  @Test fun laReferenciaDelLimpiadorNoNecesitaOtroRefuerzo() {
+    val res = VoiceCleaner.clean(sample(), sr, pauseMode = VoiceCleaner.PauseMode.NATURAL)
+    val peak = res.samples.maxOf { abs(it) }
+    assertTrue("Pico del limpiador: $peak", peak < 0.8f)
+  }
+
   @Test fun noSeInventaVozEnSilencio() {
     val res = VoiceCleaner.clean(FloatArray(sr * 5), sr)
     assertFalse(res.report.notes.isEmpty())
