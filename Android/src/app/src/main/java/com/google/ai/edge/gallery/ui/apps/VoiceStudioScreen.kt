@@ -175,27 +175,35 @@ private fun buildAnalysis(
 /** Reproductor desechable para comparar señales; una sola a la vez y siempre liberado. */
 private class WavPlayer {
   private var mp: android.media.MediaPlayer? = null
+  private var token = 0
 
-  fun play(path: String, onDone: () -> Unit) {
+  /**
+   * Devuelve un token de esta reproducción. Los avisos de fin/error de una reproducción anterior
+   * llegan tarde y, sin el token, podían apagar el estado de la nueva mientras seguía sonando.
+   */
+  fun play(path: String, onDone: (Int) -> Unit): Int {
     stop()
+    val mine = token
     val player = android.media.MediaPlayer()
     val started =
       runCatching {
         player.setDataSource(path)
-        player.setOnCompletionListener { onDone() }
+        player.setOnCompletionListener { onDone(mine) }
         // Sin prepare(), start() falla con estado inválido (-38) y no se oye nada.
-        player.setOnErrorListener { _, _, _ -> onDone(); true }
+        player.setOnErrorListener { _, _, _ -> onDone(mine); true }
         player.prepare()
         player.start()
       }.isSuccess
     if (started) mp = player
     else {
       runCatching { player.release() }
-      onDone()
+      onDone(mine)
     }
+    return mine
   }
 
   fun stop() {
+    token++
     runCatching { mp?.stop() }
     runCatching { mp?.release() }
     mp = null
@@ -232,6 +240,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var recSeconds by remember { mutableIntStateOf(0) }
   var recLevel by remember { mutableFloatStateOf(0f) }
   var playing by remember { mutableStateOf<String?>(null) }
+  var playToken by remember { mutableIntStateOf(0) }
   var advanced by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   var voices by remember { mutableStateOf(store.all()) }
@@ -275,10 +284,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       playing = null
       return
     }
+    // Antes de reescribir el WAV en caché hay que soltar el reproductor anterior: si no, puede
+    // seguir leyendo el archivo mientras se sobrescribe y se oye entrecortado.
+    player.stop()
     val file = File(context.cacheDir, "voice_lab_${key.replace(Regex("[^A-Za-z0-9]"), "_")}.wav")
     file.writeBytes(bytes)
     playing = key
-    player.play(file.absolutePath) { playing = null }
+    playToken = player.play(file.absolutePath) { finished ->
+      if (finished == playToken) playing = null
+    }
   }
 
   DisposableEffect(Unit) {
@@ -736,7 +750,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           1 -> {
             Text("Tomas", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Graba varias veces con el mismo texto. «Probar» reproduce la versión limpia y «Exportar original» guarda la toma tal como se grabó, para que compares ambas. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
+              "Graba varias veces con el mismo texto. «Probar original» y «Probar limpia» te dejan escuchar ambas versiones; «Exportar original» guarda la toma tal como se grabó. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -835,22 +849,29 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     }
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { playBytes("take:${take.id}", take.analysis?.variant(variantKey)?.wav ?: take.sample.bytes) }, modifier = Modifier.weight(1f)) {
-                      Text(if (playing == "take:${take.id}") "Detener" else "Probar")
+                    OutlinedButton(onClick = { playBytes("take:${take.id}:original", take.sample.bytes) }, modifier = Modifier.weight(1f)) {
+                      Text(if (playing == "take:${take.id}:original") "Detener" else "Probar original")
                     }
+                    take.analysis?.let { a ->
+                      OutlinedButton(onClick = { playBytes("take:${take.id}:limpia", a.variant(variantKey).wav) }, modifier = Modifier.weight(1f)) {
+                        Text(if (playing == "take:${take.id}:limpia") "Detener" else "Probar limpia")
+                      }
+                    }
+                  }
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (take.analysis == null) {
                       OutlinedButton(onClick = { runAnalysis(take.sample, 0f, take.sample.seconds, take.id) }, modifier = Modifier.weight(1f)) { Text("Analizar") }
                     } else {
                       Button(onClick = { loadTake(take) }, modifier = Modifier.weight(1f)) { Text("Usar en estudio") }
                     }
+                    OutlinedButton(
+                      onClick = {
+                        pendingBytes = take.sample.bytes
+                        exportBytes.launch(take.sample.name)
+                      },
+                      modifier = Modifier.weight(1f),
+                    ) { Text("Exportar original") }
                   }
-                  OutlinedButton(
-                    onClick = {
-                      pendingBytes = take.sample.bytes
-                      exportBytes.launch(take.sample.name)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                  ) { Text("Exportar original") }
                 }
               }
             }
