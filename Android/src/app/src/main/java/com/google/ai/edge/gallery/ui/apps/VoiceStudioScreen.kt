@@ -750,7 +750,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           1 -> {
             Text("Tomas", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Graba varias veces con el mismo texto. «Probar original» y «Probar limpia» te dejan escuchar ambas versiones; «Exportar original» guarda la toma tal como se grabó. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
+              "Graba varias veces con el mismo texto. «Probar» reproduce la toma tal como se grabó, sin efectos ni recortes; «Probar limpia» reproduce el resultado del limpiador (acorta las pausas largas, por eso suena más seguido). «Exportar original» guarda la toma sin procesar. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -850,7 +850,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { playBytes("take:${take.id}:original", take.sample.bytes) }, modifier = Modifier.weight(1f)) {
-                      Text(if (playing == "take:${take.id}:original") "Detener" else "Probar original")
+                      Text(if (playing == "take:${take.id}:original") "Detener" else "Probar")
                     }
                     take.analysis?.let { a ->
                       OutlinedButton(onClick = { playBytes("take:${take.id}:limpia", a.variant(variantKey).wav) }, modifier = Modifier.weight(1f)) {
