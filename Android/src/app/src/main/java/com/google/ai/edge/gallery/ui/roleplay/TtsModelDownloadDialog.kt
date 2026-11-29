@@ -46,9 +46,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// BUG-013: `haex-space` solo tiene el 24l en francés; para español se usa el espejo v2 de KevinAHM
-// (`onnx/spanish_24l`) y se inserta el BOS en el codificador al descargar (PocketBosPatch).
-private const val DEFAULT_REPO = "akrv/pocket-tts-onnx"
+// BUG-013: `haex-space` solo tiene el 24l en francés. Se usa el repo original de KevinAHM: sus
+// int8 son byte-idénticos a los de los espejos (`akrv`, `vlapky`, …) y además conserva los fp32 y
+// `voices.bin` para futuras comparaciones; el selector sigue bajando solo los int8. El BOS se
+// inserta en el codificador al descargar (PocketBosPatch).
+private const val DEFAULT_REPO = "KevinAHM/pocket-tts-onnx"
 private const val PREFERRED_FOLDER = "onnx/spanish_24l"
 
 // Repo de Kokoro multilingüe preparado para sherpa-onnx (54 voces, entre ellas 3 en español).
