@@ -30,6 +30,7 @@ import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfClient
 import com.google.ai.edge.gallery.tts.KokoroHfSelect
 import com.google.ai.edge.gallery.tts.KokoroVariant
+import com.google.ai.edge.gallery.tts.PocketBosPatch
 import com.google.ai.edge.gallery.tts.PocketHfSelect
 import com.google.ai.edge.gallery.tts.PocketModelFiles
 import com.google.ai.edge.gallery.tts.PocketVariant
@@ -45,9 +46,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// BUG-013: los bundles v2 de KevinAHM necesitan insertar bos_before_voice.npy, que sherpa-onnx
-// 2.0.1 no hace (audio de ruido o cortado a 0,2 s). Este repo ya trae el BOS en encoder.onnx.
-private const val DEFAULT_REPO = "haex-space/pocket-tts-sherpa-onnx"
+// BUG-013: `haex-space` solo tiene el 24l en francés; para español se usa el espejo v2 de KevinAHM
+// (`onnx/spanish_24l`) y se inserta el BOS en el codificador al descargar (PocketBosPatch).
+private const val DEFAULT_REPO = "akrv/pocket-tts-onnx"
+private const val PREFERRED_FOLDER = "onnx/spanish_24l"
 
 // Repo de Kokoro multilingüe preparado para sherpa-onnx (54 voces, entre ellas 3 en español).
 private const val KOKORO_REPO = "csukuangfj/kokoro-multi-lang-v1_0"
@@ -74,6 +76,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var repoInput by remember { mutableStateOf(DEFAULT_REPO) }
+  var preferredFolder by remember { mutableStateOf(PREFERRED_FOLDER) }
   var variants by remember { mutableStateOf<List<Choice>>(emptyList()) }
   var picked by remember { mutableStateOf<Choice?>(null) }
   var status by remember { mutableStateOf("") }
@@ -99,7 +102,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
       busy = false
       res.onSuccess {
         variants = it
-        picked = it.firstOrNull { v -> v.pocket?.folder?.let { f -> f.isNotEmpty() && repoInput.contains("/$f") } == true } ?: it.firstOrNull()
+        picked = it.firstOrNull { v -> v.pocket?.folder == preferredFolder } ?: it.firstOrNull()
         status = if (it.isEmpty()) "No encontré ningún modelo de voz compatible (Pocket TTS, Kokoro o Supertonic) en ese repositorio."
         else "${it.size} modelo(s) compatible(s) encontrado(s). Elige uno:"
       }.onFailure { status = "No se pudo leer el repo: ${it.message}" }
@@ -133,6 +136,17 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             base += j.first.size
           }
           if (v.type == TtsModelType.POCKET) {
+            // BUG-013: en los bundles v2 el BOS está fuera del grafo. Se inserta en el encoder ya
+            // descargado antes de instalar el modelo; si el repo ya lo trae dentro, no se toca.
+            val bos = File(stage, PocketBosPatch.BOS_FILE)
+            val encoders = listOf(File(stage, "encoder.onnx"), File(stage, "encoder.int8.onnx"))
+            if (bos.exists()) {
+              status = "Insertando BOS en el codificador…"
+              for (enc in encoders.filter { it.exists() }) {
+                val patched = PocketBosPatch.patch(enc.readBytes(), bos.readBytes())
+                if (!patched.contentEquals(enc.readBytes())) enc.writeBytes(patched)
+              }
+            }
             // El formato v2 trae tokenizer.model: se convierte a los dos JSON que usa sherpa-onnx.
             val tokM = File(stage, PocketHfSelect.TOKENIZER)
             val tokJ = File(stage, PocketHfSelect.TOKENIZER_JSON)
@@ -149,7 +163,9 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           val repoName = repo.substringAfterLast('/')
           val model = TtsModels.create(context, "${v.label} · $repoName")
           // Solo las piezas de este modelo (en la carpeta de trabajo pueden quedar restos de otra descarga).
-          val wanted = jobs.map { it.third }.toSet() + if (v.type == TtsModelType.POCKET) setOf("vocab.json", "token_scores.json") else emptySet()
+          val wanted =
+            jobs.map { it.third }.filter { it != PocketBosPatch.BOS_FILE }.toSet() +
+              if (v.type == TtsModelType.POCKET) setOf("vocab.json", "token_scores.json") else emptySet()
           for (rel in wanted) {
             val f = File(stage, rel)
             if (!f.exists()) continue
@@ -178,17 +194,21 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-          value = repoInput, onValueChange = { repoInput = it }, enabled = !busy, singleLine = true,
-          label = { Text("Repositorio de Hugging Face") }, modifier = Modifier.fillMaxWidth(),
+          value = repoInput,
+          onValueChange = { repoInput = it; preferredFolder = "" },
+          enabled = !busy,
+          singleLine = true,
+          label = { Text("Pega aquí un repo o enlace de Hugging Face") },
+          modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«Pocket»: clona la voz de una muestra tuya. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido, más ligero. Para otro repo, pega su nombre o enlace y pulsa Buscar.",
+          "«Pocket 24l» baja el español de 24 capas y le inserta el BOS automáticamente. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = { repoInput = DEFAULT_REPO; search() }, enabled = !busy) { Text("Pocket") }
-          OutlinedButton(onClick = { repoInput = KOKORO_REPO; search() }, enabled = !busy) { Text("Kokoro") }
-          OutlinedButton(onClick = { repoInput = SUPERTONIC_REPO; search() }, enabled = !busy) { Text("Supertonic") }
+          OutlinedButton(onClick = { repoInput = DEFAULT_REPO; preferredFolder = PREFERRED_FOLDER; search() }, enabled = !busy) { Text("Pocket 24l") }
+          OutlinedButton(onClick = { repoInput = KOKORO_REPO; preferredFolder = ""; search() }, enabled = !busy) { Text("Kokoro") }
+          OutlinedButton(onClick = { repoInput = SUPERTONIC_REPO; preferredFolder = ""; search() }, enabled = !busy) { Text("Supertonic") }
           OutlinedButton(onClick = { search() }, enabled = !busy) { Text("Buscar") }
         }
         variants.forEach { v ->

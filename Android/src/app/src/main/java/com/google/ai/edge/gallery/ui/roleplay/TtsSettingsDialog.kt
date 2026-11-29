@@ -75,7 +75,7 @@ fun TtsSettingsDialog(onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
+fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh: Int = 0) {
     val context = LocalContext.current
     val store = remember { TtsSettingsStore(context) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -124,8 +124,10 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
         )
     }
 
-    val models = remember(refresh) { TtsModels.list(context) }
-    val activeId = remember(refresh) { TtsModels.activeId(context) }
+    // `externalRefresh` permite que un botón de fuera (p. ej. «Texto a voz») avise de que se
+    // descargó un modelo sin recrear todo el panel (perdería el texto escrito por el usuario).
+    val models = remember(refresh, externalRefresh) { TtsModels.list(context) }
+    val activeId = remember(refresh, externalRefresh) { TtsModels.activeId(context) }
     var toDelete by remember { mutableStateOf<com.google.ai.edge.gallery.tts.TtsModelInfo?>(null) }
     toDelete?.let { m ->
         AlertDialog(
@@ -183,7 +185,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         TextButton(onClick = { toDelete = m }) { Text("Borrar") }
                     }
                 }
-                OutlinedButton(onClick = { showDownload = true }) { Text("Descargar de Hugging Face") }
+                OutlinedButton(onClick = { showDownload = true }) { Text("Buscar modelos / pegar enlace de Hugging Face") }
                 OutlinedButton(onClick = { pickModel.launch(null) }) { Text("Importar carpeta de modelo") }
                 Text(
                     "Importar vale para Pocket TTS (lm_flow, lm_main, encoder, decoder, text_conditioner, vocab.json y " +

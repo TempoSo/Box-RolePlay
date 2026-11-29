@@ -35,6 +35,7 @@ import com.google.ai.edge.gallery.tts.TtsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.roleplay.TtsModelDownloadDialog
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
 
 /**
@@ -49,6 +50,11 @@ fun TtsAppScreen(onBack: () -> Unit) {
     val lastWav by TtsManager.lastWav.collectAsState()
     val scope = rememberCoroutineScope()
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showDownload by remember { mutableStateOf(false) }
+    var downloads by remember { mutableStateOf(0) }
+    if (showDownload) {
+        TtsModelDownloadDialog(onDismiss = { showDownload = false }, onDone = { downloads++ })
+    }
     val exportAudio =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri: Uri? ->
             val bytes = pendingBytes
@@ -66,7 +72,11 @@ fun TtsAppScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            OutlinedButton(onClick = { showDownload = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Buscar modelos / pegar enlace de Hugging Face")
+            }
             TtsSettingsPanel(
+                externalRefresh = downloads,
                 textArea = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(

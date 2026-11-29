@@ -14,7 +14,7 @@ class PocketModelFilesTest {
     @Test fun v2FolderGetsSpecificAdvice() {
         val msg = PocketModelFiles.noPartsMessage(listOf("flow_lm_flow.onnx", "mimi_encoder.onnx", "tokenizer.model"))
         assertTrue(msg.contains("v2"))
-        assertTrue(msg.contains("Descargar de Hugging Face"))
+        assertTrue(msg.contains("Buscar modelos / pegar enlace de Hugging Face"))
         assertTrue(msg.contains("lm_flow.onnx"))
     }
 

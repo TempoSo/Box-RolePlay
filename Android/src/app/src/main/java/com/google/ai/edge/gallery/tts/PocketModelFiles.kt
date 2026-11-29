@@ -38,7 +38,7 @@ data class PocketModelFiles(
       val expected = EXPECTED_NAMES.joinToString(", ")
       return if (v2) {
         "Esa carpeta usa nombres del formato v2 (flow_lm_*, mimi_*, tokenizer.model) y no se puede importar tal cual. " +
-          "Usa «Descargar de Hugging Face» (convierte el tokenizador solo) o renombra a: $expected."
+          "Usa «Buscar modelos / pegar enlace de Hugging Face» (convierte el tokenizador e inserta el BOS) o renombra a: $expected."
       } else {
         "No se encontraron archivos de Pocket TTS en esa carpeta. Debe contener: $expected " +
           "(vale también la variante .int8.onnx)."

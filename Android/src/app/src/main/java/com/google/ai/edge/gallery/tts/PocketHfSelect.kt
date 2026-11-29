@@ -19,6 +19,10 @@ data class PocketVariant(val folder: String, val files: List<PocketPick>) {
 object PocketHfSelect {
   const val TOKENIZER = "tokenizer.model"
   const val TOKENIZER_JSON = "tokenizer.json"
+
+  // BUG-013: los bundles v2 traen el BOS fuera del grafo; se baja y se inserta en el codificador.
+  const val BOS = PocketBosPatch.BOS_FILE
+  const val BUNDLE = "bundle.json"
   private val ALIASES =
     mapOf(
       "lm_flow" to listOf("lm_flow", "flow_lm_flow"),
@@ -33,7 +37,7 @@ object PocketHfSelect {
 
   /** Clave canónica de la pieza a la que corresponde el archivo, o null si no es una pieza. */
   fun partOf(name: String): String? {
-    if (name in JSONS || name == TOKENIZER || name == TOKENIZER_JSON) return name
+    if (name in JSONS || name == TOKENIZER || name == TOKENIZER_JSON || name == BOS) return name
     if (!name.endsWith(".onnx")) return null
     val base = name.removeSuffix(".onnx").removeSuffix(".int8").removeSuffix("_int8")
     return ALIASES.entries.firstOrNull { base in it.value }?.key
@@ -49,11 +53,11 @@ object PocketHfSelect {
         val hasJsons = JSONS.all { it in byPart }
         val tok = listOf(TOKENIZER, TOKENIZER_JSON).firstOrNull { it in byPart }
         if (!hasJsons && tok == null) return@mapNotNull null
-        val keys = ALIASES.keys.toList() + if (hasJsons) JSONS else listOf(tok!!)
+        val keys = ALIASES.keys.toList() + (if (hasJsons) JSONS else listOf(tok!!)) + if (BOS in byPart) listOf(BOS) else emptyList()
         val picks =
           keys.map { key ->
             val opts = byPart.getValue(key)
-            if (key.endsWith(".json") || key == TOKENIZER) PocketPick(opts.first(), key)
+            if (key.endsWith(".json") || key == TOKENIZER || key == BOS) PocketPick(opts.first(), key)
             else {
               // Si hay int8 y normal de la misma pieza, se baja solo la int8 (más ligera).
               val f = opts.firstOrNull { isInt8(it.name) } ?: opts.minBy { it.size }

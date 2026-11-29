@@ -34,6 +34,12 @@ class PocketHfSelectTest {
     assertEquals(10L + 76 + 22 + 20 + 16 + 1, v[1].totalBytes)
   }
 
+  @Test fun v2_descarga_el_bos_para_insertarlo() {
+    val v = PocketHfSelect.variants(v2("onnx/spanish_24l").filter { it.name != "bos_before_voice.safetensors" } + HfFile("onnx/spanish_24l/bos_before_voice.npy", 4224L))
+    assertEquals(1, v.size)
+    assertTrue(v[0].files.any { it.file.name == "bos_before_voice.npy" && it.localName == "bos_before_voice.npy" })
+  }
+
   @Test fun friendly_labels() {
     assertEquals("Español", PocketHfSelect.friendly("onnx/spanish"))
     assertEquals("Alemán (24l)", PocketHfSelect.friendly("onnx/german_24l"))
