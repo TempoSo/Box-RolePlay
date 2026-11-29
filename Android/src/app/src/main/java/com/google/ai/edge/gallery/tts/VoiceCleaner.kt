@@ -20,6 +20,13 @@ import kotlin.math.tanh
  * siempre WAV mono a 24 kHz (la tasa que espera Pocket TTS).
  */
 object VoiceCleaner {
+  /**
+   * Política de pausas. [COMPACT] acorta los silencios largos a 0,3 s: útil para escuchar una toma
+   * seguida, pero Pocket TTS imita el ritmo de la referencia y suena picado. [NATURAL] conserva las
+   * pausas hasta el límite configurado y solo recorta las excesivas: es la que se guarda como voz.
+   */
+  enum class PauseMode { COMPACT, NATURAL }
+
   class Report(
     val inSeconds: Float,
     val outSeconds: Float,
@@ -30,6 +37,10 @@ object VoiceCleaner {
     /** Relación voz/ruido estimada después de limpiar, en dB. */
     val snrAfterDb: Float?,
     val notes: List<String>,
+    /** Segundos del resultado que el VAD considera voz; sirve para medir la coherencia de la referencia. */
+    val speechSeconds: Float = 0f,
+    /** Pausa continua más larga que queda en el resultado, en segundos. */
+    val longestPauseSec: Float = 0f,
   )
 
   class Result(val samples: FloatArray, val sampleRate: Int, val report: Report)
@@ -37,10 +48,18 @@ object VoiceCleaner {
   private const val MIN_VOICE_S = 3f
   /** SherpaPocketEngine recorta la referencia a 12 s: no sirve guardar más. */
   private const val MAX_REFERENCE_S = 12f
+  /** Tope de pausa por defecto en modo [PauseMode.NATURAL]. */
+  private const val DEFAULT_MAX_PAUSE_S = 0.8f
   /** Pocket TTS genera audio a 24 kHz; todas las voces guardadas salen a esa tasa. */
   private const val TARGET_RATE = 24000
 
-  fun clean(input: FloatArray, sampleRate: Int, maxSeconds: Float = MAX_REFERENCE_S): Result {
+  fun clean(
+    input: FloatArray,
+    sampleRate: Int,
+    maxSeconds: Float = MAX_REFERENCE_S,
+    pauseMode: PauseMode = PauseMode.COMPACT,
+    maxPauseSec: Float = DEFAULT_MAX_PAUSE_S,
+  ): Result {
     val notes = mutableListOf<String>()
     val inSec = input.size.toFloat() / sampleRate
     val clipped = if (input.isEmpty()) 0f else input.count { abs(it) >= 0.999f } * 100f / input.size
@@ -66,12 +85,21 @@ object VoiceCleaner {
       val out = resample(x, sampleRate, TARGET_RATE)
       return Result(out, TARGET_RATE, Report(inSec, out.size.toFloat() / TARGET_RATE, snr, clipped, snrAfter, notes + "No se detecta voz en la muestra."))
     }
-    // Recorte: bordes con 150 ms de margen; pausas largas (>0,6 s) acortadas a 0,3 s.
+    // Recorte de bordes con 150 ms de margen. El modo compacto acorta las pausas largas a 0,3 s;
+    // el natural las conserva hasta el límite que marque el usuario (por defecto 0,8 s).
     val margin = (0.15f * sampleRate / frame).toInt().coerceAtLeast(1)
     val first = max(0, voiced.indexOfFirst { it } - margin)
     val last = min(smooth.size - 1, voiced.indexOfLast { it } + margin)
-    val maxGap = (0.6f * sampleRate / frame).toInt()
-    val keepGap = (0.3f * sampleRate / frame).toInt()
+    val (gapLimitSec, gapKeepSec) =
+      when (pauseMode) {
+        PauseMode.COMPACT -> 0.6f to 0.3f
+        PauseMode.NATURAL -> {
+          val pausa = maxPauseSec.coerceIn(0.2f, 2f)
+          pausa to pausa
+        }
+      }
+    val maxGap = (gapLimitSec * sampleRate / frame).toInt()
+    val keepGap = (gapKeepSec * sampleRate / frame).toInt()
     val out = ArrayList<Float>(x.size)
     var f = first
     val limit = (maxSeconds * sampleRate).toInt()
@@ -93,14 +121,42 @@ object VoiceCleaner {
     var y = FloatArray(out.size) { out[it] }
     if (y.size > limit) {
       y = bestWindow(y, sampleRate, limit)
-      notes.add("Se eligió el tramo con más voz (%d s máximo): el motor solo usa %d s.".format(maxSeconds.toInt(), maxSeconds.toInt()))
+      notes.add("Se eligió el tramo con más voz continua (%d s máximo): el motor solo usa %d s.".format(maxSeconds.toInt(), maxSeconds.toInt()))
     }
     y = normalize(y, sampleRate)
+    // Métrica de coherencia de la referencia: se mide ya normalizada, si no el umbral fijo de voz
+    // clasifica como silencio una muestra completa que simplemente estaba baja de nivel.
+    val (speechSec, longestPause) = voiceDensity(y, sampleRate)
     y = resample(y, sampleRate, TARGET_RATE)
     val outSec = y.size.toFloat() / TARGET_RATE
     if (outSec < MIN_VOICE_S) notes.add("Quedan solo %.1f s de voz; con 5-12 s el clon sale mejor.".format(outSec))
     if (snr != null && snr in 1f..15f) notes.add("Había bastante ruido de fondo (%.0f dB); se redujo, pero una grabación en silencio será mejor.".format(snr))
-    return Result(y, TARGET_RATE, Report(inSec, outSec, snr, clipped, snrAfter, notes))
+    if (speechSec < outSec * 0.45f) notes.add("Solo %.0f %% del resultado es voz detectada; revisa el ruido de fondo o la puerta de ruido.".format(speechSec / outSec * 100f))
+    return Result(y, TARGET_RATE, Report(inSec, outSec, snr, clipped, snrAfter, notes, speechSec, longestPause))
+  }
+
+  /**
+   * Cuenta los tramos del resultado que superan el umbral de voz del propio archivo. Devuelve
+   * (segundos con voz, pausa continua más larga) para poder medir si la referencia queda coherente.
+   */
+  private fun voiceDensity(x: FloatArray, sr: Int): Pair<Float, Float> {
+    if (x.isEmpty()) return 0f to 0f
+    val smooth = smoothRms(frameRms(x, sr))
+    // Umbral relativo al propio resultado ya normalizado: speechThreshold() está pensado para la
+    // entrada con ruido (pide 3× el percentil 10) y aquí marcaría casi toda la voz como silencio.
+    val thr = max(percentile(smooth, 0.9f) * 0.15f, 0.005f)
+    var voiced = 0
+    var run = 0
+    var longest = 0
+    for (level in smooth) {
+      if (level > thr) {
+        voiced++
+        if (run > 0) { longest = max(longest, run); run = 0 }
+      } else run++
+    }
+    if (run > 0) longest = max(longest, run)
+    val secondsPerFrame = frameLen(sr).toFloat() / sr
+    return (voiced * secondsPerFrame) to (longest * secondsPerFrame)
   }
 
   /** Filtro paso bajo de un polo: quita el hiss por encima de ~7,5 kHz sin tocar la voz. */
@@ -120,8 +176,9 @@ object VoiceCleaner {
     }
 
   /**
-   * Si la muestra limpia pasa del límite, se queda el tramo continuo con más energía de voz en vez
-   * de los primeros segundos (que a menudo son «probando, probando»).
+   * Si la muestra limpia pasa del límite, se queda el tramo continuo con más **densidad de voz**,
+   * no el de más energía: un golpe o una tos muy fuerte ya no gana a una frase bien hablada.
+   * La energía solo sirve como desempate entre tramos con la misma densidad.
    */
   private fun bestWindow(x: FloatArray, sr: Int, maxSamples: Int): FloatArray {
     if (x.size <= maxSamples) return x
@@ -129,13 +186,22 @@ object VoiceCleaner {
     val frames = (x.size + frame - 1) / frame
     val winFrames = max(1, maxSamples / frame)
     val rms = frameRms(x, sr)
-    val prefix = FloatArray(rms.size + 1)
-    for (i in rms.indices) prefix[i + 1] = prefix[i] + rms[i] * rms[i]
+    val threshold = speechThreshold(smoothRms(rms))
+    val prefixEnergy = FloatArray(rms.size + 1)
+    val prefixVoice = IntArray(rms.size + 1)
+    for (i in rms.indices) {
+      prefixEnergy[i + 1] = prefixEnergy[i] + rms[i] * rms[i]
+      prefixVoice[i + 1] = prefixVoice[i] + if (rms[i] > threshold) 1 else 0
+    }
+    val peakEnergy = (0 until frames).maxOf { rms[it] * rms[it] }
     var bestStart = 0
     var best = -1f
     var s = 0
     while (s + winFrames <= frames) {
-      val score = prefix[min(frames, s + winFrames)] - prefix[s]
+      val end = min(frames, s + winFrames)
+      val voiceRatio = (prefixVoice[end] - prefixVoice[s]).toFloat() / winFrames
+      val energyRatio = if (peakEnergy > 1e-9f) (prefixEnergy[end] - prefixEnergy[s]) / (winFrames * peakEnergy) else 0f
+      val score = voiceRatio * 2f + energyRatio
       if (score > best) { best = score; bestStart = s }
       s += max(1, winFrames / 4)
     }

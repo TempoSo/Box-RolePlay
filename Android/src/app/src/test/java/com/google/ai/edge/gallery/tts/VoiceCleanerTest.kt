@@ -53,6 +53,26 @@ class VoiceCleanerTest {
     assertEquals(24000, VoiceCleaner.clean(sample(), sr).sampleRate)
   }
 
+  @Test fun elModoReferenciaConservaPausasQueElCompactoAcorta() {
+    val compacto = VoiceCleaner.clean(sample(), sr)
+    val referencia = VoiceCleaner.clean(sample(), sr, pauseMode = VoiceCleaner.PauseMode.NATURAL)
+    assertTrue(referencia.report.outSeconds > compacto.report.outSeconds + 0.2f)
+    assertTrue(referencia.report.longestPauseSec >= compacto.report.longestPauseSec)
+  }
+
+  @Test fun elTopeDePausaDeLaReferenciaEsConfigurable() {
+    val corta = VoiceCleaner.clean(sample(), sr, pauseMode = VoiceCleaner.PauseMode.NATURAL, maxPauseSec = 0.4f)
+    val larga = VoiceCleaner.clean(sample(), sr, pauseMode = VoiceCleaner.PauseMode.NATURAL, maxPauseSec = 1.5f)
+    assertTrue(larga.report.outSeconds > corta.report.outSeconds + 0.5f)
+  }
+
+  @Test fun informaDeVozUtilYPausaMasLarga() {
+    val res = VoiceCleaner.clean(sample(), sr, pauseMode = VoiceCleaner.PauseMode.NATURAL)
+    assertTrue(res.report.speechSeconds > 1f)
+    assertTrue(res.report.speechSeconds <= res.report.outSeconds + 0.05f)
+    assertTrue(res.report.longestPauseSec > 0.3f)
+  }
+
   @Test fun eligeElMejorTramoYNoPasaDe12Segundos() {
     val r = java.util.Random(2)
     val long =

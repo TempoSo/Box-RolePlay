@@ -8,6 +8,8 @@ data class VoiceLabConfig(
   val normalize: Boolean = true,
   val targetPeak: Float = 0.92f,
   val maxSeconds: Float = 12f,
+  /** Tope de pausa en la variante «Referencia»; las más largas se recortan a este valor. */
+  val maxPauseSec: Float = 0.8f,
   val autoAnalyze: Boolean = true,
   val keepOriginal: Boolean = true,
   /** Cadena de efectos del estudio; los presets la rellenan y los sliders la afinan. */
@@ -23,6 +25,7 @@ object VoiceLabSettings {
   private const val K_NORMALIZE = "normalize"
   private const val K_PEAK = "target_peak"
   private const val K_MAX = "max_seconds"
+  private const val K_PAUSE = "max_pause_sec"
   private const val K_AUTO = "auto_analyze"
   private const val K_KEEP = "keep_original"
   private const val K_PRESET = "fx_preset"
@@ -43,6 +46,7 @@ object VoiceLabSettings {
       normalize = p.getBoolean(K_NORMALIZE, true),
       targetPeak = p.getFloat(K_PEAK, 0.92f),
       maxSeconds = p.getFloat(K_MAX, 12f),
+      maxPauseSec = p.getFloat(K_PAUSE, 0.8f),
       autoAnalyze = p.getBoolean(K_AUTO, true),
       keepOriginal = p.getBoolean(K_KEEP, true),
       preset = p.getString(K_PRESET, "Natural") ?: "Natural",
@@ -66,6 +70,7 @@ object VoiceLabSettings {
       putBoolean(K_NORMALIZE, config.normalize)
       putFloat(K_PEAK, config.targetPeak)
       putFloat(K_MAX, config.maxSeconds)
+      putFloat(K_PAUSE, config.maxPauseSec)
       putBoolean(K_AUTO, config.autoAnalyze)
       putBoolean(K_KEEP, config.keepOriginal)
       putString(K_PRESET, config.preset)

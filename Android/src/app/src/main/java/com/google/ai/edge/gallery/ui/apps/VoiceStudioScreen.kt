@@ -105,13 +105,20 @@ private data class StudioAnalysis(
   val fxWav: ByteArray,
   val fxNotes: List<String>,
   val gatePct: Float,
+  /** Referencia para Pocket: limpia pero con pausas naturales. Es la que se guarda por defecto. */
+  val reference: StudioVariant,
   val basic: StudioVariant,
   val enhanced: StudioVariant?,
   val before: VoiceLab.Metrics,
   val after: VoiceLab.Metrics,
   val pitchHz: Float?,
 ) {
-  fun variant(key: String): StudioVariant = if (key == "rnnoise") enhanced ?: basic else basic
+  fun variant(key: String): StudioVariant =
+    when (key) {
+      "rnnoise" -> enhanced ?: reference
+      "basic" -> basic
+      else -> reference
+    }
 }
 
 private data class Take(
@@ -125,7 +132,7 @@ private data class Take(
 private fun parseTags(text: String): List<String> =
   text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
-/** Analiza una vez el tramo elegido y produce las dos variantes limpias para la comparación. */
+/** Analiza una vez el tramo elegido y produce tres variantes limpias para la comparación. */
 private fun buildAnalysis(
   sample: StudioSample,
   fromSec: Float,
@@ -145,6 +152,15 @@ private fun buildAnalysis(
       notes,
     )
   }
+  // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
+  val reference = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds, VoiceCleaner.PauseMode.NATURAL, config.maxPauseSec)
+  val referenceVariant =
+    variant(
+      "reference",
+      "Referencia",
+      reference,
+      fx.notes + reference.report.notes + listOf("Pausas naturales: se conservan hasta %.1f s.".format(config.maxPauseSec)),
+    )
   val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds)
   val basicVariant = variant("basic", "Limpia", basic, fx.notes + basic.report.notes)
   val enhancedVariant =
@@ -164,6 +180,7 @@ private fun buildAnalysis(
     WavWriter.pcm16Mono(fx.samples, sample.pcm.sampleRate),
     fx.notes,
     fx.gateReducedPct,
+    referenceVariant,
     basicVariant,
     enhancedVariant,
     VoiceLab.metrics(selected, sample.pcm.sampleRate),
@@ -212,8 +229,8 @@ private class WavPlayer {
 
 /**
  * Voice Studio: estudio de voz de bolsillo, aislado y 100 % local. Graba, recorta, aplica efectos,
- * limpia, compara cuatro versiones, puntúa tomas y guarda una biblioteca. Nada de texto aquí: la
- * generación con texto sigue en «Texto a voz».
+ * limpia, compara cinco versiones, puntúa tomas y guarda una biblioteca de referencias para Pocket
+ * TTS. Nada de texto aquí: la generación con texto sigue en «Texto a voz».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -233,7 +250,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var voiceName by remember { mutableStateOf("") }
   var voiceTags by remember { mutableStateOf("") }
   var voiceNotes by remember { mutableStateOf("") }
-  var variantKey by remember { mutableStateOf("basic") }
+  var variantKey by remember { mutableStateOf("reference") }
   var useAsDefault by remember { mutableStateOf(true) }
   var busy by remember { mutableStateOf(false) }
   var recording by remember { mutableStateOf(false) }
@@ -651,13 +668,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(trimSilence = it)))
                 }
                 HorizontalDivider()
-                SwitchRow("Reducir ruido con RNNoise", "Cuarta versión de la comparación; solo sobre la muestra.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
+                SwitchRow("Reducir ruido con RNNoise", "Versión E de la comparación; solo sobre la muestra.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
                 SwitchRow("Normalizar al guardar", "Ajusta el pico de la muestra limpia.", config.normalize) { changeConfig(config.copy(normalize = it)) }
                 SwitchRow("Analizar al grabar", "Puntúa cada toma en cuanto termina.", config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
                 SwitchRow("Conservar tomas originales", "Guarda cada grabación en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
                 SliderRow("Pico objetivo", "%.2f".format(config.targetPeak), config.targetPeak, 0.5f..1f) { v -> changeConfig(config.copy(targetPeak = v)) }
                 Text("Referencia máxima: ${config.maxSeconds.toInt()} s (el motor usa 12 s)", style = MaterialTheme.typography.bodySmall)
                 Slider(value = config.maxSeconds, onValueChange = { changeConfig(config.copy(maxSeconds = it)) }, valueRange = 6f..12f)
+                Text("Pausas de la referencia: hasta ${"%.1f".format(config.maxPauseSec)} s (las más largas se recortan)", style = MaterialTheme.typography.bodySmall)
+                Slider(value = config.maxPauseSec, onValueChange = { changeConfig(config.copy(maxPauseSec = it)) }, valueRange = 0.4f..1.5f)
               }
               Button(onClick = { runAnalysis(sample, secFrom(), secTo()) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(if (busy) "Procesando…" else "Aplicar cadena y analizar")
@@ -670,6 +689,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               Text("3 · Comparación", style = MaterialTheme.typography.titleSmall)
               val chosen = result.variant(variantKey)
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                FilterChip(selected = variantKey == "reference", onClick = { variantKey = "reference" }, label = { Text("Referencia") })
                 FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text("Limpia") })
                 result.enhanced?.let {
                   FilterChip(selected = variantKey == "rnnoise", onClick = { variantKey = "rnnoise" }, label = { Text("RNNoise") })
@@ -687,13 +707,23 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               )
               Text(
                 "Duración: %.1f s → %.1f s · Voz/ruido: %s → %s · Saturación: %.1f %%".format(
-                  result.basic.report.inSeconds,
+                  chosen.report.inSeconds,
                   chosen.report.outSeconds,
-                  result.basic.report.snrDb?.let { "%.0f dB".format(it) } ?: "n/d",
+                  chosen.report.snrDb?.let { "%.0f dB".format(it) } ?: "n/d",
                   chosen.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: "n/d",
                   chosen.report.clippedPct,
                 ),
                 style = MaterialTheme.typography.bodySmall,
+              )
+              Text(
+                "Voz detectada: %.0f %% (%.1f s de %.1f s) · Pausa más larga: %.2f s".format(
+                  chosen.report.speechSeconds / chosen.report.outSeconds.coerceAtLeast(0.01f) * 100f,
+                  chosen.report.speechSeconds,
+                  chosen.report.outSeconds,
+                  chosen.report.longestPauseSec,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               (result.fxNotes + chosen.notes + chosen.assessment.tips).distinct().forEach { note ->
                 Text("• $note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -705,12 +735,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 OutlinedButton(onClick = { playBytes("fx", result.fxWav) }, modifier = Modifier.widthIn(min = 96.dp)) {
                   Text(if (playing == "fx") "Detener" else "B · Con FX")
                 }
+                OutlinedButton(onClick = { playBytes("reference", result.reference.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
+                  Text(if (playing == "reference") "Detener" else "C · Referencia")
+                }
                 OutlinedButton(onClick = { playBytes("basic", result.basic.wav) }, modifier = Modifier.widthIn(min = 96.dp)) {
-                  Text(if (playing == "basic") "Detener" else "C · Limpia")
+                  Text(if (playing == "basic") "Detener" else "D · Limpia")
                 }
                 result.enhanced?.let {
                   OutlinedButton(onClick = { playBytes("rnnoise", it.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
-                    Text(if (playing == "rnnoise") "Detener" else "D · RNNoise")
+                    Text(if (playing == "rnnoise") "Detener" else "E · RNNoise")
                   }
                 }
               }
@@ -977,6 +1010,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             listOf(
               "Importa WAV, MP3, M4A, OGG o FLAC: los comprimidos se convierten a WAV PCM16 mono 24 kHz con los códecs del sistema (sin librerías nuevas).",
               "Grabación hasta 30 s; Pocket TTS solo aprovecha 12 s de referencia.",
+              "La variante «Referencia» conserva el ritmo hablado y es la que se guarda por defecto; «Limpia» acorta las pausas solo para comparar.",
               "Es procesamiento local con DSP clásico y RNNoise opcional: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
               "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
               "El guion de «Tomas» es solo referencia para leer: no genera voz. Voice Studio no hace clonación ni conversión de timbre.",
