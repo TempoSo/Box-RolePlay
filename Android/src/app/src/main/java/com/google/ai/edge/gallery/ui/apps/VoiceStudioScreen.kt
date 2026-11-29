@@ -312,7 +312,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       takes.toList().forEach { take ->
         if (take.analysis == null) {
-          runCatching { withContext(Dispatchers.Default) { buildAnalysis(take.sample, 0f, 1f, config) } }
+          runCatching { withContext(Dispatchers.Default) { buildAnalysis(take.sample, 0f, take.sample.seconds, config) } }
             .onSuccess { value ->
               val i = takes.indexOfFirst { it.id == take.id }
               if (i >= 0) takes[i] = takes[i].copy(analysis = value)
@@ -345,7 +345,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       val id = UUID.randomUUID().toString()
       val kept = asTake && config.keepOriginal
       if (kept) takes.add(0, Take(id, sample, null, System.currentTimeMillis()))
-      if (config.autoAnalyze) runAnalysis(sample, 0f, 1f, if (kept) id else null)
+      if (config.autoAnalyze) runAnalysis(sample, 0f, sample.seconds, if (kept) id else null)
     }
   }
 
@@ -736,7 +736,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           1 -> {
             Text("Tomas", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Graba varias veces con el mismo texto. Cada toma conserva su original, su nota de calidad y tu valoración de 1 a 5 estrellas.",
+              "Graba varias veces con el mismo texto. «Probar» reproduce la versión limpia y «Exportar original» guarda la toma tal como se grabó, para que compares ambas. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -839,11 +839,18 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                       Text(if (playing == "take:${take.id}") "Detener" else "Probar")
                     }
                     if (take.analysis == null) {
-                      OutlinedButton(onClick = { runAnalysis(take.sample, 0f, 1f, take.id) }, modifier = Modifier.weight(1f)) { Text("Analizar") }
+                      OutlinedButton(onClick = { runAnalysis(take.sample, 0f, take.sample.seconds, take.id) }, modifier = Modifier.weight(1f)) { Text("Analizar") }
                     } else {
                       Button(onClick = { loadTake(take) }, modifier = Modifier.weight(1f)) { Text("Usar en estudio") }
                     }
                   }
+                  OutlinedButton(
+                    onClick = {
+                      pendingBytes = take.sample.bytes
+                      exportBytes.launch(take.sample.name)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                  ) { Text("Exportar original") }
                 }
               }
             }
