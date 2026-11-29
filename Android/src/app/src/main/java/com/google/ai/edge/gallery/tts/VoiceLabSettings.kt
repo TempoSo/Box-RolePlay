@@ -13,6 +13,8 @@ data class VoiceLabConfig(
   /** Cadena de efectos del estudio; los presets la rellenan y los sliders la afinan. */
   val fx: VoiceFx.Chain = VoiceFx.Chain(),
   val preset: String = "Natural",
+  /** Guion de la pestaña Tomas: solo referencia para leer, nunca se genera voz desde aquí. */
+  val script: String = VoiceScript.DEFAULT,
 )
 
 object VoiceLabSettings {
@@ -24,6 +26,7 @@ object VoiceLabSettings {
   private const val K_AUTO = "auto_analyze"
   private const val K_KEEP = "keep_original"
   private const val K_PRESET = "fx_preset"
+  private const val K_SCRIPT = "take_script"
   private const val K_GATE = "fx_gate"
   private const val K_COMP = "fx_comp"
   private const val K_RATIO = "fx_ratio"
@@ -43,6 +46,7 @@ object VoiceLabSettings {
       autoAnalyze = p.getBoolean(K_AUTO, true),
       keepOriginal = p.getBoolean(K_KEEP, true),
       preset = p.getString(K_PRESET, "Natural") ?: "Natural",
+      script = p.getString(K_SCRIPT, VoiceScript.DEFAULT) ?: VoiceScript.DEFAULT,
       fx =
         VoiceFx.Chain(
           gateDb = p.getFloat(K_GATE, default.gateDb),
@@ -65,6 +69,7 @@ object VoiceLabSettings {
       putBoolean(K_AUTO, config.autoAnalyze)
       putBoolean(K_KEEP, config.keepOriginal)
       putString(K_PRESET, config.preset)
+      putString(K_SCRIPT, config.script)
       putFloat(K_GATE, config.fx.gateDb)
       putFloat(K_COMP, config.fx.compThresholdDb)
       putFloat(K_RATIO, config.fx.compRatio)

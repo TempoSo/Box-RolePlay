@@ -66,6 +66,7 @@ import androidx.core.content.ContextCompat
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.data.characters.WavReader
 import com.google.ai.edge.gallery.tts.Voice
+import com.google.ai.edge.gallery.tts.VoiceAudioDecoder
 import com.google.ai.edge.gallery.tts.VoiceCleaner
 import com.google.ai.edge.gallery.tts.VoiceDenoiser
 import com.google.ai.edge.gallery.tts.VoiceFx
@@ -75,6 +76,7 @@ import com.google.ai.edge.gallery.tts.VoiceLabSettings
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceQuality
 import com.google.ai.edge.gallery.tts.VoiceRecorder
+import com.google.ai.edge.gallery.tts.VoiceScript
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.tts.WavWriter
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
@@ -325,7 +327,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       val pcm = withContext(Dispatchers.IO) { WavReader.parse(bytes) }
       if (pcm == null) {
-        Toast.makeText(context, "Ese archivo no es un WAV legible (PCM de 8/16/24/32 bits o float).", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Ese WAV no es legible (se admite PCM de 8/16/24/32 bits o float).", Toast.LENGTH_LONG).show()
         return@launch
       }
       val sample = StudioSample(bytes, name, pcm)
@@ -344,6 +346,37 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       val kept = asTake && config.keepOriginal
       if (kept) takes.add(0, Take(id, sample, null, System.currentTimeMillis()))
       if (config.autoAnalyze) runAnalysis(sample, 0f, 1f, if (kept) id else null)
+    }
+  }
+
+  /**
+   * WAV entra directo por [WavReader]; cualquier otro audio se convierte con los códecs del sistema
+   * a WAV PCM16 mono a 24 kHz antes de seguir por el mismo pipeline.
+   */
+  fun openAudio(uri: Uri, asTake: Boolean) {
+    scope.launch {
+      val name =
+        runCatching {
+          context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+          }
+        }.getOrNull() ?: uri.lastPathSegment ?: "muestra.wav"
+      val loaded =
+        withContext(Dispatchers.IO) {
+          val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          if (bytes != null && WavReader.parse(bytes) != null) {
+            bytes to true
+          } else {
+            VoiceAudioDecoder.decode(context, uri)?.let { it to false }
+          }
+        }
+      if (loaded == null) {
+        Toast.makeText(context, "No se pudo leer ese audio. Prueba WAV, MP3, M4A, OGG o FLAC.", Toast.LENGTH_LONG).show()
+        return@launch
+      }
+      val (data, directWav) = loaded
+      val base = VoiceLibrary.nameFromFileName(name)
+      ingest(data, if (directWav) name else "$base.wav", asTake)
     }
   }
 
@@ -394,34 +427,14 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       if (ok) startRecording() else Toast.makeText(context, "Sin permiso de micrófono no se puede grabar.", Toast.LENGTH_SHORT).show()
     }
 
-  val pickWav =
+  val pickAudio =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-      if (uri == null) return@rememberLauncherForActivityResult
-      scope.launch {
-        val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
-        val name =
-          runCatching {
-            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-              if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-            }
-          }.getOrNull() ?: uri.lastPathSegment ?: "muestra.wav"
-        if (bytes != null) ingest(bytes, name, asTake = false) else Toast.makeText(context, "No se pudo leer ese archivo.", Toast.LENGTH_SHORT).show()
-      }
+      if (uri != null) openAudio(uri, asTake = false)
     }
 
-  val importWav =
+  val importAudio =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-      if (uri == null) return@rememberLauncherForActivityResult
-      scope.launch {
-        val bytes = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
-        val name =
-          runCatching {
-            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-              if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-            }
-          }.getOrNull()
-        if (bytes != null) ingest(bytes, VoiceLibrary.nameFromFileName(name), asTake = true)
-      }
+      if (uri != null) openAudio(uri, asTake = true)
     }
 
   val exportWav =
@@ -508,11 +521,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               OutlinedButton(
-                onClick = { pickWav.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) },
+                onClick = { pickAudio.launch(arrayOf("audio/*")) },
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(Icons.Rounded.AudioFile, null)
-                Text("Elegir WAV")
+                Text("Elegir audio")
               }
               Button(
                 onClick = {
@@ -727,6 +740,49 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            HorizontalDivider()
+            Text("Guion de lectura (opcional)", style = MaterialTheme.typography.titleSmall)
+            Text(
+              "Solo referencia para leer en voz alta: este campo no genera voz y se guarda automáticamente.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+              value = config.script,
+              onValueChange = { changeConfig(config.copy(script = it)) },
+              label = { Text("Guion") },
+              modifier = Modifier.fillMaxWidth(),
+              minLines = 3,
+              maxLines = 6,
+            )
+            val scriptSeconds = VoiceScript.estimateSeconds(config.script)
+            val scriptFit = VoiceScript.fit(scriptSeconds)
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                VoiceScript.describe(scriptSeconds),
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                  when (scriptFit) {
+                    VoiceScript.Fit.IDEAL -> MaterialTheme.colorScheme.primary
+                    VoiceScript.Fit.CORTO -> MaterialTheme.colorScheme.tertiary
+                    VoiceScript.Fit.LARGO -> MaterialTheme.colorScheme.error
+                  },
+                modifier = Modifier.weight(1f),
+              )
+              TextButton(onClick = { changeConfig(config.copy(script = VoiceScript.DEFAULT)) }) {
+                Icon(Icons.Rounded.Delete, null)
+                Text("Borrar")
+              }
+            }
+            Text(
+              "Aproximado por palabras y pausas. El limpiador y el clonador aprovechan 5-12 s.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(
                 onClick = {
@@ -739,7 +795,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
                 Text(if (recording) "Detener (${recSeconds}s)" else "Grabar toma")
               }
-              OutlinedButton(onClick = { importWav.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }, modifier = Modifier.weight(1f)) {
+              OutlinedButton(onClick = { importAudio.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Add, null)
                 Text("Importar")
               }
@@ -749,7 +805,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               Text(if (busy) "Analizando…" else "Analizar todas las tomas")
             }
             if (takes.isEmpty()) {
-              Text("Aún no hay tomas. Grabá una o importá un WAV.", style = MaterialTheme.typography.bodyMedium)
+              Text("Aún no hay tomas. Grabá una o importá un audio (WAV, MP3, M4A…).", style = MaterialTheme.typography.bodyMedium)
             }
             takes.forEachIndexed { i, take ->
               Card(Modifier.fillMaxWidth()) {
@@ -813,7 +869,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.weight(1f),
               )
-              IconButton(onClick = { importWav.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) }) {
+              IconButton(onClick = { importAudio.launch(arrayOf("audio/*")) }) {
                 Icon(Icons.Rounded.Add, "Importar WAV")
               }
             }
@@ -880,7 +936,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             listOf(
-              "1. Graba 5-12 s: texto fijo, habitación silenciosa, sin saturar (medidor en verde/ámbar).",
+              "1. Abre «Tomas» y lee el guion por defecto (o edítalo); el contador te dice si durará 5-12 s. Graba en silencio y sin saturar.",
               "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
               "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
               "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C limpia / D con RNNoise con auriculares.",
@@ -891,11 +947,12 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             HorizontalDivider()
             Text("Límites honestos", style = MaterialTheme.typography.titleSmall)
             listOf(
-              "Solo WAV: no se decodifica mp3/m4a para no añadir librerías pesadas.",
+              "Importa WAV, MP3, M4A, OGG o FLAC: los comprimidos se convierten a WAV PCM16 mono 24 kHz con los códecs del sistema (sin librerías nuevas).",
               "Grabación hasta 30 s; Pocket TTS solo aprovecha 12 s de referencia.",
               "Es procesamiento local con DSP clásico y RNNoise opcional: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
               "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
-              "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta.",
+              "El guion de «Tomas» es solo referencia para leer: no genera voz. Voice Studio no hace clonación ni conversión de timbre.",
+              "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta (el guion sí se guarda).",
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
           }
         }
