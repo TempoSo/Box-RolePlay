@@ -300,10 +300,20 @@ fun GalleryNavHost(
               .build()
           )
         },
-        onAddLink = { link ->
-          com.google.ai.edge.gallery.data.downloads.DownloadLinkStore.attach(hfContext)
-          com.google.ai.edge.gallery.data.downloads.DownloadLinkStore.upsert(link)
-          navController.navigate(ROUTE_DOWNLOADS)
+        onAddLink = { link, start ->
+          val store = com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
+          store.attach(hfContext)
+          if (start) {
+            // «Descargar»: un solo productor (WorkManager) y progreso compartido con Descargas.
+            com.google.ai.edge.gallery.data.downloads.DownloadLinkLauncher.start(hfContext, link)
+          } else {
+            // «Añadir a Descargas»: solo guardar; no resetear un enlace ya conocido.
+            if (store.snapshot().none { it.id == link.id }) store.upsert(link)
+            navController.navigate(ROUTE_DOWNLOADS)
+          }
+        },
+        onCancelLink = { link ->
+          com.google.ai.edge.gallery.data.downloads.DownloadLinkLauncher.cancel(hfContext, link)
         },
       )
     }

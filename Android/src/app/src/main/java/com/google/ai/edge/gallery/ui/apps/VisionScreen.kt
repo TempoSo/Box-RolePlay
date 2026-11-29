@@ -273,17 +273,21 @@ fun VisionScreen(
             )
           }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Rounded.AddPhotoAlternate, null)
-            Text(if (bmp == null) "Elegir imagen" else "Cambiar")
-          }
-          OutlinedButton(onClick = { takePhoto() }, enabled = !busy, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Rounded.PhotoCamera, null)
-            Text("Tomar foto")
+        // Tres botones en una sola fila partían el texto letra por letra. Las dos acciones de
+        // captura comparten la primera fila y procesar/parar ocupa la segunda a ancho completo.
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.weight(1f)) {
+              Icon(Icons.Rounded.AddPhotoAlternate, null)
+              Text(if (bmp == null) "Elegir imagen" else "Cambiar")
+            }
+            OutlinedButton(onClick = { takePhoto() }, enabled = !busy, modifier = Modifier.weight(1f)) {
+              Icon(Icons.Rounded.PhotoCamera, null)
+              Text("Tomar foto")
+            }
           }
           if (busy) {
-            Button(onClick = { model?.let { viewModel.stopResponse(it) } }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { model?.let { viewModel.stopResponse(it) } }, modifier = Modifier.fillMaxWidth()) {
               Icon(Icons.Rounded.Stop, null)
               Text("Parar")
             }
@@ -291,7 +295,7 @@ fun VisionScreen(
             Button(
               onClick = { process() },
               enabled = bmp != null && model != null && initStatus == ModelInitializationStatusType.INITIALIZED,
-              modifier = Modifier.weight(1f),
+              modifier = Modifier.fillMaxWidth(),
             ) {
               Icon(Icons.Rounded.PlayArrow, null)
               Text("Procesar imagen")

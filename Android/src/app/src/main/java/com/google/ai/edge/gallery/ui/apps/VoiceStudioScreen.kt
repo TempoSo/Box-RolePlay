@@ -77,12 +77,20 @@ private class WavPlayer {
   fun play(path: String, onDone: () -> Unit) {
     stop()
     val player = MediaPlayer()
-    runCatching {
-      player.setDataSource(path)
-      player.setOnCompletionListener { onDone() }
-      player.start()
-      mp = player
-    }.onFailure { player.release() }
+    val started =
+      runCatching {
+        player.setDataSource(path)
+        player.setOnCompletionListener { onDone() }
+        // Sin prepare(), start() lanza el error -38 ("estado inválido") y no se oye nada.
+        player.setOnErrorListener { _, _, _ -> onDone(); true }
+        player.prepare()
+        player.start()
+      }.isSuccess
+    if (started) mp = player
+    else {
+      runCatching { player.release() }
+      onDone()
+    }
   }
 
   fun stop() {

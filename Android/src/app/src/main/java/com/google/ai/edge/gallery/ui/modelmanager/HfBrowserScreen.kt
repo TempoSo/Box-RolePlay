@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -38,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfFileKind
+import com.google.ai.edge.gallery.data.downloads.DownloadLink
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkCatalog
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
 import com.google.ai.edge.gallery.data.downloads.LinkKind
+import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.data.characters.HfFit
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
@@ -63,7 +67,9 @@ private fun fmtCount(n: Long): String =
 fun HfBrowserScreen(
   onBack: () -> Unit,
   onModelReady: (fileName: String, size: Long, supportImage: Boolean) -> Unit,
-  onAddLink: (com.google.ai.edge.gallery.data.downloads.DownloadLink) -> Unit,
+  /** [start] = true para «Descargar» (registra y arranca); false para «Añadir a Descargas». */
+  onAddLink: (link: DownloadLink, start: Boolean) -> Unit,
+  onCancelLink: (DownloadLink) -> Unit,
   viewModel: HfBrowserViewModel = hiltViewModel(),
 ) {
   val loading by viewModel.loading.collectAsState()
@@ -71,10 +77,28 @@ fun HfBrowserScreen(
   val repo by viewModel.repo.collectAsState()
   val files by viewModel.files.collectAsState()
   val message by viewModel.message.collectAsState()
-  val downloads by viewModel.downloads.collectAsState()
+  // Un único origen de verdad: el mismo estado que muestra «Descargas».
+  val links by DownloadLinkStore.links.collectAsState()
   var query by remember { mutableStateOf("") }
   // BUG-046: elección de Visión por archivo; Gemma 3/4 viene marcado por defecto.
   val visionChoices = remember { mutableStateMapOf<String, Boolean>() }
+
+  // Registrar el modelo al terminar aunque el usuario no visite «Descargas».
+  val finished = links.filter { it.id.startsWith("hf:") && it.state == LinkState.COMPLETED }
+  LaunchedEffect(finished.map { "${it.id}:${it.state}" }) {
+    finished.forEach { link ->
+      if (link.kind == LinkKind.MODEL) onModelReady(link.fileName, link.sizeBytes, link.vision)
+    }
+  }
+
+  fun linkFor(f: com.google.ai.edge.gallery.data.characters.HfFile, kind: HfFileKind, vision: Boolean) =
+    DownloadLinkCatalog.fromHfFile(
+      repoId = repo.orEmpty(),
+      path = f.path,
+      sizeBytes = f.size,
+      kind = if (kind == HfFileKind.MMPROJ) LinkKind.MMPROJ else LinkKind.MODEL,
+      vision = vision,
+    )
 
   BoxScaffold(
     title = "Hugging Face",
@@ -131,9 +155,13 @@ fun HfBrowserScreen(
           }
           items(files, key = { it.path }) { f ->
             val kind = HfApi.kind(f)
-            val progress = downloads[f.path]
+            val linkId = "hf:${repo.orEmpty()}:${f.path}"
+            val link =
+              links.firstOrNull { it.id == linkId }
+                ?: links.firstOrNull { it.id.startsWith("hf:") && it.fileName == HfApi.safeFileName(f.path) }
             val fit = HfApi.fit(f.size, viewModel.ramBytes)
             val useVision = visionChoices[f.path] ?: HfApi.likelyVision(f.name)
+            val downloading = link?.state == LinkState.DOWNLOADING
             Card(Modifier.fillMaxWidth()) {
               Column(Modifier.padding(12.dp)) {
                 Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -158,16 +186,19 @@ fun HfBrowserScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  if (progress == null) {
+                  if (!downloading) {
                     Button(
-                      enabled = kind != HfFileKind.SPLIT,
-                      onClick = { viewModel.download(f, onModelReady, useVision) },
+                      enabled = kind != HfFileKind.SPLIT && repo != null,
+                      onClick = {
+                        if (viewModel.warnIfSplit(f)) return@Button
+                        onAddLink(linkFor(f, kind, useVision), true)
+                      },
                     ) {
                       Icon(Icons.Rounded.Download, null)
                       Text(" Descargar")
                     }
                   } else {
-                    TextButton(onClick = { viewModel.cancel(f) }) { Text("Cancelar") }
+                    TextButton(onClick = { link?.let(onCancelLink) }) { Text("Cancelar") }
                   }
                 }
                 if (kind == HfFileKind.MODEL) {
@@ -180,18 +211,8 @@ fun HfBrowserScreen(
                   }
                 }
                 TextButton(
-                  enabled = kind != HfFileKind.SPLIT && repo != null,
-                  onClick = {
-                    onAddLink(
-                      DownloadLinkCatalog.fromHfFile(
-                        repoId = repo.orEmpty(),
-                        path = f.path,
-                        sizeBytes = f.size,
-                        kind = if (kind == HfFileKind.MMPROJ) LinkKind.MMPROJ else LinkKind.MODEL,
-                        vision = useVision,
-                      )
-                    )
-                  },
+                  enabled = !downloading && kind != HfFileKind.SPLIT && repo != null,
+                  onClick = { onAddLink(linkFor(f, kind, useVision), false) },
                 ) { Text("Añadir a Descargas") }
                 // BUG-028: hueco propio y separación fija bajo los metadatos. Nunca se pega al
                 // texto ni se recorta contra el botón, y conserva el color de BUG-020.
@@ -213,11 +234,12 @@ fun HfBrowserScreen(
                       },
                   )
                 }
-                if (progress != null) {
-                  val frac = if (progress.total > 0) (progress.received.toFloat() / progress.total).coerceIn(0f, 1f) else 0f
+                if (downloading && link != null) {
+                  val frac =
+                    if (link.sizeBytes > 0) (link.receivedBytes.toFloat() / link.sizeBytes).coerceIn(0f, 1f) else 0f
                   LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                   Text(
-                    "${fmtSize(progress.received)} de ${fmtSize(progress.total)}",
+                    "${fmtSize(link.receivedBytes)} de ${fmtSize(link.sizeBytes)}",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                   )
@@ -227,7 +249,7 @@ fun HfBrowserScreen(
           }
           item {
             Text(
-              "«Añadir a Descargas» usa la lista unificada: sigue bajando al cambiar de pestaña y permite pausar, reanudar y reintentar. La descarga directa de arriba requiere mantener la app abierta.",
+              "«Descargar» añade el enlace a Descargas y empieza al instante; «Añadir a Descargas» solo lo guarda. En ambos casos el progreso se ve aquí y en Descargas, y continúa al cambiar de pantalla.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(vertical = 8.dp),
