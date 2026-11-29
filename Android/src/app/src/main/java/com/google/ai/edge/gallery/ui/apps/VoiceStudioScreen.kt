@@ -13,16 +13,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -67,11 +67,13 @@ import com.google.ai.edge.gallery.data.characters.WavReader
 import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.VoiceCleaner
 import com.google.ai.edge.gallery.tts.VoiceDenoiser
+import com.google.ai.edge.gallery.tts.VoiceFx
 import com.google.ai.edge.gallery.tts.VoiceLab
 import com.google.ai.edge.gallery.tts.VoiceLabConfig
 import com.google.ai.edge.gallery.tts.VoiceLabSettings
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceQuality
+import com.google.ai.edge.gallery.tts.VoiceRecorder
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.tts.WavWriter
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
@@ -96,20 +98,31 @@ private data class StudioVariant(
 )
 
 private data class StudioAnalysis(
+  /** Selección después de la cadena de efectos, aún sin limpiar. */
+  val fxWav: ByteArray,
+  val fxNotes: List<String>,
+  val gatePct: Float,
   val basic: StudioVariant,
   val enhanced: StudioVariant?,
-  val metrics: VoiceLab.Metrics,
+  val before: VoiceLab.Metrics,
+  val after: VoiceLab.Metrics,
   val pitchHz: Float?,
 ) {
   fun variant(key: String): StudioVariant = if (key == "rnnoise") enhanced ?: basic else basic
 }
 
-private data class Take(val id: String, val sample: StudioSample, val analysis: StudioAnalysis?, val createdAt: Long)
+private data class Take(
+  val id: String,
+  val sample: StudioSample,
+  val analysis: StudioAnalysis?,
+  val createdAt: Long,
+  val rating: Int = 0,
+)
 
 private fun parseTags(text: String): List<String> =
   text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
-/** Analiza una vez el tramo elegido y produce las dos variantes limpias para el A/B/C. */
+/** Analiza una vez el tramo elegido y produce las dos variantes limpias para la comparación. */
 private fun buildAnalysis(
   sample: StudioSample,
   fromSec: Float,
@@ -117,6 +130,7 @@ private fun buildAnalysis(
   config: VoiceLabConfig,
 ): StudioAnalysis {
   val selected = VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, fromSec, toSec)
+  val fx = VoiceFx.apply(selected, sample.pcm.sampleRate, config.fx)
   fun variant(key: String, label: String, result: VoiceCleaner.Result, notes: List<String>): StudioVariant {
     val samples = if (config.normalize) VoiceLab.normalizePeak(result.samples, config.targetPeak) else result.samples
     return StudioVariant(
@@ -128,30 +142,34 @@ private fun buildAnalysis(
       notes,
     )
   }
-  val basic = VoiceCleaner.clean(selected, sample.pcm.sampleRate, config.maxSeconds)
-  val basicVariant = variant("basic", "Limpia", basic, basic.report.notes)
+  val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds)
+  val basicVariant = variant("basic", "Limpia", basic, fx.notes + basic.report.notes)
   val enhancedVariant =
     if (config.rnnoise) {
-      val denoised = VoiceDenoiser.denoise(selected, sample.pcm.sampleRate)
+      val denoised = VoiceDenoiser.denoise(fx.samples, sample.pcm.sampleRate)
       if (denoised.applied) {
         val result = VoiceCleaner.clean(denoised.samples, sample.pcm.sampleRate, config.maxSeconds)
         variant(
           "rnnoise",
           "Con RNNoise",
           result,
-          result.report.notes + VoiceDenoiser.describe(denoised.speechProbability),
+          fx.notes + result.report.notes + VoiceDenoiser.describe(denoised.speechProbability),
         )
       } else null
     } else null
   return StudioAnalysis(
+    WavWriter.pcm16Mono(fx.samples, sample.pcm.sampleRate),
+    fx.notes,
+    fx.gateReducedPct,
     basicVariant,
     enhancedVariant,
     VoiceLab.metrics(selected, sample.pcm.sampleRate),
-    VoiceLab.pitch(selected, sample.pcm.sampleRate),
+    VoiceLab.metrics(fx.samples, sample.pcm.sampleRate),
+    VoiceLab.pitch(fx.samples, sample.pcm.sampleRate),
   )
 }
 
-/** Reproductor desechable para comparar la original con las limpias; una sola muestra a la vez. */
+/** Reproductor desechable para comparar señales; una sola a la vez y siempre liberado. */
 private class WavPlayer {
   private var mp: android.media.MediaPlayer? = null
 
@@ -162,7 +180,7 @@ private class WavPlayer {
       runCatching {
         player.setDataSource(path)
         player.setOnCompletionListener { onDone() }
-        // Sin prepare(), start() lanza el error -38 ("estado inválido") y no se oye nada.
+        // Sin prepare(), start() falla con estado inválido (-38) y no se oye nada.
         player.setOnErrorListener { _, _, _ -> onDone(); true }
         player.prepare()
         player.start()
@@ -182,9 +200,9 @@ private class WavPlayer {
 }
 
 /**
- * Voice Studio: laboratorio de voz aislado. Prepara muestras WAV (grabación, recorte, limpieza,
- * RNNoise opcional, A/B/C y puntuación) y las guarda en la biblioteca. La generación con texto
- * queda en «Texto a voz»: aquí solo se trabaja con audio.
+ * Voice Studio: estudio de voz de bolsillo, aislado y 100 % local. Graba, recorta, aplica efectos,
+ * limpia, compara cuatro versiones, puntúa tomas y guarda una biblioteca. Nada de texto aquí: la
+ * generación con texto sigue en «Texto a voz».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -199,6 +217,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var analysis by remember { mutableStateOf<StudioAnalysis?>(null) }
   var from by remember { mutableStateOf(0f) }
   var to by remember { mutableStateOf(1f) }
+  var cursor by remember { mutableFloatStateOf(0f) }
   var voiceName by remember { mutableStateOf("") }
   var voiceTags by remember { mutableStateOf("") }
   var voiceNotes by remember { mutableStateOf("") }
@@ -207,13 +226,18 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var busy by remember { mutableStateOf(false) }
   var recording by remember { mutableStateOf(false) }
   var recSeconds by remember { mutableIntStateOf(0) }
+  var recLevel by remember { mutableFloatStateOf(0f) }
   var playing by remember { mutableStateOf<String?>(null) }
   var advanced by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   var voices by remember { mutableStateOf(store.all()) }
   var exporting by remember { mutableStateOf<Voice?>(null) }
   var deleting by remember { mutableStateOf<Voice?>(null) }
+  var editing by remember { mutableStateOf<Voice?>(null) }
+  var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
+  var showReport by remember { mutableStateOf(false) }
   val takes = remember { mutableStateListOf<Take>() }
+  val undo = remember { mutableStateListOf<StudioSample>() }
   val stopFlag = remember { AtomicBoolean(false) }
   val player = remember { WavPlayer() }
   val peaks = remember(source) { source?.let { VoiceLab.waveform(it.pcm.samples) } ?: FloatArray(180) }
@@ -266,11 +290,27 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     }
   }
 
+  fun analyzeAllTakes() {
+    busy = true
+    scope.launch {
+      takes.toList().forEach { take ->
+        if (take.analysis == null) {
+          runCatching { withContext(Dispatchers.Default) { buildAnalysis(take.sample, 0f, 1f, config) } }
+            .onSuccess { value ->
+              val i = takes.indexOfFirst { it.id == take.id }
+              if (i >= 0) takes[i] = takes[i].copy(analysis = value)
+            }
+        }
+      }
+      busy = false
+    }
+  }
+
   fun ingest(bytes: ByteArray, name: String, asTake: Boolean) {
     scope.launch {
       val pcm = withContext(Dispatchers.IO) { WavReader.parse(bytes) }
       if (pcm == null) {
-        Toast.makeText(context, "Ese archivo no es un WAV legible (PCM de 8/16/24/32 bits).", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Ese archivo no es un WAV legible (PCM de 8/16/24/32 bits o float).", Toast.LENGTH_LONG).show()
         return@launch
       }
       val sample = StudioSample(bytes, name, pcm)
@@ -279,6 +319,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       source = sample
       from = 0f
       to = 1f
+      cursor = 0f
+      undo.clear()
       analysis = null
       variantKey = "basic"
       voiceName = name.substringBeforeLast('.').ifBlank { "Voz de estudio" }
@@ -290,13 +332,43 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     }
   }
 
+  fun applyTrim() {
+    val s = source ?: return
+    val cut = VoiceLab.slice(s.pcm.samples, s.pcm.sampleRate, secFrom(), secTo())
+    val wav = WavWriter.pcm16Mono(cut, s.pcm.sampleRate)
+    val pcm = WavReader.parse(wav) ?: return
+    undo.add(s)
+    player.stop()
+    playing = null
+    source = StudioSample(wav, s.name, pcm)
+    from = 0f
+    to = 1f
+    cursor = 0f
+    analysis = null
+    Toast.makeText(context, "Recorte aplicado: %.1f s".format(pcm.seconds), Toast.LENGTH_SHORT).show()
+  }
+
+  fun undoTrim() {
+    if (undo.isEmpty()) return
+    source = undo.removeAt(undo.lastIndex)
+    from = 0f
+    to = 1f
+    cursor = 0f
+    analysis = null
+  }
+
   fun startRecording() {
     stopFlag.set(false)
     recording = true
     recSeconds = 0
+    recLevel = 0f
     scope.launch {
-      val wav = withContext(Dispatchers.IO) { com.google.ai.edge.gallery.tts.VoiceRecorder.recordWav(stopFlag) { recSeconds = it } }
+      val wav =
+        withContext(Dispatchers.IO) {
+          VoiceRecorder.recordWav(stopFlag, { recSeconds = it }, { recLevel = it })
+        }
       recording = false
+      recLevel = 0f
       if (wav == null) Toast.makeText(context, "No se pudo grabar (¿micrófono en uso?).", Toast.LENGTH_LONG).show()
       else ingest(wav, "Toma ${takes.size + 1}", asTake = true)
     }
@@ -348,6 +420,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       }
     }
 
+  val exportBytes =
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri: Uri? ->
+      val bytes = pendingBytes
+      pendingBytes = null
+      if (uri != null && bytes != null) {
+        scope.launch(Dispatchers.IO) { runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } } }
+      }
+    }
+
   fun refresh() {
     voices = store.all()
   }
@@ -378,6 +459,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     source = take.sample
     from = 0f
     to = 1f
+    cursor = 0f
+    undo.clear()
     analysis = take.analysis
     variantKey = if (take.analysis?.enhanced != null) "rnnoise" else "basic"
     voiceName = take.sample.name
@@ -386,14 +469,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
   BoxScaffold(
     title = "Voice Studio",
-    subtitle = "Laboratorio de voz · solo audio, 100 % local",
+    subtitle = "Estudio de voz de bolsillo · solo audio, 100 % local",
     onBack = onBack,
   ) {
     Column(Modifier.fillMaxSize()) {
       TabRow(selectedTabIndex = tab) {
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Estudio") })
-        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tomas (${takes.size})") })
+        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tomas") })
         Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Biblioteca") })
+        Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("Guía") })
       }
       Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -401,9 +485,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       ) {
         when (tab) {
           0 -> {
-            Text("1 · Muestra", style = MaterialTheme.typography.titleSmall)
+            Text("1 · Captura", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Pocket TTS clona la muestra tal cual suena. Graba 5-12 s en silencio, sin saturar y con el tono que quieres oír. Todo se procesa aquí; el audio no sale del teléfono.",
+              "Graba 5-12 s en silencio, a 20-30 cm del micrófono y con el tono que quieres clonar. El medidor avisa de saturación; el audio no sale del teléfono.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -427,67 +511,116 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 Text(if (recording) "Detener (${recSeconds}s)" else "Grabar")
               }
             }
-            if (recording) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (recording) {
+              LinearProgressIndicator(Modifier.fillMaxWidth())
+              VoiceMeter(recLevel)
+              Text(
+                "Entrada: ${(20 * kotlin.math.log10(recLevel.coerceAtLeast(1e-5f).toDouble())).toInt()} dBFS" +
+                  if (recLevel >= 0.95f) " · BAJA EL VOLUMEN (saturando)" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (recLevel >= 0.95f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
 
             source?.let { sample ->
+              HorizontalDivider()
+              Text("2 · Edición", style = MaterialTheme.typography.titleSmall)
               Text("Muestra: ${sample.name} · %.1f s".format(sample.seconds), style = MaterialTheme.typography.bodyMedium)
-              Text("Arrastra los tiradores para elegir el tramo:", style = MaterialTheme.typography.bodySmall)
-              VoiceWaveform(peaks, from, to, onRange = { a, b -> from = a; to = b })
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                  "%.1f s → %.1f s (%d s)".format(secFrom(), secTo(), (secTo() - secFrom()).toInt()),
-                  style = MaterialTheme.typography.bodySmall,
-                  modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { from = 0f; to = 1f }) { Text("Usar toda") }
-              }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { playBytes("selection", WavWriter.pcm16Mono(VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, secFrom(), secTo()), sample.pcm.sampleRate)) }, modifier = Modifier.weight(1f)) {
-                  Icon(if (playing == "selection") Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null)
-                  Text(if (playing == "selection") "Detener" else "Selección")
-                }
-                OutlinedButton(onClick = { playBytes("original", sample.bytes) }, modifier = Modifier.weight(1f)) {
-                  Text(if (playing == "original") "Detener original" else "Original")
-                }
-              }
-              val m = VoiceLab.metrics(VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, secFrom(), secTo()), sample.pcm.sampleRate)
               Text(
-                "Pico %.0f dBFS · RMS %.0f dBFS · Tono %s · Saturación %.1f %%".format(
-                  m.peakDb,
-                  m.rmsDb,
-                  analysis?.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d",
-                  m.clippedPct,
-                ),
+                "Toca para colocar el cursor · arrastra un tirador para recortar · arrastra el centro para mover el tramo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
-              TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Ocultar ajustes" else "Ajustes avanzados") }
+              VoiceWaveform(peaks, from, to, cursor, onRange = { a, b -> from = a; to = b }, onCursor = { cursor = it })
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                  "%.1f → %.1f s (%d s) · cursor %.1f s".format(secFrom(), secTo(), (secTo() - secFrom()).toInt(), sample.seconds * cursor),
+                  style = MaterialTheme.typography.bodySmall,
+                  modifier = Modifier.weight(1f),
+                )
+              }
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                TextButton(onClick = { from = 0f; to = 1f }) { Text("Toda") }
+                TextButton(onClick = { from = cursor.coerceAtMost(to - 0.05f) }) { Text("Inicio aquí") }
+                TextButton(onClick = { to = cursor.coerceAtLeast(from + 0.05f) }) { Text("Fin aquí") }
+                TextButton(onClick = { from = (from - 0.01f).coerceAtLeast(0f) }) { Text("−10 ms") }
+                TextButton(onClick = { to = (to + 0.01f).coerceAtMost(1f) }) { Text("+10 ms") }
+                Button(onClick = { applyTrim() }) { Text("Aplicar recorte") }
+                OutlinedButton(onClick = { undoTrim() }, enabled = undo.isNotEmpty()) { Text("Deshacer") }
+              }
+              val raw = VoiceLab.metrics(VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, secFrom(), secTo()), sample.pcm.sampleRate)
+              Text(
+                "Antes de FX · pico %.0f dBFS · RMS %.0f dBFS · tono %s · saturación %.1f %%".format(
+                  raw.peakDb,
+                  raw.rmsDb,
+                  analysis?.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d",
+                  raw.clippedPct,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+              )
+              analysis?.let { a ->
+                Text(
+                  "Después de FX · pico %.0f dBFS · RMS %.0f dBFS · puerta cerrada %.0f %%".format(a.after.peakDb, a.after.rmsDb, a.gatePct),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+
+              TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Ocultar mesa de efectos" else "Mesa de efectos y ajustes") }
               if (advanced) {
-                SwitchRow("Reducir ruido con RNNoise", "Solo en la muestra, nunca en la generación.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
+                Text("Preset", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                  VoiceFx.PRESETS.forEach { (name, chain) ->
+                    FilterChip(
+                      selected = config.preset == name,
+                      onClick = { changeConfig(config.copy(preset = name, fx = chain)) },
+                      label = { Text(name) },
+                    )
+                  }
+                }
+                SliderRow("Puerta de ruido", "%.0f dB".format(config.fx.gateDb), (config.fx.gateDb + 70f) / 60f, 0f..1f) { v ->
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(gateDb = -70f + v * 60f)))
+                }
+                SliderRow("Compresor", "%.1f:1".format(config.fx.compRatio), (config.fx.compRatio - 1f) / 7f, 0f..1f) { v ->
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(compRatio = 1f + v * 7f)))
+                }
+                SliderRow("De-esser", "${(config.fx.deEsser * 100).toInt()} %", config.fx.deEsser, 0f..1f) { v ->
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(deEsser = v)))
+                }
+                SliderRow("Presencia", "%.2f".format(config.fx.brightness), config.fx.brightness, -1f..1f) { v ->
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(brightness = v)))
+                }
+                SliderRow("Fundidos", "${config.fx.fadeMs} ms", config.fx.fadeMs / 100f, 0f..1f) { v ->
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(fadeMs = (v * 100f).toInt())))
+                }
+                SwitchRow("Quitar silencios de los bordes", "Recorte automático antes de los efectos.", config.fx.trimSilence) {
+                  changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(trimSilence = it)))
+                }
+                HorizontalDivider()
+                SwitchRow("Reducir ruido con RNNoise", "Cuarta versión de la comparación; solo sobre la muestra.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
                 SwitchRow("Normalizar al guardar", "Ajusta el pico de la muestra limpia.", config.normalize) { changeConfig(config.copy(normalize = it)) }
                 SwitchRow("Analizar al grabar", "Puntúa cada toma en cuanto termina.", config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
-                SwitchRow("Conservar muestras originales", "Guarda cada toma en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
-                Text("Pico objetivo: %.2f".format(config.targetPeak), style = MaterialTheme.typography.bodySmall)
-                Slider(value = config.targetPeak, onValueChange = { changeConfig(config.copy(targetPeak = it)) }, valueRange = 0.5f..1f)
-                Text("Máximo de referencia: ${config.maxSeconds.toInt()} s (el motor usa 12 s)", style = MaterialTheme.typography.bodySmall)
+                SwitchRow("Conservar tomas originales", "Guarda cada grabación en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
+                SliderRow("Pico objetivo", "%.2f".format(config.targetPeak), config.targetPeak, 0.5f..1f) { v -> changeConfig(config.copy(targetPeak = v)) }
+                Text("Referencia máxima: ${config.maxSeconds.toInt()} s (el motor usa 12 s)", style = MaterialTheme.typography.bodySmall)
                 Slider(value = config.maxSeconds, onValueChange = { changeConfig(config.copy(maxSeconds = it)) }, valueRange = 6f..12f)
               }
               Button(onClick = { runAnalysis(sample, secFrom(), secTo()) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(if (busy) "Analizando…" else "Analizar y limpiar")
+                Text(if (busy) "Procesando…" else "Aplicar cadena y analizar")
               }
               if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
 
             analysis?.let { result ->
               HorizontalDivider()
-              Text("2 · Resultado", style = MaterialTheme.typography.titleSmall)
+              Text("3 · Comparación", style = MaterialTheme.typography.titleSmall)
+              val chosen = result.variant(variantKey)
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text("Limpia") })
                 result.enhanced?.let {
                   FilterChip(selected = variantKey == "rnnoise", onClick = { variantKey = "rnnoise" }, label = { Text("RNNoise") })
                 }
               }
-              val chosen = result.variant(variantKey)
               Text(
                 "Calidad: ${chosen.assessment.level.label} (${chosen.assessment.score}/100)",
                 style = MaterialTheme.typography.titleMedium,
@@ -508,23 +641,36 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 ),
                 style = MaterialTheme.typography.bodySmall,
               )
-              (chosen.notes + chosen.assessment.tips).distinct().forEach { note ->
+              (result.fxNotes + chosen.notes + chosen.assessment.tips).distinct().forEach { note ->
                 Text("• $note", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
-              Text("A/B/C", style = MaterialTheme.typography.titleSmall)
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { playBytes("original", source?.bytes) }, modifier = Modifier.weight(1f)) {
-                  Text(if (playing == "original") "Detener" else "Original")
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                OutlinedButton(onClick = { playBytes("original", source?.bytes) }, modifier = Modifier.widthIn(min = 96.dp)) {
+                  Text(if (playing == "original") "Detener" else "A · Original")
                 }
-                OutlinedButton(onClick = { playBytes("basic", result.basic.wav) }, modifier = Modifier.weight(1f)) {
-                  Text(if (playing == "basic") "Detener" else "Limpia")
+                OutlinedButton(onClick = { playBytes("fx", result.fxWav) }, modifier = Modifier.widthIn(min = 96.dp)) {
+                  Text(if (playing == "fx") "Detener" else "B · Con FX")
+                }
+                OutlinedButton(onClick = { playBytes("basic", result.basic.wav) }, modifier = Modifier.widthIn(min = 96.dp)) {
+                  Text(if (playing == "basic") "Detener" else "C · Limpia")
                 }
                 result.enhanced?.let {
-                  OutlinedButton(onClick = { playBytes("rnnoise", it.wav) }, modifier = Modifier.weight(1f)) {
-                    Text(if (playing == "rnnoise") "Detener" else "RNNoise")
+                  OutlinedButton(onClick = { playBytes("rnnoise", it.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
+                    Text(if (playing == "rnnoise") "Detener" else "D · RNNoise")
                   }
                 }
               }
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                TextButton(onClick = { showReport = true }) { Text("Informe técnico") }
+                TextButton(onClick = { pendingBytes = result.variant(variantKey).wav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_${variantKey}.wav") }) {
+                  Text("Exportar WAV")
+                }
+                TextButton(onClick = { pendingBytes = result.fxWav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_fx.wav") }) {
+                  Text("Exportar con FX")
+                }
+              }
+
+              Text("4 · Guardar", style = MaterialTheme.typography.titleSmall)
               OutlinedTextField(value = voiceName, onValueChange = { voiceName = it }, label = { Text("Nombre de la voz") }, singleLine = true, modifier = Modifier.fillMaxWidth())
               OutlinedTextField(value = voiceTags, onValueChange = { voiceTags = it }, label = { Text("Etiquetas (separadas por comas)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -550,7 +696,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           1 -> {
             Text("Tomas", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Cada grabación o WAV importado se guarda aquí con su puntuación. Elige la mejor y llévala al estudio.",
+              "Graba varias veces con el mismo texto. Cada toma conserva su original, su nota de calidad y tu valoración de 1 a 5 estrellas.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -571,6 +717,10 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 Text("Importar")
               }
             }
+            if (recording) VoiceMeter(recLevel)
+            OutlinedButton(onClick = { analyzeAllTakes() }, enabled = !busy && takes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+              Text(if (busy) "Analizando…" else "Analizar todas las tomas")
+            }
             if (takes.isEmpty()) {
               Text("Aún no hay tomas. Grabá una o importá un WAV.", style = MaterialTheme.typography.bodyMedium)
             }
@@ -590,6 +740,17 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     )
                     IconButton(onClick = { takes.removeAt(i) }) { Icon(Icons.Rounded.Delete, null) }
                   }
+                  Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    (1..5).forEach { star ->
+                      FilterChip(
+                        selected = take.rating >= star,
+                        onClick = {
+                          takes[i] = take.copy(rating = if (take.rating == star) star - 1 else star)
+                        },
+                        label = { Text("★") },
+                      )
+                    }
+                  }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { playBytes("take:${take.id}", take.analysis?.variant(variantKey)?.wav ?: take.sample.bytes) }, modifier = Modifier.weight(1f)) {
                       Text(if (playing == "take:${take.id}") "Detener" else "Probar")
@@ -605,8 +766,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             }
             Button(
               onClick = {
-                val best = takes.maxByOrNull { it.analysis?.variant(variantKey)?.assessment?.score ?: -1 }
-                if (best != null) loadTake(best) else Toast.makeText(context, "Analiza primero las tomas.", Toast.LENGTH_SHORT).show()
+                val best = takes.maxByOrNull { (it.analysis?.variant(variantKey)?.assessment?.score ?: -1) + it.rating * 4 }
+                if (best != null && best.analysis != null) loadTake(best)
+                else Toast.makeText(context, "Analiza primero las tomas.", Toast.LENGTH_SHORT).show()
               },
               enabled = takes.isNotEmpty(),
               modifier = Modifier.fillMaxWidth(),
@@ -665,6 +827,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     } else {
                       TextButton(onClick = { defaultVoiceStore.setDefaultVoicePath(store.pathOf(voice.id)); refresh() }) { Text("Predeterm.") }
                     }
+                    IconButton(onClick = { editing = voice }) { Icon(Icons.Rounded.Edit, "Editar") }
                     IconButton(onClick = { exporting = voice; exportWav.launch("${voice.name}.wav") }) {
                       Icon(Icons.Rounded.Download, "Exportar")
                     }
@@ -673,6 +836,33 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 }
               }
             }
+          }
+
+          3 -> {
+            Text("Guía rápida del estudio", style = MaterialTheme.typography.titleMedium)
+            Text(
+              "Este es un estudio de voz, no un generador de texto. Para oír la voz hablando, abre «Texto a voz» y elige la muestra guardada aquí.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            listOf(
+              "1. Graba 5-12 s: texto fijo, habitación silenciosa, sin saturar (medidor en verde/ámbar).",
+              "2. Toca la forma de onda para poner el cursor; arrastra los tiradores y pulsa «Aplicar recorte».",
+              "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
+              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C limpia / D con RNNoise con auriculares.",
+              "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
+              "6. Guarda con nombre, etiquetas y notas; márcala como predeterminada o expórtala a WAV.",
+              "7. En «Texto a voz», usa esa voz guardada y escribe el texto allí (además del refuerzo local).",
+            ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            HorizontalDivider()
+            Text("Límites honestos", style = MaterialTheme.typography.titleSmall)
+            listOf(
+              "Solo WAV: no se decodifica mp3/m4a para no añadir librerías pesadas.",
+              "Grabación hasta 30 s; Pocket TTS solo aprovecha 12 s de referencia.",
+              "Es procesamiento local con DSP clásico y RNNoise opcional: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
+              "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
+              "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta.",
+            ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
           }
         }
       }
@@ -700,6 +890,62 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
     )
   }
+
+  editing?.let { voice ->
+    var editName by remember(voice.id) { mutableStateOf(voice.name) }
+    var editTags by remember(voice.id) { mutableStateOf(voice.tags.joinToString(", ")) }
+    var editNotes by remember(voice.id) { mutableStateOf(voice.notes) }
+    AlertDialog(
+      onDismissRequest = { editing = null },
+      title = { Text("Editar voz") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Nombre") }, singleLine = true)
+          OutlinedTextField(value = editTags, onValueChange = { editTags = it }, label = { Text("Etiquetas") }, singleLine = true)
+          OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text("Notas") })
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            store.update(voice.id, editName, parseTags(editTags), editNotes)
+            editing = null
+            refresh()
+          },
+        ) { Text("Guardar") }
+      },
+      dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } },
+    )
+  }
+
+  showReport.let { visible ->
+    if (!visible) return@let
+    val sample = source
+    val info = sample?.let { VoiceLab.info(it.bytes) }
+    AlertDialog(
+      onDismissRequest = { showReport = false },
+      title = { Text("Informe técnico") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("Archivo: ${sample?.name ?: "—"}")
+          Text("Formato: ${info?.format ?: "desconocido"} · ${info?.sampleRate ?: 0} Hz · ${info?.channels ?: 0} canal(es) · ${info?.bits ?: 0} bits")
+          Text("Duración: %.2f s · tamaño: %.0f KB".format(info?.seconds ?: 0f, (info?.bytes ?: 0L) / 1024f))
+          analysis?.let { a ->
+            Text("Pico antes/después de FX: %.0f / %.0f dBFS".format(a.before.peakDb, a.after.peakDb))
+            Text("RMS antes/después de FX: %.0f / %.0f dBFS".format(a.before.rmsDb, a.after.rmsDb))
+            Text("Tono aproximado: ${a.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d"} · puerta: %.0f %%".format(a.gatePct))
+            Text("Original → limpia: %.1f s → %.1f s".format(a.basic.report.inSeconds, a.basic.report.outSeconds))
+            Text("SNR antes/después: %s → %s".format(
+              a.basic.report.snrDb?.let { "%.0f dB".format(it) } ?: "n/d",
+              a.basic.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: "n/d",
+            ))
+            (a.fxNotes + a.basic.notes + a.basic.assessment.tips).distinct().forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { showReport = false }) { Text("Cerrar") } },
+    )
+  }
 }
 
 @Composable
@@ -710,5 +956,22 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
       Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     }
     Switch(checked = checked, onCheckedChange = onChange)
+  }
+}
+
+@Composable
+private fun SliderRow(
+  title: String,
+  valueText: String,
+  value: Float,
+  range: ClosedFloatingPointRange<Float>,
+  onChange: (Float) -> Unit,
+) {
+  Column {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+      Text(valueText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Slider(value = value.coerceIn(range), onValueChange = onChange, valueRange = range)
   }
 }

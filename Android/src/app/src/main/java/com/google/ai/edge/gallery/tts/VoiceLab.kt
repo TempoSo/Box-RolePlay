@@ -14,6 +14,16 @@ import kotlin.math.sqrt
 object VoiceLab {
   data class Metrics(val peakDb: Float, val rmsDb: Float, val clippedPct: Float, val seconds: Float)
 
+  /** Datos del contenedor WAV para el informe del estudio. */
+  data class WavInfo(
+    val sampleRate: Int,
+    val channels: Int,
+    val bits: Int,
+    val format: String,
+    val bytes: Long,
+    val seconds: Float,
+  )
+
   private const val SILENCE_DB = -120f
 
   /** Picos por barra para dibujar la forma de onda; nunca devuelve más de [bars] valores. */
@@ -116,5 +126,57 @@ object VoiceLab {
       }
     }
     return if (bestLag > 0 && bestScore > 0.35f) sampleRate / bestLag.toFloat() else null
+  }
+
+  /** Lee la cabecera WAV sin decodificar el audio; `null` si no es un WAV reconocible. */
+  fun info(bytes: ByteArray): WavInfo? {
+    if (bytes.size < 44) return null
+    if (String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" || String(bytes, 8, 4, Charsets.US_ASCII) != "WAVE") return null
+    fun u16(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8)
+    fun u32(o: Int) =
+      (bytes[o].toLong() and 0xFF) or
+        ((bytes[o + 1].toLong() and 0xFF) shl 8) or
+        ((bytes[o + 2].toLong() and 0xFF) shl 16) or
+        ((bytes[o + 3].toLong() and 0xFF) shl 24)
+    var format = 0
+    var channels = 0
+    var rate = 0
+    var bits = 0
+    var dataBytes = 0L
+    var pos = 12
+    while (pos + 8 <= bytes.size) {
+      val id = String(bytes, pos, 4, Charsets.US_ASCII)
+      val len = u32(pos + 4)
+      val body = pos + 8
+      if (id == "fmt " && body + 16 <= bytes.size) {
+        format = u16(body)
+        channels = u16(body + 2)
+        rate = u32(body + 4).toInt()
+        bits = u16(body + 14)
+        if (format == 0xFFFE && len >= 26 && body + 26 <= bytes.size) format = u16(body + 24)
+      } else if (id == "data") {
+        dataBytes = min(len, (bytes.size - body).toLong())
+        break
+      }
+      val next = body.toLong() + len + (len and 1L)
+      if (next <= pos.toLong() || next > bytes.size.toLong()) break
+      pos = next.toInt()
+    }
+    if (channels < 1 || rate <= 0 || bits < 8) return null
+    val block = (bits / 8) * channels
+    val seconds = if (block > 0) dataBytes.toFloat() / (rate * block) else 0f
+    return WavInfo(
+      rate,
+      channels,
+      bits,
+      when (format) {
+        1 -> "PCM entero"
+        3 -> "Float 32"
+        0xFFFE -> "Extensible"
+        else -> "Formato $format"
+      },
+      bytes.size.toLong(),
+      seconds,
+    )
   }
 }

@@ -51,4 +51,15 @@ class VoiceLabTest {
     assertTrue("Tono estimado: $hz", hz!! in 150f..210f)
     assertNull(VoiceLab.pitch(FloatArray(sr), sr))
   }
+
+  @Test fun leeLosDatosDelContenedorWav() {
+    val wav = WavWriter.pcm16Mono(FloatArray(sr * 2), sr)
+    val info = VoiceLab.info(wav)
+    assertNotNull(info)
+    assertEquals(sr, info!!.sampleRate)
+    assertEquals(1, info.channels)
+    assertEquals(16, info.bits)
+    assertEquals(2f, info.seconds, 0.05f)
+    assertNull(VoiceLab.info("no es wav".toByteArray()))
+  }
 }

@@ -10,6 +10,9 @@ data class VoiceLabConfig(
   val maxSeconds: Float = 12f,
   val autoAnalyze: Boolean = true,
   val keepOriginal: Boolean = true,
+  /** Cadena de efectos del estudio; los presets la rellenan y los sliders la afinan. */
+  val fx: VoiceFx.Chain = VoiceFx.Chain(),
+  val preset: String = "Natural",
 )
 
 object VoiceLabSettings {
@@ -20,9 +23,18 @@ object VoiceLabSettings {
   private const val K_MAX = "max_seconds"
   private const val K_AUTO = "auto_analyze"
   private const val K_KEEP = "keep_original"
+  private const val K_PRESET = "fx_preset"
+  private const val K_GATE = "fx_gate"
+  private const val K_COMP = "fx_comp"
+  private const val K_RATIO = "fx_ratio"
+  private const val K_DEESS = "fx_deess"
+  private const val K_BRIGHT = "fx_bright"
+  private const val K_FADE = "fx_fade"
+  private const val K_TRIM = "fx_trim"
 
   fun load(context: Context): VoiceLabConfig {
     val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val default = VoiceFx.Chain()
     return VoiceLabConfig(
       rnnoise = p.getBoolean(K_RNNOISE, true),
       normalize = p.getBoolean(K_NORMALIZE, true),
@@ -30,6 +42,17 @@ object VoiceLabSettings {
       maxSeconds = p.getFloat(K_MAX, 12f),
       autoAnalyze = p.getBoolean(K_AUTO, true),
       keepOriginal = p.getBoolean(K_KEEP, true),
+      preset = p.getString(K_PRESET, "Natural") ?: "Natural",
+      fx =
+        VoiceFx.Chain(
+          gateDb = p.getFloat(K_GATE, default.gateDb),
+          compThresholdDb = p.getFloat(K_COMP, default.compThresholdDb),
+          compRatio = p.getFloat(K_RATIO, default.compRatio),
+          deEsser = p.getFloat(K_DEESS, default.deEsser),
+          brightness = p.getFloat(K_BRIGHT, default.brightness),
+          fadeMs = p.getInt(K_FADE, default.fadeMs),
+          trimSilence = p.getBoolean(K_TRIM, default.trimSilence),
+        ),
     )
   }
 
@@ -41,6 +64,14 @@ object VoiceLabSettings {
       putFloat(K_MAX, config.maxSeconds)
       putBoolean(K_AUTO, config.autoAnalyze)
       putBoolean(K_KEEP, config.keepOriginal)
+      putString(K_PRESET, config.preset)
+      putFloat(K_GATE, config.fx.gateDb)
+      putFloat(K_COMP, config.fx.compThresholdDb)
+      putFloat(K_RATIO, config.fx.compRatio)
+      putFloat(K_DEESS, config.fx.deEsser)
+      putFloat(K_BRIGHT, config.fx.brightness)
+      putInt(K_FADE, config.fx.fadeMs)
+      putBoolean(K_TRIM, config.fx.trimSilence)
       apply()
     }
   }
