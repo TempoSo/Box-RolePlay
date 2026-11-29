@@ -49,16 +49,11 @@ fun VoiceWaveform(
       .clip(RoundedCornerShape(12.dp))
       .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
       .pointerInput(Unit) {
+        // Tocar solo coloca el cursor: mover el tramo es trabajo de los tiradores/arrastre y
+        // de los botones «Marcar inicio/fin». Así el gesto siempre tiene un efecto predecible.
         detectTapGestures { offset ->
           val x = (offset.x / size.width).coerceIn(0f, 1f)
           latestCursor.value(x)
-          val a = latestFrom.value
-          val b = latestTo.value
-          if (abs(x - a) <= abs(x - b)) {
-            latestRange.value(x.coerceAtMost(b - 0.05f).coerceAtLeast(0f), b)
-          } else {
-            latestRange.value(a, x.coerceAtLeast(a + 0.05f).coerceAtMost(1f))
-          }
         }
       }
       .pointerInput(Unit) {

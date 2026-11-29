@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -218,6 +219,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var from by remember { mutableStateOf(0f) }
   var to by remember { mutableStateOf(1f) }
   var cursor by remember { mutableFloatStateOf(0f) }
+  var cursorSet by remember { mutableStateOf(false) }
   var voiceName by remember { mutableStateOf("") }
   var voiceTags by remember { mutableStateOf("") }
   var voiceNotes by remember { mutableStateOf("") }
@@ -231,6 +233,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var advanced by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   var voices by remember { mutableStateOf(store.all()) }
+  // Estado observable: leer SharedPreferences durante la composición no avisaba a Compose y el
+  // cambio de predeterminada solo se veía al cambiar de pestaña.
+  var defaultPath by remember { mutableStateOf(defaultVoiceStore.defaultVoicePath()) }
   var exporting by remember { mutableStateOf<Voice?>(null) }
   var deleting by remember { mutableStateOf<Voice?>(null) }
   var editing by remember { mutableStateOf<Voice?>(null) }
@@ -245,6 +250,16 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   fun changeConfig(next: VoiceLabConfig) {
     config = next
     VoiceLabSettings.save(context, next)
+  }
+
+  fun setDefault(path: String?) {
+    defaultVoiceStore.setDefaultVoicePath(path)
+    defaultPath = path
+  }
+
+  fun clearCursor() {
+    cursor = 0f
+    cursorSet = false
   }
 
   fun secFrom(): Float = source?.let { it.pcm.seconds * from } ?: 0f
@@ -319,7 +334,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       source = sample
       from = 0f
       to = 1f
-      cursor = 0f
+      clearCursor()
       undo.clear()
       analysis = null
       variantKey = "basic"
@@ -343,7 +358,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     source = StudioSample(wav, s.name, pcm)
     from = 0f
     to = 1f
-    cursor = 0f
+    clearCursor()
     analysis = null
     Toast.makeText(context, "Recorte aplicado: %.1f s".format(pcm.seconds), Toast.LENGTH_SHORT).show()
   }
@@ -353,7 +368,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     source = undo.removeAt(undo.lastIndex)
     from = 0f
     to = 1f
-    cursor = 0f
+    clearCursor()
     analysis = null
   }
 
@@ -445,7 +460,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       if (saved == null) {
         Toast.makeText(context, "No se pudo guardar la voz.", Toast.LENGTH_LONG).show()
       } else {
-        if (useAsDefault) withContext(Dispatchers.IO) { defaultVoiceStore.setDefaultVoicePath(store.pathOf(saved.id)) }
+        if (useAsDefault) setDefault(store.pathOf(saved.id))
         refresh()
         tab = 2
         Toast.makeText(context, "Voz guardada en la biblioteca.", Toast.LENGTH_SHORT).show()
@@ -459,7 +474,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     source = take.sample
     from = 0f
     to = 1f
-    cursor = 0f
+    clearCursor()
     undo.clear()
     analysis = take.analysis
     variantKey = if (take.analysis?.enhanced != null) "rnnoise" else "basic"
@@ -527,22 +542,34 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               Text("2 · Edición", style = MaterialTheme.typography.titleSmall)
               Text("Muestra: ${sample.name} · %.1f s".format(sample.seconds), style = MaterialTheme.typography.bodyMedium)
               Text(
-                "Toca para colocar el cursor · arrastra un tirador para recortar · arrastra el centro para mover el tramo.",
+                "Toca la onda para colocar el cursor y luego «Marcar inicio/fin». Arrastra un tirador para recortar o el centro para mover el tramo.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
-              VoiceWaveform(peaks, from, to, cursor, onRange = { a, b -> from = a; to = b }, onCursor = { cursor = it })
+              VoiceWaveform(
+                peaks,
+                from,
+                to,
+                cursor,
+                onRange = { a, b -> from = a; to = b },
+                onCursor = { cursor = it; cursorSet = true },
+              )
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                  "%.1f → %.1f s (%d s) · cursor %.1f s".format(secFrom(), secTo(), (secTo() - secFrom()).toInt(), sample.seconds * cursor),
+                  "Selección: %.2f → %.2f s (%.2f s)".format(secFrom(), secTo(), secTo() - secFrom()),
                   style = MaterialTheme.typography.bodySmall,
                   modifier = Modifier.weight(1f),
                 )
+                Text(
+                  if (cursorSet) "Cursor %.2f s".format(sample.seconds * cursor) else "Cursor: sin colocar",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = if (cursorSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { from = 0f; to = 1f }) { Text("Toda") }
-                TextButton(onClick = { from = cursor.coerceAtMost(to - 0.05f) }) { Text("Inicio aquí") }
-                TextButton(onClick = { to = cursor.coerceAtLeast(from + 0.05f) }) { Text("Fin aquí") }
+                TextButton(onClick = { from = 0f; to = 1f; clearCursor() }) { Text("Toda") }
+                TextButton(onClick = { from = cursor.coerceAtMost(to - 0.05f) }, enabled = cursorSet) { Text("Marcar inicio") }
+                TextButton(onClick = { to = cursor.coerceAtLeast(from + 0.05f) }, enabled = cursorSet) { Text("Marcar fin") }
                 TextButton(onClick = { from = (from - 0.01f).coerceAtLeast(0f) }) { Text("−10 ms") }
                 TextButton(onClick = { to = (to + 0.01f).coerceAtMost(1f) }) { Text("+10 ms") }
                 Button(onClick = { applyTrim() }) { Text("Aplicar recorte") }
@@ -809,7 +836,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   if (voice.notes.isNotBlank()) {
                     Text(voice.notes, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
-                  Row(verticalAlignment = Alignment.CenterVertically) {
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                       onClick = {
                         scope.launch {
@@ -820,13 +847,20 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                       modifier = Modifier.weight(1f),
                     ) {
                       Icon(if (playing == "voice:${voice.id}") Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null)
-                      Text(if (playing == "voice:${voice.id}") "Detener" else "Probar")
+                      Text(if (playing == "voice:${voice.id}") "Detener" else "Probar voz")
                     }
-                    if (defaultVoiceStore.defaultVoicePath() == store.pathOf(voice.id)) {
-                      Text("Predeterminada", style = MaterialTheme.typography.labelSmall)
+                    if (defaultPath == store.pathOf(voice.id)) {
+                      Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.Check, null)
+                        Text("Predeterminada")
+                      }
                     } else {
-                      TextButton(onClick = { defaultVoiceStore.setDefaultVoicePath(store.pathOf(voice.id)); refresh() }) { Text("Predeterm.") }
+                      OutlinedButton(onClick = { setDefault(store.pathOf(voice.id)) }, modifier = Modifier.weight(1f)) {
+                        Text("Predeterminar")
+                      }
                     }
+                  }
+                  Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     IconButton(onClick = { editing = voice }) { Icon(Icons.Rounded.Edit, "Editar") }
                     IconButton(onClick = { exporting = voice; exportWav.launch("${voice.name}.wav") }) {
                       Icon(Icons.Rounded.Download, "Exportar")
@@ -847,7 +881,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             )
             listOf(
               "1. Graba 5-12 s: texto fijo, habitación silenciosa, sin saturar (medidor en verde/ámbar).",
-              "2. Toca la forma de onda para poner el cursor; arrastra los tiradores y pulsa «Aplicar recorte».",
+              "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
               "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
               "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C limpia / D con RNNoise con auriculares.",
               "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
@@ -877,7 +911,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       confirmButton = {
         TextButton(
           onClick = {
+            val path = store.pathOf(voice.id)
             store.delete(voice.id)
+            if (defaultPath == path) setDefault(null)
             if (playing == "voice:${voice.id}") {
               player.stop()
               playing = null
