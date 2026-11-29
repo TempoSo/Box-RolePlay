@@ -37,6 +37,10 @@ object TtsManager {
   private val _speaking = MutableStateFlow(false)
   val speaking: StateFlow<Boolean> = _speaking
 
+  /** Último audio generado íntegramente como WAV PCM16, para poder exportarlo desde «Texto a voz». */
+  private val _lastWav = MutableStateFlow<ByteArray?>(null)
+  val lastWav: StateFlow<ByteArray?> = _lastWav
+
   /** Contexto de la app, para la lectura automática desde el ViewModel (que no tiene Context). */
   @Volatile var appContext: Context? = null
 
@@ -260,6 +264,7 @@ object TtsManager {
 
   private fun launchJob(app: Context, settings: TtsSettingsStore, inputs: Inputs, queue: LinkedBlockingQueue<String>) {
     val myGen = generation.incrementAndGet()
+    _lastWav.value = null // una lectura nueva invalida el WAV de la anterior
     live?.takeIf { it.queue !== queue }?.let { live = null }
     main.removeCallbacks(releaseTask)
     appContext = app
@@ -369,6 +374,9 @@ object TtsManager {
         track = t
         t.play()
 
+        // Se guarda una copia de las muestras mientras suenan: el motor solo entrega FloatArray
+        // temporales y TtsManager no conservaba nada del audio generado.
+        val captured = ArrayList<Float>()
         var totalFrames = 0L
         var lastActivity = System.currentTimeMillis()
         while (generation.get() == myGen) {
@@ -384,10 +392,14 @@ object TtsManager {
             onSamples@{ samples ->
               if (generation.get() != myGen) return@onSamples false
               t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+              captured.addAll(samples.asList())
               totalFrames += samples.size
               true
             }
           genChunk(chunk, onSamples)
+        }
+        if (generation.get() == myGen && captured.isNotEmpty()) {
+          _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)
         }
         if (generation.get() == myGen) {
           t.stop() // deja que termine de sonar lo ya escrito

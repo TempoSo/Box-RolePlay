@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.ui.apps
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,11 +26,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.tts.TtsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
 
@@ -40,6 +46,19 @@ fun TtsAppScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     val speaking by TtsManager.speaking.collectAsState()
+    val lastWav by TtsManager.lastWav.collectAsState()
+    val scope = rememberCoroutineScope()
+    var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val exportAudio =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri: Uri? ->
+            val bytes = pendingBytes
+            pendingBytes = null
+            if (uri != null && bytes != null) {
+                scope.launch(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
+                }
+            }
+        }
     androidx.compose.runtime.LaunchedEffect(Unit) { TtsManager.currentCharacterId = "" }
 
     BoxScaffold(title = "Texto a voz", subtitle = "Pocket, Kokoro y Supertonic · sin modelo de lenguaje", onBack = onBack) {
@@ -67,7 +86,21 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                 onClick = { TtsManager.stop() },
                                 modifier = Modifier.weight(1f),
                             ) { Icon(Icons.Rounded.Stop, null); Text("Parar") }
+                            OutlinedButton(
+                                enabled = lastWav != null && !speaking,
+                                onClick = {
+                                    val wav = lastWav ?: return@OutlinedButton
+                                    pendingBytes = wav
+                                    exportAudio.launch("tts_${System.currentTimeMillis()}.wav")
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Exportar audio") }
                         }
+                        Text(
+                            "«Exportar audio» guarda la última lectura completa. Se descarta al volver a leer o al detener la generación.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
             )

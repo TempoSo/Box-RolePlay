@@ -494,8 +494,10 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
   fun saveVoice() {
     val result = analysis ?: return
-    val bytes = result.variant(variantKey).wav
-    val score = result.variant(variantKey).assessment.score
+    // Se guarda siempre la referencia, aunque la comparación esté viendo otra variante: es la que
+    // Pocket TTS usa para clonar y la que conserva el ritmo hablado.
+    val bytes = result.reference.wav
+    val score = result.reference.assessment.score
     scope.launch {
       val saved =
         withContext(Dispatchers.IO) {
@@ -758,6 +760,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               }
 
               Text("4 · Guardar", style = MaterialTheme.typography.titleSmall)
+              Text(
+                "Se guarda siempre la variante «Referencia» (pausas naturales), aunque estés escuchando otra.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
               OutlinedTextField(value = voiceName, onValueChange = { voiceName = it }, label = { Text("Nombre de la voz") }, singleLine = true, modifier = Modifier.fillMaxWidth())
               OutlinedTextField(value = voiceTags, onValueChange = { voiceTags = it }, label = { Text("Etiquetas (separadas por comas)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {

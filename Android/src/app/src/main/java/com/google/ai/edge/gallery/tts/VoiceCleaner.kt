@@ -123,6 +123,7 @@ object VoiceCleaner {
       y = bestWindow(y, sampleRate, limit)
       notes.add("Se eligió el tramo con más voz continua (%d s máximo): el motor solo usa %d s.".format(maxSeconds.toInt(), maxSeconds.toInt()))
     }
+    y = trimTail(y, sampleRate)
     y = normalize(y, sampleRate)
     // Métrica de coherencia de la referencia: se mide ya normalizada, si no el umbral fijo de voz
     // clasifica como silencio una muestra completa que simplemente estaba baja de nivel.
@@ -133,6 +134,20 @@ object VoiceCleaner {
     if (snr != null && snr in 1f..15f) notes.add("Había bastante ruido de fondo (%.0f dB); se redujo, pero una grabación en silencio será mejor.".format(snr))
     if (speechSec < outSec * 0.45f) notes.add("Solo %.0f %% del resultado es voz detectada; revisa el ruido de fondo o la puerta de ruido.".format(speechSec / outSec * 100f))
     return Result(y, TARGET_RATE, Report(inSec, outSec, snr, clipped, snrAfter, notes, speechSec, longestPause))
+  }
+
+  /**
+   * Quita la cola de silencio que el VAD de entrada aceptó como voz (típico en grabaciones con
+   * ruido de fondo constante). Deja 150 ms de margen para no cortar la última sílaba.
+   */
+  private fun trimTail(x: FloatArray, sr: Int): FloatArray {
+    if (x.isEmpty()) return x
+    val smooth = smoothRms(frameRms(x, sr))
+    val thr = max(percentile(smooth, 0.9f) * 0.12f, 0.004f)
+    var last = smooth.size - 1
+    while (last >= 0 && smooth[last] <= thr) last--
+    val keep = min(x.size, (last + 1) * frameLen(sr) + (0.15f * sr).toInt())
+    return if (keep < x.size) x.copyOf(keep) else x
   }
 
   /**
