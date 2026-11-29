@@ -60,6 +60,41 @@ class VoiceStore(private val context: Context) {
         return voice
     }
 
+    /** Guarda una muestra ya procesada por Voice Studio, sin volver a limpiarla. */
+    @Synchronized
+    fun addReady(bytes: ByteArray, name: String, tags: Collection<String>, score: Int = 0, notes: String = ""): Voice? {
+        val pcm = WavReader.parse(bytes) ?: return null
+        val current = all()
+        val id = UUID.randomUUID().toString()
+        File(pathOf(id)).writeBytes(bytes)
+        val voice =
+            Voice(
+                id,
+                VoiceLibrary.uniqueName(current, name),
+                VoiceLibrary.cleanTags(tags),
+                System.currentTimeMillis(),
+                (pcm.seconds * 1000).toLong(),
+                score,
+                notes.trim(),
+            )
+        file.writeText(VoiceLibrary.encode(current + voice))
+        return voice
+    }
+
+    /** Cambia nombre, etiquetas o notas de una voz ya guardada. */
+    @Synchronized
+    fun update(id: String, name: String, tags: Collection<String>, notes: String) {
+        val current = all()
+        val voice = current.firstOrNull { it.id == id } ?: return
+        val renamed =
+            voice.copy(
+                name = VoiceLibrary.uniqueName(current.filterNot { it.id == id }, name),
+                tags = VoiceLibrary.cleanTags(tags),
+                notes = notes.trim(),
+            )
+        file.writeText(VoiceLibrary.encode(VoiceLibrary.withVoice(current, renamed)))
+    }
+
     @Synchronized
     fun delete(id: String) {
         val path = pathOf(id)

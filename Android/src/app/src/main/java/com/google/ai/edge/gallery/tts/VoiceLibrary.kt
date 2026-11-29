@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,6 +19,10 @@ data class Voice(
     val tags: List<String> = emptyList(),
     val createdAt: Long = 0L,
     val durationMs: Long = 0L,
+    /** Nota de calidad del laboratorio de voz (0 si no se analizó). */
+    val score: Int = 0,
+    /** Observaciones del usuario sobre esta voz. */
+    val notes: String = "",
 )
 
 /** Lógica pura de la biblioteca de voces (BUG-041): nombres, búsqueda, JSON y migración. */
@@ -87,6 +92,8 @@ object VoiceLibrary {
                         put("createdAt", v.createdAt)
                         put("durationMs", v.durationMs)
                         put("tags", buildJsonArray { v.tags.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                        put("score", v.score)
+                        put("notes", v.notes)
                     }
                 )
             }
@@ -103,6 +110,8 @@ object VoiceLibrary {
                     tags = o["tags"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
                     createdAt = o["createdAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                     durationMs = o["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    score = o["score"]?.jsonPrimitive?.intOrNull ?: 0,
+                    notes = o["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }
         }.getOrDefault(emptyList())
