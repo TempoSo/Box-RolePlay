@@ -19,7 +19,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +61,8 @@ import com.google.ai.edge.gallery.tts.SupertonicVoices
 import com.google.ai.edge.gallery.tts.TtsFiles
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.TtsModels
+import com.google.ai.edge.gallery.tts.Voice
+import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceStore
 import java.io.File
 
@@ -116,17 +121,12 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                 refresh++
             }
         }
-    var showVoices by remember { mutableStateOf(false) }
     var showDownload by remember { mutableStateOf(false) }
     if (showDownload) TtsModelDownloadDialog(onDismiss = { showDownload = false }, onDone = { refresh++ })
 
-    if (showVoices) {
-        VoiceLibraryDialog(
-            onDismiss = { showVoices = false; refresh++ },
-            currentPath = store.defaultVoicePath(),
-            onPick = { _, path -> store.setDefaultVoicePath(path); refresh++ },
-        )
-    }
+    // Las voces propias se eligen aquí en línea, igual que las de Kokoro/Supertonic; ya no se abre el modal.
+    val voiceStore = remember { VoiceStore(context) }
+    var voices by remember(refresh) { mutableStateOf(voiceStore.all()) }
 
     val models = remember(refresh) { TtsModels.list(context) }
     val activeId = remember(refresh) { TtsModels.activeId(context) }
@@ -149,13 +149,6 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     var supertonicLang by remember(refresh) { mutableStateOf(store.supertonicLang()) }
     var voiceFilter by remember { mutableStateOf("") }
     var showFormatsHelp by remember { mutableStateOf(false) }
-    val voice =
-      remember(refresh, showVoices) {
-        store.defaultVoicePath()?.takeIf { TtsVoiceRef.typeOf(it) == TtsModelType.POCKET }
-      }
-    val voiceName = remember(refresh, showVoices) {
-        voice?.let { p -> VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == p }?.name }
-    }
 
             if (showFormatsHelp) {
                 AlertDialog(
@@ -259,11 +252,16 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     )
                 } else {
                     Text("Voz predeterminada", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        voice?.let { "Voz: ${voiceName ?: File(it).name}" } ?: "Sin voz. Abre la biblioteca para subir o grabar una.",
-                        style = MaterialTheme.typography.bodySmall,
+                    PocketVoiceList(
+                        voices = voices,
+                        currentPath = store.defaultVoicePath(),
+                        onSelect = { _, path -> store.setDefaultVoicePath(path); refresh++ },
+                        onDelete = { v ->
+                            voiceStore.delete(v.id)
+                            voices = voiceStore.all()
+                            refresh++
+                        },
                     )
-                    OutlinedButton(onClick = { showVoices = true }) { Text("Biblioteca de voces") }
                 }
 
                 Text("Qué se lee", style = MaterialTheme.typography.titleSmall)
@@ -346,9 +344,101 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         TtsManager.currentCharacterId = ""
                         TtsManager.speak(context, "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"")
                     },
-                    enabled = libOk && active?.complete == true && (isKokoro || isSupertonic || voice != null),
+                    enabled = libOk && active?.complete == true && (isKokoro || isSupertonic || voices.isNotEmpty()),
                 ) { Text("Probar voz") }
             }
+}
+
+/** Lista en línea de voces guardadas de PocketTTS: selección, vista previa (▶) y borrado confirmado. */
+@Composable
+fun PocketVoiceList(
+    voices: List<Voice>,
+    currentPath: String?,
+    onSelect: (Voice, String) -> Unit,
+    onDelete: (Voice) -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember { VoiceStore(context) }
+    var query by remember { mutableStateOf("") }
+    var playingKey by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf<Voice?>(null) }
+    val player = remember { PreviewPlayer() }
+    DisposableEffect(Unit) { onDispose { player.stop() } }
+
+    fun togglePreview(v: Voice) {
+        if (playingKey == v.id) {
+            player.stop()
+            playingKey = null
+            return
+        }
+        playingKey = v.id
+        player.play(store.pathOf(v.id)) { playingKey = null }
+    }
+
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        label = { Text("Buscar voz por nombre o etiqueta") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    val shown = remember(voices, query) { VoiceLibrary.search(voices, query).sortedBy { it.name.lowercase() } }
+    if (shown.isEmpty()) {
+        Text(
+            if (voices.isEmpty()) "No hay voces guardadas. Créalas en Voice Studio." else "Ninguna voz coincide.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    shown.forEach { v ->
+        val path = store.pathOf(v.id)
+        val selected = currentPath == path
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { onSelect(v, path) }
+                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.RadioButton(selected = selected, onClick = { onSelect(v, path) })
+            Column(Modifier.weight(1f)) {
+                Text(v.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    (listOf(VoiceLibrary.formatDuration(v.durationMs)) + v.tags).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (selected) {
+                    Text("En uso", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            IconButton(onClick = { togglePreview(v) }) {
+                Icon(if (playingKey == v.id) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, "Escuchar ${v.name}")
+            }
+            IconButton(onClick = { deleting = v }) {
+                Icon(Icons.Rounded.Delete, "Borrar ${v.name}", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    deleting?.let { v ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("¿Borrar «${v.name}»?") },
+            text = { Text("Los personajes que la usen volverán a la voz predeterminada.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    player.stop()
+                    playingKey = null
+                    onDelete(v)
+                    deleting = null
+                }) { Text("Borrar") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
+    }
 }
 
 /** Lista de voces de Kokoro con filtro por idioma, vista previa (▶) y selección. */

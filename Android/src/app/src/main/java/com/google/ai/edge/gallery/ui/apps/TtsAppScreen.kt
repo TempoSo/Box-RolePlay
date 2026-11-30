@@ -45,7 +45,6 @@ import com.google.ai.edge.gallery.tts.TtsModelType
 import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
-import com.google.ai.edge.gallery.ui.roleplay.VoiceLibraryDialog
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,7 +67,6 @@ fun TtsAppScreen(onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     var modelMenu by remember { mutableStateOf(false) }
-    var showVoices by remember { mutableStateOf(false) }
     val models = remember(refresh, tab) { TtsModels.list(context) }
     val active = remember(refresh, tab) { TtsModels.active(context) }
     val exportAudio =
@@ -83,14 +81,6 @@ fun TtsAppScreen(onBack: () -> Unit) {
             }
         }
     LaunchedEffect(Unit) { TtsManager.currentCharacterId = "" }
-
-    if (showVoices) {
-        VoiceLibraryDialog(
-            onDismiss = { showVoices = false; refresh++ },
-            currentPath = store.defaultVoicePath(),
-            onPick = { _, path -> store.setDefaultVoicePath(path); refresh++ },
-        )
-    }
 
     BoxScaffold(title = "Texto a voz", subtitle = "PocketTTS, Kokoro y Supertonic · sin modelo de lenguaje", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
@@ -138,7 +128,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                     else -> "Sin modelo"
                                 }
                             OutlinedButton(
-                                onClick = { if (active?.type == TtsModelType.POCKET) showVoices = true else tab = 1 },
+                                onClick = { tab = 1 },
                                 modifier = Modifier.weight(1f),
                             ) { Text("Voz: $voiceLabel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }

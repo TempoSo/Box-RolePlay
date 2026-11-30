@@ -324,7 +324,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
 }
 
 /** Reproduce una muestra con MediaPlayer; una sola a la vez. */
-private class PreviewPlayer {
+internal class PreviewPlayer {
     private var mp: MediaPlayer? = null
 
     fun play(path: String, onDone: () -> Unit) {
