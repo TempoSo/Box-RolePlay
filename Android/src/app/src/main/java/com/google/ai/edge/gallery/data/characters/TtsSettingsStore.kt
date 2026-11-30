@@ -37,10 +37,10 @@ class TtsSettingsStore(context: Context) {
     prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).putBoolean("steps_fix_v1", true).apply()
 
   /**
-   * Hilos de los motores de voz. 0 = automático (solo núcleos rápidos); los ejemplos de
-   * sherpa-onnx usan 2 y con modelos pequeños puede ir mejor que 6/8.
+   * Hilos de los motores de voz. 0 = automático (núcleos rápidos, 6–8 aquí, más lento con Pocket);
+   * 2 es el valor medido como más rápido en el Xiaomi 2311DRK48G y el de los ejemplos de sherpa-onnx.
    */
-  fun ttsThreads(): Int = prefs.getInt("tts_threads", 0).coerceIn(0, 8)
+  fun ttsThreads(): Int = prefs.getInt("tts_threads", 2).coerceIn(0, 8)
 
   fun setTtsThreads(v: Int) = prefs.edit().putInt("tts_threads", v.coerceIn(0, 8)).apply()
 

@@ -287,7 +287,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
                         threads = t
                         t.toIntOrNull()?.let { store.setTtsThreads(it) }
                     },
-                    label = { Text("Hilos TTS (0=auto, probar 2/4/6/8)") },
+                    label = { Text("Hilos TTS (2 recomendado, 0=auto)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
