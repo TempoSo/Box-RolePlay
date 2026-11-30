@@ -87,7 +87,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
   var busy by remember { mutableStateOf(false) }
   var progress by remember { mutableStateOf(0f) }
   var cancelled by remember { mutableStateOf(false) }
-  val installedTypes = remember { TtsModels.list(context).map { it.type }.toSet() }
+  val installedLabels = remember { TtsModels.list(context).map { it.label } }
 
   fun search() {
     val repo = HfApi.parseRepoId(repoInput)
@@ -203,11 +203,12 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           onValueChange = { repoInput = it; preferredFolder = "" },
           enabled = !busy,
           singleLine = true,
-          label = { Text("Pega aquí un repo o enlace de Hugging Face") },
+          label = { Text("Repositorio o enlace") },
+          placeholder = { Text("Pega aquí un repo o enlace de Hugging Face") },
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«Pocket 24l» baja el español de 24 capas y le inserta el BOS automáticamente. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
+          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.
@@ -216,7 +217,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           OutlinedButton(onClick = { repoInput = DEFAULT_REPO; preferredFolder = PREFERRED_FOLDER; search() }, enabled = !busy) {
-            Text("Pocket 24l", maxLines = 1, softWrap = false)
+            Text("PocketTTS", maxLines = 1, softWrap = false)
           }
           OutlinedButton(onClick = { repoInput = KOKORO_REPO; preferredFolder = ""; search() }, enabled = !busy) {
             Text("Kokoro", maxLines = 1, softWrap = false)
@@ -232,8 +233,11 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             Column(Modifier.weight(1f)) {
               Text(v.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
               Text("${v.type.label} · ${v.bytes / (1024 * 1024)} MB", style = MaterialTheme.typography.bodySmall)
-              if (v.type in installedTypes) {
-                Text("Ya tienes ${v.type.label} instalado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              // Solo marcamos la variante bajada: antes se marcaban todas las de ese tipo.
+              val installedHere = installedLabels.filter { it == v.label || it.startsWith(v.label + " ·") }
+              if (installedHere.isNotEmpty()) {
+                val count = if (installedHere.size > 1) " (${installedHere.size})" else ""
+                Text("Ya tienes ${v.label} instalado$count", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
               }
             }
           }

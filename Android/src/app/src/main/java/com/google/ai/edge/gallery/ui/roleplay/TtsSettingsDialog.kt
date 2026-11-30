@@ -298,7 +298,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         steps = t
                         t.toIntOrNull()?.let { store.setNumSteps(it) }
                     },
-                    label = { Text("Pasos (1-10: 10 máxima calidad, 5 más rápido)") },
+                    label = { Text("Pasos (1-10: 10 máxima calidad por defecto, 5 más rápido)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -309,7 +309,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         threads = t
                         t.toIntOrNull()?.let { store.setTtsThreads(it) }
                     },
-                    label = { Text("Hilos TTS (2 recomendado, 0=auto)") },
+                    label = { Text("Hilos TTS (0=auto por defecto, 2 medido como más rápido)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
