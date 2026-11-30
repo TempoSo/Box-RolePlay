@@ -272,6 +272,7 @@ object TtsManager {
     _speaking.value = true
     val speed = settings.speed()
     val steps = settings.numSteps()
+    val engineThreads = settings.ttsThreads().let { if (it > 0) it else SmolLM.performanceCoreCount() }
     executor.execute {
       var out: AudioTrack? = null
       try {
@@ -286,7 +287,7 @@ object TtsManager {
           val lang = SherpaKokoroEngine.langFor(KokoroVoices.byIndex(sid))
           // El diccionario IPA va en assets; se lee una sola vez, antes de generar el primer trozo.
           if (lang == "es") KokoroPhonemizer.initialize(app)
-          val key = "kokoro|${kf.model.absolutePath}|$lang|${KokoroVoices.byIndex(sid)?.langCode == "zh"}"
+          val key = "kokoro|${kf.model.absolutePath}|$lang|${KokoroVoices.byIndex(sid)?.langCode == "zh"}|t$engineThreads"
           val existing = kokoroEngine
           val eng: SherpaKokoroEngine =
             if (existing != null && engineKey == key) existing
@@ -294,7 +295,7 @@ object TtsManager {
               engine?.release(); engine = null
               supertonicEngine?.release(); supertonicEngine = null
               existing?.release()
-              SherpaKokoroEngine(kf, SmolLM.performanceCoreCount(), lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
+              SherpaKokoroEngine(kf, engineThreads, lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
                 val t0 = System.currentTimeMillis()
                 it.load()
                 Log.i(TAG, "Kokoro cargado en ${System.currentTimeMillis() - t0} ms")
@@ -308,7 +309,7 @@ object TtsManager {
           val sf = inputs.supertonicFiles!!
           val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
           val lang = inputs.lang
-          val key = "supertonic|${sf.ttsJson.absolutePath}|$lang"
+          val key = "supertonic|${sf.ttsJson.absolutePath}|$lang|t$engineThreads"
           val existing = supertonicEngine
           val eng: SherpaSupertonicEngine =
             if (existing != null && engineKey == key) existing
@@ -317,7 +318,7 @@ object TtsManager {
               engine?.release(); engine = null
               kokoroEngine?.release(); kokoroEngine = null
               existing?.release()
-              SherpaSupertonicEngine(sf, SmolLM.performanceCoreCount()).also {
+              SherpaSupertonicEngine(sf, engineThreads).also {
                 val t0 = System.currentTimeMillis()
                 it.load()
                 Log.i(TAG, "Supertonic cargado en ${System.currentTimeMillis() - t0} ms")
@@ -331,7 +332,7 @@ object TtsManager {
         } else {
           val pf = inputs.pocketFiles!!
           val wav = WavReader.parse(File(inputs.voiceRef!!).readBytes()) ?: error("La muestra de voz no es un WAV válido")
-          val key = "pocket|" + pf.lmMain.absolutePath
+          val key = "pocket|" + pf.lmMain.absolutePath + "|t$engineThreads"
           val existing = engine
           val eng: SherpaPocketEngine =
             if (existing != null && engineKey == key) existing
@@ -339,10 +340,10 @@ object TtsManager {
               kokoroEngine?.release(); kokoroEngine = null
               supertonicEngine?.release(); supertonicEngine = null
               existing?.release()
-              SherpaPocketEngine(pf, SmolLM.performanceCoreCount()).also {
+              SherpaPocketEngine(pf, engineThreads).also {
                 val t0 = System.currentTimeMillis()
                 it.load()
-                Log.i(TAG, "Pocket TTS cargado en ${System.currentTimeMillis() - t0} ms (sr=${it.sampleRate})")
+                Log.i(TAG, "Pocket TTS cargado en ${System.currentTimeMillis() - t0} ms (sr=${it.sampleRate}, hilos=$engineThreads)")
                 engine = it
                 engineKey = key
               }
@@ -388,15 +389,30 @@ object TtsManager {
           }
           if (chunk == END) break
           lastActivity = System.currentTimeMillis()
+          val chunkStart = System.currentTimeMillis()
+          var chunkSamples = 0
+          var writeMs = 0L
           val onSamples: (FloatArray) -> Boolean =
             onSamples@{ samples ->
               if (generation.get() != myGen) return@onSamples false
+              val w0 = System.currentTimeMillis()
               t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+              writeMs += System.currentTimeMillis() - w0
               captured.addAll(samples.asList())
+              chunkSamples += samples.size
               totalFrames += samples.size
               true
             }
           genChunk(chunk, onSamples)
+          // El tiempo de generate() incluye las esperas de AudioTrack; al restarlas queda el coste real del motor.
+          val genMs = System.currentTimeMillis() - chunkStart
+          val stepsText = if (inputs.type == TtsModelType.POCKET) "pasos=$steps " else ""
+          Log.i(
+            TAG,
+            "${inputs.type.label}: ${chunk.length} car → $chunkSamples muestras " +
+              "(${chunkSamples * 1000L / sr.coerceAtLeast(1)} ms de audio) en $genMs ms " +
+              "(escritura $writeMs ms, ${stepsText}hilos=$engineThreads)",
+          )
         }
         if (generation.get() == myGen && captured.isNotEmpty()) {
           _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)

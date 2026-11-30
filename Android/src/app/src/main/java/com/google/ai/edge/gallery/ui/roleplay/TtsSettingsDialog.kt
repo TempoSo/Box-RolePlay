@@ -84,6 +84,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
     var scope by remember { mutableStateOf(store.scope()) }
     var speed by remember { mutableStateOf(store.speed().toString()) }
     var steps by remember { mutableStateOf(store.numSteps().toString()) }
+    var threads by remember { mutableStateOf(store.ttsThreads().toString()) }
 
     val pickModel =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -275,7 +276,18 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
                         steps = t
                         t.toIntOrNull()?.let { store.setNumSteps(it) }
                     },
-                    label = { Text("Pasos (1-10: 5 recomendado, 10 máxima calidad)") },
+                    label = { Text("Pasos (1-10: 5 equilibrado, 10 máxima calidad)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = threads,
+                    onValueChange = { t ->
+                        threads = t
+                        t.toIntOrNull()?.let { store.setTtsThreads(it) }
+                    },
+                    label = { Text("Hilos TTS (0=auto, probar 2/4/6/8)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),

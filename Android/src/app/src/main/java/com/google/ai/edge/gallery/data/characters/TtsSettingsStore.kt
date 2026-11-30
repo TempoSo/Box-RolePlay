@@ -36,6 +36,14 @@ class TtsSettingsStore(context: Context) {
   fun setNumSteps(v: Int) =
     prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).putBoolean("steps_fix_v1", true).apply()
 
+  /**
+   * Hilos de los motores de voz. 0 = automático (solo núcleos rápidos); los ejemplos de
+   * sherpa-onnx usan 2 y con modelos pequeños puede ir mejor que 6/8.
+   */
+  fun ttsThreads(): Int = prefs.getInt("tts_threads", 0).coerceIn(0, 8)
+
+  fun setTtsThreads(v: Int) = prefs.edit().putInt("tts_threads", v.coerceIn(0, 8)).apply()
+
   /** Ruta del WAV de la voz predeterminada (copiado a la app), o null. */
   fun defaultVoicePath(): String? = prefs.getString("default_voice", null)?.takeIf { it.isNotBlank() }
 

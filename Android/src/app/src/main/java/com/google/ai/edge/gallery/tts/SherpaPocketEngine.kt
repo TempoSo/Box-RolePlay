@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
 import android.content.res.AssetManager
+import android.util.Log
 
 /**
  * Motor de voz Pocket TTS sobre sherpa-onnx. Se usa por reflexión a propósito: así la app
@@ -68,6 +69,12 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     val engine = ctor.newInstance(null, config)
     tts = engine
     sampleRate = engine.javaClass.getMethod("sampleRate").invoke(engine) as Int
+    // La caché evita recalcular el embedding de la voz en cada generación con la misma muestra.
+    Log.i(
+      "AGLTts",
+      "Pocket configurado: hilos=${threads.coerceAtLeast(1)}, " +
+        "caché de voz=${pocket.get("voiceEmbeddingCacheCapacity")}, sr=$sampleRate",
+    )
   }
 
   /**
