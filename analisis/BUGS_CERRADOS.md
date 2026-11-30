@@ -47,6 +47,32 @@
 | [BUG-037](#bug-037) | Filtro de escenas: `Narrador:` no se reconocía | alias en `headerSpeaker` · verificado 21/11 |
 | [BUG-041](#bug-041) | Biblioteca de voces de Pocket TTS | parche 20/11 · verificado 21/11 |
 | [BUG-042](#bug-042) | Copia: conservar edición y duplicar si cambia el personaje | `b632d83` · verificado 21/11 |
+| [BUG-047](#bug-047) | Pocket 24l: voz ruidosa, oscura y casi saturada frente al demo | `0497d53` · verificado 29/11 |
+| [BUG-048](#bug-048) | «Texto a voz»: «Parar» no se apagaba al terminar | `0497d53` · verificado 29/11 |
+
+---
+
+### BUG-047
+
+**✅ Pocket 24l: la voz ya no sale casi saturada ni tan oscura frente al demo web**
+
+- **✅ Verificado (2026-11-29, quinta tanda en el Xiaomi 2311DRK48G):** el usuario reinstaló el APK con los tres fixes, volvió a guardar la voz, generó con 5 pasos y envió `tts_1795999434341.wav` junto con la referencia guardada. La referencia `reference.wav` cambió de SHA (de `f48117bd…` a `2501b537…`): `restoreHighs()` recuperó 3,5–7,5 kHz solo en frames con voz y el suelo sigue en silencio digital (p10 −240 dB), con 4800–7500 Hz a −31,9 dB frente a −32,7 dB de la referencia sin realce. La salida final quedó a pico −8,69 dBFS, RMS −21,08 dBFS, rolloff 727 Hz y distancia cepstral al demo web de **231**, frente a 533 de la generación anterior y 403 de la original. El pico se mantiene con ~9 dB de margen y sin muestras recortadas. Queda una brecha residual de timbre frente al demo (banda 4800–7500 Hz a −36,7 dB frente a −27,8 dB; rolloff 727 Hz frente a 1043 Hz) y el suelo del motor sigue en −48 dB frente a −79 dB del demo, pero ya no viene de la referencia: es una diferencia del muestreador de Pocket TTS 24l. La longitud (18,32 s frente a 20,68 s) y la correlación de envolvente (~0,29) tampoco igualan al demoweb, así que se documenta como techo del motor local, no como defecto corregible desde Voice Studio.
+- **Síntoma:** Pocket TTS 24l generaba el texto correcto pero la voz exportada sonaba más ruidosa, más oscura y casi saturada frente al demo web (`tts_1795990899175.wav`: 20,48 s, pico −0,04 dBFS, RMS −11,9 dBFS, suelo p10 −60,25 dB, rolloff 750 Hz; `pocket-tts-web.wav`: 20,68 s, pico −7,11 dBFS, RMS −24,25 dBFS, suelo −78,75 dB, rolloff 1055 Hz).
+- **Causa:** `saveVoice()` guardaba siempre `result.reference.wav`, la variante «Referencia» de Voice Studio, que no pasaba por RNNoise y tenía el suelo en −41,8 dBFS por la doble normalización (`VoiceCleaner.normalize` dejaba la voz a −20 dBFS RMS y `VoiceLab.normalizePeak` volvía a subir el pico a 0,92). Pocket TTS clonaba nivel y suelo de ruido de esa referencia; el BOS, los int8 y la carga del modelo (3523 ms, 1435 MB nativos) se descartaron con logs y WAV reales.
+- **Fix aplicado:** la «Referencia» se construye con RNNoise y pausas NATURAL; `normalizePeak` se desactiva por defecto y `targetPeak` pasa a 0,55 con migración `level_fix_v2`; `VoiceCleaner.restoreHighs()` mezcla 3,5–7,5 kHz de la toma plana solo en frames con voz; los pasos por defecto pasan de 3 a 5 con migración `steps_fix_v1`.
+- **Archivos:** `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLabSettings.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLab.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceCleaner.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`.
+
+---
+
+### BUG-048
+
+**✅ «Texto a voz»: el botón «Parar» se apaga solo al terminar la lectura**
+
+- **✅ Verificado (2026-11-29):** el usuario confirmó que los pasos ya arrancan en 5, que la lectura ya para automáticamente sin pulsar «Parar» y que la generación exportada (`tts_1795999434341.wav`, 18,32 s) terminó completa. Antes el botón seguía activo hasta el plazo de `duración + 3 s` y se podía cortar el final.
+- **Síntoma:** en «Texto a voz» el botón «Parar» seguía activo después de que terminara de hablar; el usuario tenía que pulsarlo a mano.
+- **Causa:** `TtsManager.launchJob()` llamaba a `AudioTrack.stop()` justo antes de esperar a que `playbackHeadPosition` alcanzara `totalFrames`. `stop()` congela la cola y el contador deja de avanzar, así que el bucle agotaba el plazo y `_speaking` seguía en `true` mientras el audio pendiente se descartaba al liberar la pista.
+- **Fix aplicado:** se espera a que la pista consuma todas las muestras antes de liberarla; se eliminó el `AudioTrack.stop()` previo y la liberación en `finally` detiene la pista.
+- **Archivos:** `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`.
 
 ---
 
