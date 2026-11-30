@@ -25,12 +25,13 @@ class TtsSettingsStore(context: Context) {
 
   fun setSpeed(v: Float) = prefs.edit().putFloat("speed", v.coerceIn(0.5f, 2.0f)).apply()
 
-  /** Pasos de difusión: menos = más rápido, más = mejor calidad. 5 es el valor de sherpa-onnx. */
+  /** Pasos de difusión: menos = más rápido, más = mejor calidad. 10 es la máxima calidad medida. */
   fun numSteps(): Int {
     // Migración única: las instalaciones anteriores arrancaban con 3 pasos, por debajo del
-    // valor recomendado. Al guardar cualquier valor se marca la migración como hecha.
+    // valor recomendado. Quien guardó un valor a mano conserva su elección; el resto pasa a 10,
+    // ahora que 2 hilos hacen que la diferencia de velocidad entre 8 y 10 sea irrelevante.
     val migrated = prefs.getBoolean("steps_fix_v1", false)
-    return (if (migrated) prefs.getInt("num_steps", 5) else 5).coerceIn(1, 10)
+    return (if (migrated) prefs.getInt("num_steps", 10) else 10).coerceIn(1, 10)
   }
 
   fun setNumSteps(v: Int) =
