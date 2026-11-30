@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.ui.roleplay
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfClient
@@ -85,6 +87,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
   var busy by remember { mutableStateOf(false) }
   var progress by remember { mutableStateOf(0f) }
   var cancelled by remember { mutableStateOf(false) }
+  val installedTypes = remember { TtsModels.list(context).map { it.type }.toSet() }
 
   fun search() {
     val repo = HfApi.parseRepoId(repoInput)
@@ -207,18 +210,31 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           "«Pocket 24l» baja el español de 24 capas y le inserta el BOS automáticamente. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = { repoInput = DEFAULT_REPO; preferredFolder = PREFERRED_FOLDER; search() }, enabled = !busy) { Text("Pocket 24l") }
-          OutlinedButton(onClick = { repoInput = KOKORO_REPO; preferredFolder = ""; search() }, enabled = !busy) { Text("Kokoro") }
-          OutlinedButton(onClick = { repoInput = SUPERTONIC_REPO; preferredFolder = ""; search() }, enabled = !busy) { Text("Supertonic") }
-          OutlinedButton(onClick = { search() }, enabled = !busy) { Text("Buscar") }
+        // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.
+        Row(
+          Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedButton(onClick = { repoInput = DEFAULT_REPO; preferredFolder = PREFERRED_FOLDER; search() }, enabled = !busy) {
+            Text("Pocket 24l", maxLines = 1, softWrap = false)
+          }
+          OutlinedButton(onClick = { repoInput = KOKORO_REPO; preferredFolder = ""; search() }, enabled = !busy) {
+            Text("Kokoro", maxLines = 1, softWrap = false)
+          }
+          OutlinedButton(onClick = { repoInput = SUPERTONIC_REPO; preferredFolder = ""; search() }, enabled = !busy) {
+            Text("Supertonic", maxLines = 1, softWrap = false)
+          }
+          OutlinedButton(onClick = { search() }, enabled = !busy) { Text("Buscar", maxLines = 1, softWrap = false) }
         }
         variants.forEach { v ->
           Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { picked = v }.padding(vertical = 2.dp)) {
             RadioButton(selected = picked == v, onClick = { picked = v }, enabled = !busy)
-            Column {
-              Text(v.label, style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.weight(1f)) {
+              Text(v.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
               Text("${v.type.label} · ${v.bytes / (1024 * 1024)} MB", style = MaterialTheme.typography.bodySmall)
+              if (v.type in installedTypes) {
+                Text("Ya tienes ${v.type.label} instalado", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              }
             }
           }
         }

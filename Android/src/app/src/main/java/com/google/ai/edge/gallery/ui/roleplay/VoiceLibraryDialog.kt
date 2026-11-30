@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.ai.edge.gallery.data.characters.WavReader
@@ -139,15 +143,27 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickFile.launch(arrayOf("audio/*")) }, enabled = !recording) { Text("Subir .wav") }
+                    OutlinedButton(
+                        onClick = { pickFile.launch(arrayOf("audio/*")) },
+                        enabled = !recording,
+                        modifier = Modifier.heightIn(min = 48.dp).weight(1f),
+                    ) { Text("Subir .wav", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     OutlinedButton(
                         onClick = {
                             if (recording) stopFlag.set(true)
                             else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                             else askMic.launch(Manifest.permission.RECORD_AUDIO)
                         },
-                    ) { Text(if (recording) "Detener (${VoiceLibrary.formatDuration(recSeconds * 1000L)})" else "Grabar") }
+                        modifier = Modifier.heightIn(min = 48.dp).weight(1f),
+                    ) {
+                        Text(
+                            if (recording) "Detener (${VoiceLibrary.formatDuration(recSeconds * 1000L)})" else "Grabar",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 pending?.let { p ->
@@ -246,12 +262,21 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                     val inUse = currentPath != null && currentPath == path
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(v.name + if (inUse) " · en uso" else "", style = MaterialTheme.typography.bodyMedium)
+                            Text(v.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 (listOf(VoiceLibrary.formatDuration(v.durationMs)) + v.tags).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            if (inUse) {
+                                Text(
+                                    "En uso",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                         IconButton(onClick = { togglePreview(v.id, path) }) {
                             Icon(if (playingKey == v.id) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, "Escuchar muestra")

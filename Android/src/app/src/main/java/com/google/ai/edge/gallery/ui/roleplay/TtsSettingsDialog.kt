@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,8 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.SpeechScope
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
@@ -75,7 +78,7 @@ fun TtsSettingsDialog(onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh: Int = 0) {
+fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     val context = LocalContext.current
     val store = remember { TtsSettingsStore(context) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -125,10 +128,8 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
         )
     }
 
-    // `externalRefresh` permite que un botón de fuera (p. ej. «Texto a voz») avise de que se
-    // descargó un modelo sin recrear todo el panel (perdería el texto escrito por el usuario).
-    val models = remember(refresh, externalRefresh) { TtsModels.list(context) }
-    val activeId = remember(refresh, externalRefresh) { TtsModels.activeId(context) }
+    val models = remember(refresh) { TtsModels.list(context) }
+    val activeId = remember(refresh) { TtsModels.activeId(context) }
     var toDelete by remember { mutableStateOf<com.google.ai.edge.gallery.tts.TtsModelInfo?>(null) }
     toDelete?.let { m ->
         AlertDialog(
@@ -147,6 +148,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
     var supertonicSid by remember(refresh) { mutableStateOf(store.supertonicDefaultSid()) }
     var supertonicLang by remember(refresh) { mutableStateOf(store.supertonicLang()) }
     var voiceFilter by remember { mutableStateOf("") }
+    var showFormatsHelp by remember { mutableStateOf(false) }
     val voice =
       remember(refresh, showVoices) {
         store.defaultVoicePath()?.takeIf { TtsVoiceRef.typeOf(it) == TtsModelType.POCKET }
@@ -155,6 +157,22 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
         voice?.let { p -> VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == p }?.name }
     }
 
+            if (showFormatsHelp) {
+                AlertDialog(
+                    onDismissRequest = { showFormatsHelp = false },
+                    title = { Text("Formatos que acepta cada modelo") },
+                    text = {
+                        Text(
+                            "Importar vale para Pocket TTS (lm_flow, lm_main, encoder, decoder, text_conditioner, " +
+                                "vocab.json y token_scores.json) y Supertonic (cuatro .onnx, tts.json, " +
+                                "unicode_indexer.bin y voice.bin). Kokoro se descarga con el botón de búsqueda; " +
+                                "sus voces vienen dentro de voices.bin.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
+                    confirmButton = { TextButton(onClick = { showFormatsHelp = false }) { Text("Entendido") } },
+                )
+            }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     if (libOk) "Librería sherpa-onnx: lista."
@@ -188,10 +206,14 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null, externalRefresh
                 }
                 OutlinedButton(onClick = { showDownload = true }) { Text("Buscar modelos / pegar enlace de Hugging Face") }
                 OutlinedButton(onClick = { pickModel.launch(null) }) { Text("Importar carpeta de modelo") }
+                TextButton(onClick = { showFormatsHelp = true }) { Text("Ver formato requerido") }
                 Text(
-                    "Importar vale para Pocket TTS (lm_flow, lm_main, encoder, decoder, text_conditioner, vocab.json y " +
-                        "token_scores.json) y Supertonic (cuatro .onnx, tts.json, unicode_indexer.bin y voice.bin). " +
-                        "Kokoro se descarga con el botón de arriba.",
+                    when (active?.type) {
+                        TtsModelType.POCKET -> "Pocket TTS: clona una muestra de voz; usa pasos y voz propia."
+                        TtsModelType.KOKORO -> "Kokoro: voces incluidas; sin pasos ni clonación de voz."
+                        TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas y 31 idiomas; sin pasos ni clonación."
+                        else -> "Instala un modelo para ver sus funciones."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -340,21 +362,43 @@ fun KokoroVoiceList(
     onSelect: (Int) -> Unit,
     onPreview: (KokoroVoice) -> Unit,
 ) {
-    val languages = remember(voices) { voices.map { it.langCode to it.language }.distinct() }
+    val languages = remember(voices) {
+        voices.map { it.langCode to it.language }.distinct().sortedBy { it.second }
+    }
+    var nameQuery by remember { mutableStateOf("") }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = filter.isEmpty(), onClick = { onFilter("") }, label = { Text("Todas (${voices.size})") })
         languages.forEach { (code, name) ->
             FilterChip(selected = filter == code, onClick = { onFilter(code) }, label = { Text(name) })
         }
     }
-    voices.filter { filter.isEmpty() || it.langCode == filter }.forEach { v ->
+    OutlinedTextField(
+        value = nameQuery,
+        onValueChange = { nameQuery = it },
+        label = { Text("Buscar voz por nombre") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    // em_santa es la voz 54 y está al final de la lista oficial: se agrupa con el resto de español
+    // solo en la vista, sin cambiar su sid (que debe seguir apuntando al índice del modelo).
+    val shown = remember(voices, filter, nameQuery) {
+        voices
+            .filter { (filter.isEmpty() || it.langCode == filter) && it.id.contains(nameQuery.trim(), ignoreCase = true) }
+            .sortedWith(compareBy<KokoroVoice> { it.language }.thenBy { it.sid })
+    }
+    shown.forEach { v ->
+        val selected = v.sid == selectedSid
         Row(
-            Modifier.fillMaxWidth().clickable { onSelect(v.sid) },
+            Modifier
+                .fillMaxWidth()
+                .clickable { onSelect(v.sid) }
+                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+                .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.RadioButton(selected = v.sid == selectedSid, onClick = { onSelect(v.sid) })
+            androidx.compose.material3.RadioButton(selected = selected, onClick = { onSelect(v.sid) })
             Column(Modifier.weight(1f)) {
-                Text(v.displayName, style = MaterialTheme.typography.bodyMedium)
+                Text(v.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(v.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = { onPreview(v) }) { Icon(Icons.Rounded.PlayArrow, "Escuchar ${v.displayName}") }

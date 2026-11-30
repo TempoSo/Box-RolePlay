@@ -35,7 +35,6 @@ import com.google.ai.edge.gallery.tts.TtsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
-import com.google.ai.edge.gallery.ui.roleplay.TtsModelDownloadDialog
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
 
 /**
@@ -50,18 +49,15 @@ fun TtsAppScreen(onBack: () -> Unit) {
     val lastWav by TtsManager.lastWav.collectAsState()
     val scope = rememberCoroutineScope()
     var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var showDownload by remember { mutableStateOf(false) }
-    var downloads by remember { mutableStateOf(0) }
-    if (showDownload) {
-        TtsModelDownloadDialog(onDismiss = { showDownload = false }, onDone = { downloads++ })
-    }
+    var exported by remember { mutableStateOf(false) }
     val exportAudio =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri: Uri? ->
             val bytes = pendingBytes
             pendingBytes = null
             if (uri != null && bytes != null) {
                 scope.launch(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
+                    val ok = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }.isSuccess
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { exported = ok }
                 }
             }
         }
@@ -72,11 +68,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedButton(onClick = { showDownload = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Buscar modelos / pegar enlace de Hugging Face")
-            }
             TtsSettingsPanel(
-                externalRefresh = downloads,
                 textArea = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
@@ -88,7 +80,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 enabled = text.isNotBlank() && !speaking,
-                                onClick = { TtsManager.speak(context, text) },
+                                onClick = { exported = false; TtsManager.speak(context, text) },
                                 modifier = Modifier.weight(1f),
                             ) { Icon(Icons.Rounded.PlayArrow, null); Text("Leer") }
                             OutlinedButton(
@@ -107,7 +99,12 @@ fun TtsAppScreen(onBack: () -> Unit) {
                             ) { Text("Exportar audio") }
                         }
                         Text(
-                            "«Exportar audio» guarda la última lectura completa. Se descarta al volver a leer o al detener la generación.",
+                            when {
+                                speaking -> "Generando y reproduciendo… Pulsa «Parar» para cancelar."
+                                exported -> "Audio exportado. Puedes volver a exportarlo mientras no haya otra lectura."
+                                lastWav != null -> "Audio listo: puedes escucharlo otra vez o exportarlo."
+                                else -> "Exportar audio guarda la última lectura completa. Se descarta al volver a leer o al detener la generación."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
