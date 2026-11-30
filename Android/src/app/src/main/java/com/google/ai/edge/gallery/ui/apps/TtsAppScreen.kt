@@ -43,6 +43,7 @@ import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.TtsModelType
 import com.google.ai.edge.gallery.tts.TtsModels
+import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
 import java.io.File
@@ -67,6 +68,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     var modelMenu by remember { mutableStateOf(false) }
+    val voiceStore = remember { VoiceStore(context) }
     val models = remember(refresh, tab) { TtsModels.list(context) }
     val active = remember(refresh, tab) { TtsModels.active(context) }
     val exportAudio =
@@ -121,7 +123,11 @@ fun TtsAppScreen(onBack: () -> Unit) {
                             }
                             val voiceLabel =
                                 when (active?.type) {
-                                    TtsModelType.POCKET -> store.defaultVoicePath()?.let { File(it).name } ?: "Sin voz"
+                                    TtsModelType.POCKET -> {
+                                        val path = store.defaultVoicePath()
+                                        if (path == null) "Sin voz"
+                                        else voiceStore.all().firstOrNull { voiceStore.pathOf(it.id) == path }?.name ?: File(path).name
+                                    }
                                     TtsModelType.KOKORO ->
                                         store.kokoroDefaultSid().let { if (it < 0) "Automática" else "Voz $it" }
                                     TtsModelType.SUPERTONIC -> "Voz ${store.supertonicDefaultSid()} · ${store.supertonicLang()}"

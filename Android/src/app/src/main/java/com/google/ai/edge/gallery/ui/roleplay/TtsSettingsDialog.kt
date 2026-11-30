@@ -505,8 +505,16 @@ fun SupertonicVoiceList(
   onPreview: (Int) -> Unit,
 ) {
   (0 until count).forEach { sid ->
-    Row(Modifier.fillMaxWidth().clickable { onSelect(sid) }, verticalAlignment = Alignment.CenterVertically) {
-      RadioButton(selected = sid == selectedSid, onClick = { onSelect(sid) })
+    val selected = sid == selectedSid
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .clickable { onSelect(sid) }
+        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+        .padding(horizontal = 4.dp, vertical = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      RadioButton(selected = selected, onClick = { onSelect(sid) })
       Text("Voz $sid", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
       IconButton(onClick = { onPreview(sid) }) { Icon(Icons.Rounded.PlayArrow, "Escuchar voz $sid") }
     }

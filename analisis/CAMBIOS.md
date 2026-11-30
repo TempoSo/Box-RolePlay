@@ -41,6 +41,13 @@
 
 ## 📝 Registro
 
+### 2026-11-30 — Chip de voz muestra el nombre amigable y Supertonic resalta la voz seleccionada
+
+- **Qué**: en `TtsAppScreen.kt`, el chip rápido «Voz: …» de la pestaña Lectura ya no muestra el nombre del archivo/ID de la voz de PocketTTS (`8ca5cdb1-2e1...`); busca la voz guardada correspondiente y muestra su nombre amigable (por ejemplo «Elena»), y si no la encuentra conserva el nombre del archivo. En `TtsSettingsDialog.kt`, `SupertonicVoiceList` ahora aplica el mismo fondo verde claro (`secondaryContainer`) a la fila seleccionada que ya tenían las listas de PocketTTS y Kokoro, manteniendo el radio marcado.
+- **Por qué**: las capturas del usuario mostraban dos inconsistencias visuales: el chip de Lectura enseñaba un identificador en vez del nombre de la voz, y en Supertonic la voz seleccionada no tenía el resaltado de fondo que sí tenían PocketTTS y Kokoro.
+- **Estado**: `compileDebugKotlin` y `testDebugUnitTest` correctos (351 tests, 0 fallos, 0 errores). `assembleDebug` arm64 correcto usando `.\gradlew.bat :app:assembleDebug '-Pandroid.injected.build.abi=arm64-v8a' --no-daemon`; `APK/Nexo-arm64.apk` actualizado (566.287.668 B, 17:15). Sin bugs nuevos. Pendiente de comprobar en el Xiaomi 2311DRK48G que el chip muestre el nombre de la voz y que la fila seleccionada de Supertonic quede resaltada.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/TtsAppScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `analisis/CAMBIOS.md`, `APK/Nexo-arm64.apk`. Sin cambios: `Android/src/app/libs/sherpa-onnx.aar`, submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-11-30 — Las voces guardadas de PocketTTS se eligen en línea y el botón «Voz» abre «Modelos y voces»
 
 - **Qué**: en `TtsSettingsDialog.kt` desaparece el botón «Biblioteca de voces» y su mini pantalla del bloque Pocket. En su lugar se añade `PocketVoiceList`: buscador por nombre/etiqueta, fila con radio, nombre, duración y etiquetas, resaltado y etiqueta «En uso» para la voz activa, botón ▶/■ para escuchar la muestra y botón de borrar con `AlertDialog` de confirmación. Si no hay voces se muestra «No hay voces guardadas. Créalas en Voice Studio», sin controles para subir ni grabar; esas acciones siguen en Voice Studio. `PreviewPlayer` pasa a `internal` para reutilizar el reproductor sin duplicarlo, y «Probar voz» se habilita cuando existen voces guardadas. En `TtsAppScreen.kt` el botón rápido «Voz: …» ya no abre `VoiceLibraryDialog` para Pocket: siempre cambia a la pestaña «Modelos y voces», igual que ya ocurría con Kokoro y Supertonic. El diálogo de biblioteca sigue disponible para la voz de personajes.
