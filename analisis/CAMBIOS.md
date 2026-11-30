@@ -41,6 +41,13 @@
 
 ## 📝 Registro
 
+### 2026-11-30 — El chip de voz de Lectura muestra el nombre de Kokoro/Supertonic en vez del número
+
+- **Qué**: en `TtsAppScreen.kt`, el chip rápido «Voz: …» de la pestaña Lectura ya no muestra solo «Voz 45» para Kokoro ni «Voz 0 · es» para Supertonic: para Kokoro busca el sid seleccionado en `KokoroVoices` y muestra su nombre (por ejemplo «Xiaobei»), y para Supertonic traduce el código de idioma a su nombre (por ejemplo «Español»). PocketTTS seguía mostrando el nombre amigable de la voz guardada.
+- **Por qué**: el usuario comprobó en dispositivo que, aunque «Modelos y voces» mostraba los nombres reales (Xiaobei, Xiaoni), el chip de Lectura seguía mostrando números y códigos de idioma.
+- **Estado**: `compileDebugKotlin` y `testDebugUnitTest` correctos (351 tests, 0 fallos, 0 errores). APK release arm64 regenerado y subido a GoFile (ver enlace en la respuesta). Sin bugs nuevos. Pendiente de comprobar en el Xiaomi 2311DRK48G.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/TtsAppScreen.kt`, `analisis/CAMBIOS.md`, `APK/Nexo-arm64-release.apk`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-11-30 — Chip de voz muestra el nombre amigable y Supertonic resalta la voz seleccionada
 
 - **Qué**: en `TtsAppScreen.kt`, el chip rápido «Voz: …» de la pestaña Lectura ya no muestra el nombre del archivo/ID de la voz de PocketTTS (`8ca5cdb1-2e1...`); busca la voz guardada correspondiente y muestra su nombre amigable (por ejemplo «Elena»), y si no la encuentra conserva el nombre del archivo. En `TtsSettingsDialog.kt`, `SupertonicVoiceList` ahora aplica el mismo fondo verde claro (`secondaryContainer`) a la fila seleccionada que ya tenían las listas de PocketTTS y Kokoro, manteniendo el radio marcado.

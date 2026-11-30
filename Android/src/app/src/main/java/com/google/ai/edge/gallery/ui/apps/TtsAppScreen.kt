@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.TtsModelType
+import com.google.ai.edge.gallery.tts.KokoroVoices
+import com.google.ai.edge.gallery.tts.SupertonicVoices
 import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
@@ -128,9 +130,16 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                         if (path == null) "Sin voz"
                                         else voiceStore.all().firstOrNull { voiceStore.pathOf(it.id) == path }?.name ?: File(path).name
                                     }
-                                    TtsModelType.KOKORO ->
-                                        store.kokoroDefaultSid().let { if (it < 0) "Automática" else "Voz $it" }
-                                    TtsModelType.SUPERTONIC -> "Voz ${store.supertonicDefaultSid()} · ${store.supertonicLang()}"
+                                    TtsModelType.KOKORO -> {
+                                        val sid = store.kokoroDefaultSid()
+                                        if (sid < 0) "Automática"
+                                        else KokoroVoices.byIndex(sid)?.displayName?.let { "$it" } ?: "Voz $sid"
+                                    }
+                                    TtsModelType.SUPERTONIC -> {
+                                        val lang = store.supertonicLang()
+                                        val langName = SupertonicVoices.languages.firstOrNull { it.first == lang }?.second ?: lang
+                                        "Voz ${store.supertonicDefaultSid()} · $langName"
+                                    }
                                     else -> "Sin modelo"
                                 }
                             OutlinedButton(
