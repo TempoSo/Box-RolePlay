@@ -8,6 +8,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -51,7 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -148,7 +152,9 @@ fun VisionScreen(
     lastReload = reloadTick
     modelManagerViewModel.initializeModel(context = context, task = task, model = m, force = force)
   }
-  LaunchedEffect(settings.systemPrompt) { viewModel.updateSystemPrompt(settings.systemPrompt) }
+  LaunchedEffect(settings.systemPrompt, settings.maxResponseTokens) {
+    viewModel.updateSystemPrompt(settings.effectiveSystemPrompt())
+  }
 
   val initStatus = model?.let { modelUi.modelInitializationStatus[it.name]?.status }
   val busy = chatUi.inProgress
@@ -315,6 +321,9 @@ fun VisionScreen(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text("RESPUESTA DEL MODELO", style = MaterialTheme.typography.labelMedium)
+        val clipboard = LocalClipboardManager.current
+        var copied by remember { mutableStateOf(false) }
+        LaunchedEffect(answer?.content) { copied = false }
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val shown =
@@ -325,6 +334,21 @@ fun VisionScreen(
             Text(shown, style = MaterialTheme.typography.bodyMedium)
             if (perfLine.isNotBlank()) {
               Text(perfLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Copiar solo la descripción del modelo (no el error ni los tiempos).
+            val copyText = if (error == null) answer?.content?.takeIf { it.isNotBlank() } else null
+            if (copyText != null) {
+              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                  onClick = {
+                    clipboard.setText(AnnotatedString(copyText))
+                    copied = true
+                  }
+                ) {
+                  Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(18.dp))
+                  Text(if (copied) "Copiado" else "Copiar")
+                }
+              }
             }
           }
         }
@@ -437,6 +461,12 @@ fun VisionScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
+        // El tope de tokens se añade solo al prompt del sistema; se muestra para que no sorprenda.
+        val budget = settings.tokenBudgetLine()
+        if (budget.isNotBlank()) {
+          Text("Se añade al prompt del sistema:", style = MaterialTheme.typography.labelSmall)
+          Text(budget, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
       }
 
       // ── 04 Longitud de respuesta ───────────────────────────────────────────
@@ -465,7 +495,8 @@ fun VisionScreen(
           }
         }
         Text(
-          "Bajarlo acorta lo que tarda en escribir; no cambia lo que tarda en «ver» la imagen.",
+          "Bajarlo acorta lo que tarda en escribir; no cambia lo que tarda en «ver» la imagen. " +
+            "El valor se añade al prompt del sistema para que el modelo cierre la descripción sin cortarse.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

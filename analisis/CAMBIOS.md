@@ -41,6 +41,13 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — Visión: el tope de tokens se añade al prompt del sistema y botón «Copiar» en el resultado
+
+- **Qué**: en `VisionSettings.kt` se añaden `tokenBudgetLine()` y `effectiveSystemPrompt()`: si hay tope de tokens (`maxResponseTokens > 0`) se adjunta al prompt del usuario una línea que le dice al modelo cuántos tokens tiene («Tienes un máximo de N tokens…») y le pide cerrar todas las ideas dentro de ese límite. En `VisionScreen.kt` el `LaunchedEffect` que fija el prompt del sistema ahora usa `settings.effectiveSystemPrompt()` (y depende también de `settings.maxResponseTokens`, así que cambiarlo en caliente reapunta el prompt), se muestra debajo del editor de la sección «03 Plantilla del prompt» la línea exacta que se añade, y el texto de ayuda de «04 Longitud de respuesta» lo explica. Además, la tarjeta de respuesta incluye un botón «Copiar» (icono `Icons.Rounded.ContentCopy`, `LocalClipboardManager`) que copia solo la descripción del modelo —no el error ni los tiempos— y pasa a «Copiado» hasta que llega una respuesta nueva.
+- **Por qué**: el usuario pidió que el modelo sepa el presupuesto de tokens para terminar las frases completas en vez de cortarse a media palabra, y un botón para copiar la descripción y pasarla al chat (el modelo de chat actual no acepta imágenes directamente).
+- **Estado**: `compileDebugKotlin` y `testDebugUnitTest` correctos (354 tests, 0 fallos), incluidos 3 tests nuevos en `VisionSettingsTest` (el presupuesto menciona el número, se respeta el prompt del usuario y `-1` lo deja intacto). Sin bugs nuevos. Pendiente de comprobar en el Xiaomi 2311DRK48G.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/VisionSettings.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VisionScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/VisionSettingsTest.kt`, `analisis/CAMBIOS.md`. Sin cambios: `VisionSettingsDialog.kt`, submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-11-30 — «Predeterminada» ya no se parte en dos líneas en la biblioteca de Voice Studio
 
 - **Qué**: en `VoiceStudioScreen.kt`, la fila de botones de cada voz de la biblioteca usaba dos `weight(1f)` con relleno ancho por defecto; en pantallas estrechas «Predeterminada» se cortaba a mitad de palabra («predeterminad / a»). Esa fila ahora usa `contentPadding` horizontal de 8 dp, tipografía `labelMedium` y `maxLines = 1` con `softWrap = false` (y `ellipsis` como último recurso) tanto en el botón de estado como en «Predeterminar» y «Probar voz»; el icono de check se quitó del estado y el de reproducir se reduce a 18 dp. Se añaden los imports `PaddingValues` y `size`.

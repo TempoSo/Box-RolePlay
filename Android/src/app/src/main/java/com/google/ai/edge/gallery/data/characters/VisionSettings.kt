@@ -28,6 +28,23 @@ data class VisionSettings(
         imageInstruction.take(MAX_INSTRUCTION_CHARS).ifBlank { DEFAULT_IMAGE_INSTRUCTION },
     )
 
+  /**
+   * Prompt del sistema que se envía al modelo. Si hay tope de tokens se le añade el presupuesto:
+   * decirle el límite hace que cierre la descripción completa en vez de cortarse a mitad.
+   */
+  fun effectiveSystemPrompt(): String {
+    if (maxResponseTokens <= 0) return systemPrompt.trim()
+    return listOf(systemPrompt.trim(), tokenBudgetLine()).filter { it.isNotBlank() }.joinToString("\n\n")
+  }
+
+  /** Línea con el presupuesto de tokens que se añade al prompt del sistema (vacía si no hay tope). */
+  fun tokenBudgetLine(): String {
+    if (maxResponseTokens <= 0) return ""
+    return "Tienes un máximo de $maxResponseTokens tokens para responder. Distribuye el contenido para " +
+      "terminar la respuesta completa dentro de ese límite: prioriza cerrar todas las ideas antes que " +
+      "añadir más detalle, y no dejes frases, listas ni partes a medias."
+  }
+
   companion object {
     const val MAX_PROMPT_CHARS = 4000
     const val MAX_INSTRUCTION_CHARS = 2000

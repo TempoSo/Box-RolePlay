@@ -23,6 +23,24 @@ class VisionSettingsTest {
     assertEquals(VisionSettings.DEFAULT_IMAGE_INSTRUCTION, s.imageInstruction)
   }
 
+  @Test fun budgetLineMentionsTheTokenLimit() {
+    val line = VisionSettings(maxResponseTokens = 500).tokenBudgetLine()
+    assert(line.contains("500"))
+    assertEquals("", VisionSettings(maxResponseTokens = 0).sanitized().tokenBudgetLine())
+  }
+
+  @Test fun effectivePromptAppendsBudgetWithoutLosingTheUserPrompt() {
+    val base = "Describe como si fuera un cuento."
+    val prompt = VisionSettings(maxResponseTokens = 1024, systemPrompt = base).effectiveSystemPrompt()
+    assert(prompt.startsWith(base))
+    assert(prompt.contains("1024"))
+  }
+
+  @Test fun noLimitKeepsTheUserPromptUnchanged() {
+    val base = "Solo una frase."
+    assertEquals(base, VisionSettings(maxResponseTokens = -1, systemPrompt = base).effectiveSystemPrompt())
+  }
+
   @Test fun truncatesLongTexts() {
     val s =
       VisionSettings(
