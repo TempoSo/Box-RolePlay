@@ -58,21 +58,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +89,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
@@ -93,6 +98,7 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
 import com.google.ai.edge.gallery.ui.common.modelitem.ModelItem
+import com.google.ai.edge.gallery.ui.downloads.DownloadsCatalog
 import kotlin.text.endsWith
 import kotlin.text.lowercase
 import kotlinx.coroutines.delay
@@ -100,6 +106,15 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "AGGlobalMM"
 
+/** Pestañas de la app Modelos: los modelos ya instalados y el catálogo para descargar más. */
+private const val TAB_INSTALLED = 0
+private const val TAB_CATALOG = 1
+
+/**
+ * App «Modelos»: una sola pantalla con dos pestañas. «Mis modelos» es el gestor de siempre (usar,
+ * importar, borrar y benchmark) y «Catálogo» es el catálogo de recomendados con Hugging Face. Los
+ * datos siguen en almacenes separados; aquí solo se unifica la navegación.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GlobalModelManager(
@@ -109,8 +124,13 @@ fun GlobalModelManager(
   onBenchmarkClicked: (Model) -> Unit,
   modifier: Modifier = Modifier,
   startImport: Boolean = false,
+  initialTab: Int = TAB_INSTALLED,
+  onSearchHf: () -> Unit = {},
+  onUseModel: (String) -> Unit = {},
+  onUseVision: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
   val builtInModels = remember { mutableStateListOf<Model>() }
   val importedModels = remember { mutableStateListOf<Model>() }
   val taskCandidates = remember { mutableStateListOf<Task>() }
@@ -201,9 +221,9 @@ fun GlobalModelManager(
   Scaffold(
     modifier = modifier,
     topBar = {
-      CenterAlignedTopAppBar(
-        title = {
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Column {
+        CenterAlignedTopAppBar(
+          title = {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -215,40 +235,71 @@ fun GlobalModelManager(
                 tint = MaterialTheme.colorScheme.onSurface,
               )
               Text(
-                text =
-                  "${stringResource(R.string.drawer_models_label)} (${builtInModels.size + importedModels.size})",
+                text = "Modelos",
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
               )
             }
-          }
-        },
-        // The "action" component at the right.
-        actions = {
-          IconButton(onClick = { navigateUp() }) {
-            Icon(
-              imageVector = Icons.Rounded.Close,
-              contentDescription = stringResource(R.string.cd_close_icon),
-              tint = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-        },
-        modifier = modifier,
-      )
+          },
+          // The "action" component at the right.
+          actions = {
+            IconButton(onClick = { navigateUp() }) {
+              Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.cd_close_icon),
+                tint = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          },
+          modifier = modifier,
+        )
+        PrimaryTabRow(selectedTabIndex = selectedTab) {
+          Tab(
+            selected = selectedTab == TAB_INSTALLED,
+            onClick = { selectedTab = TAB_INSTALLED },
+            text = {
+              Text(
+                "Mis modelos (${builtInModels.size + importedModels.size})",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            },
+          )
+          Tab(
+            selected = selectedTab == TAB_CATALOG,
+            onClick = { selectedTab = TAB_CATALOG },
+            text = { Text("Catálogo", maxLines = 1) },
+          )
+        }
+      }
     },
     floatingActionButton = {
-      // A floating action button to show "import model" bottom sheet.
-      val cdImportModelFab = stringResource(R.string.cd_import_model_button)
-      SmallFloatingActionButton(
-        onClick = { showImportModelSheet = true },
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.semantics { contentDescription = cdImportModelFab },
-      ) {
-        Icon(Icons.Filled.Add, contentDescription = null)
+      // El botón de importar solo tiene sentido en «Mis modelos»; el catálogo tiene su buscador.
+      if (selectedTab == TAB_INSTALLED) {
+        // A floating action button to show "import model" bottom sheet.
+        val cdImportModelFab = stringResource(R.string.cd_import_model_button)
+        SmallFloatingActionButton(
+          onClick = { showImportModelSheet = true },
+          containerColor = MaterialTheme.colorScheme.secondaryContainer,
+          contentColor = MaterialTheme.colorScheme.secondary,
+          modifier = Modifier.semantics { contentDescription = cdImportModelFab },
+        ) {
+          Icon(Icons.Filled.Add, contentDescription = null)
+        }
       }
     },
   ) { innerPadding ->
+    if (selectedTab == TAB_CATALOG) {
+      DownloadsCatalog(
+        onSearchHf = onSearchHf,
+        onUseModel = onUseModel,
+        onUseVision = onUseVision,
+        modelManagerViewModel = viewModel,
+        modifier = Modifier.padding(innerPadding),
+      )
+      return@Scaffold
+    }
+
     Box() {
       LazyColumn(
         modifier =

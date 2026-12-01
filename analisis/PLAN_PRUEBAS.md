@@ -9,6 +9,18 @@
 
 ---
 
+## 🚧 Pendiente — App Modelos unificada (rama `modelos-unificados`, APK 2026-12-01 14:15)
+
+- [ ] **Pestañas**: «Tus apps → Modelos» abre en «Mis modelos»; la pestaña «Catálogo» muestra los bloques de recomendados con las pastillas de RAM en color.
+- [ ] **Botón flotante de importar**: solo aparece en «Mis modelos»; importa un `.gguf` y el modelo sale en la lista.
+- [ ] **Hugging Face**: desde el catálogo, «Buscar y enlazar» → elegir un archivo → «Añadir a Descargas» deja al usuario en la pestaña Catálogo con la tarjeta nueva en «Tus enlaces».
+- [ ] **Descarga en segundo plano**: iniciar una descarga, cambiar a «Mis modelos» y volver; el progreso sigue y no se reinicia.
+- [ ] **Borrar en «Mis modelos»**: al borrar el archivo, la tarjeta del Catálogo deja de estar en «listo» al volver a la pestaña.
+- [ ] **Inicio sin duplicados**: no hay tarjeta «Descargas» ni app «Descargas»; solo queda el acceso por «Tus apps».
+- [ ] **Volver atrás**: desde el chat abierto con «Usar» del catálogo, atrás devuelve a la pestaña Catálogo (no a Mis modelos).
+
+---
+
 ## ✅ Resultados registrados
 
 ### Bloque 0 — Compilación e instalación

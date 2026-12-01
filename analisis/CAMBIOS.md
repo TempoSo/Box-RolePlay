@@ -17,7 +17,7 @@
 
 - **Qué es:** fork de [Box](https://github.com/jegly/Box) de jegly (que deriva de Google AI Edge Gallery) reorientado a **roleplay con IA 100 % local** (personajes, escenas multipersonaje, memoria a largo plazo, TTS por personaje).
 - **Base del fork: Box 1.0.1.** El README upstream que venía en el repo era el de la 3.5.7: sus funciones posteriores (Box Assist, Nano Hub, upscale, música, Bonsai/FLUX, MCP…) **NO están en este código**.
-- **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase.
+- **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase. Excepción viva: `modelos-unificados` (2026-12-01) aparta la app «Modelos» unificada hasta probarla en el Xiaomi; se fusiona en `desarrollo` al validarla.
 - **Nombre de la app:** "Nexo" (antes "Box RolePlay"); se instala con el paquete `com.temposo.nexo`. El código Java sigue bajo `com.box.gallery` / `com.google.ai.edge.gallery` (no se renombran paquetes fuente), pero la identidad visible y el `applicationId` son propios.
 - **Convenciones:** commits y documentación en **español**, sin tildes en muchos commits históricos. Los submódulos (`llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`) son obligatorios al clonar.
 - **Historia previa:** el trabajo roleplay empezó con parches "roleplay fase 2→8" (personas, contexto, muestreo, motor, memoria, lorebook, biblioteca, voz base, especulativa) y continuó con la estructura actual de fases 1–6 y A–E2 (ver git log).
@@ -40,6 +40,20 @@
 ---
 
 ## 📝 Registro
+
+### 2026-12-01 — App «Modelos»: Descargas y Gestor de modelos unificados en una sola pantalla con dos pestañas
+
+- **Rama**: `modelos-unificados` (creada desde `desarrollo`; el usuario pidió apartar este cambio para probarlo en una sola tanda sin bloquear `desarrollo`). Se eliminó la rama `voz-manos-libres`, ya fusionada y sin commits propios, en local y en remoto.
+- **Qué**:
+  - `GlobalModelManager.kt`: pasa a ser la app **Modelos** con `PrimaryTabRow` de dos pestañas. **«Mis modelos (N)»** es el gestor de siempre (usar, importar, borrar, benchmark) con el botón flotante de importar solo en esa pestaña; **«Catálogo»** es el catálogo de recomendados con buscador de Hugging Face. Parámetros nuevos `initialTab`, `onSearchHf`, `onUseModel` y `onUseVision`; la pestaña se recuerda con `rememberSaveable`.
+  - `DownloadsScreen.kt`: el contenido deja de ser una pantalla con barra propia y pasa a ser `DownloadsCatalog(...)`, la pestaña que hospeda Modelos. Sin cambios en tarjetas, secciones, proyectores ni descargas: el progreso sigue en `DownloadsViewModel`/WorkManager y no depende de la pantalla.
+  - `GalleryNavGraph.kt`: se elimina la ruta `box_downloads` y la constante `ROUTE_DOWNLOADS`; la ruta de Modelos acepta ahora `tab` (`0` = Mis modelos, `1` = Catálogo) además de `startImport`, con el helper `modelsRoute(tab, startImport)` que usan las apps, el inicio, Inferencia y el navegador de Hugging Face. «Añadir a Descargas» deja al usuario en la pestaña Catálogo.
+  - `BoxApps.kt`: la app «Gestor de modelos» pasa a llamarse **«Modelos»** («Catálogo de recomendados, descargas, importar y borrar») y desaparece la app «Descargas» (`BoxAppIds.DOWNLOADS`).
+  - `BoxHomeScreen.kt`: se quita la tarjeta «Descargas» del inicio y su parámetro `onDownloads`; queda un único acceso a modelos por «Tus apps».
+  - Los datos siguen separados (`DownloadLinkStore` para el catálogo y su progreso; `Model` para lo registrado): solo se unifica la navegación, sin migraciones.
+- **Por qué**: Descargas y Gestor de modelos harían lo mismo desde dos apps distintas con cuatro puertas de entrada; unificarlas evita inconsistencias (por ejemplo, borrar un archivo en el gestor y que la tarjeta de Descargas siguiera en «listo») sin tocar los almacenes ni el motor de descargas.
+- **Estado**: `compileDebugKotlin` correcto y `testDebugUnitTest` con **357 tests, 0 fallos**. APK release arm64 correcto (`:app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a'`), `APK/Nexo-arm64-release.apk` actualizado (532.731.880 B, 14:15) y publicado en https://gofile.io/d/wVmtOi9D. Pendiente de probar en el Xiaomi 2311DRK48G: cambio de pestaña, importar desde el botón flotante, «Añadir a Descargas» desde Hugging Face y borrar en «Mis modelos» reflejado en el Catálogo.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BoxApps.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxHomeScreen.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`, `APK/Nexo-arm64-release.apk`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
 
 ### 2026-12-01 — Descargas pasa a catálogo por secciones: nombres limpios, notas, RAM en color y configuración oficial de los LiteRT
 

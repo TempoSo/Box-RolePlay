@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.ui.downloads
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,25 +40,25 @@ import com.google.ai.edge.gallery.data.downloads.LinkKind
 import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.ui.common.FitBadge
 import com.google.ai.edge.gallery.ui.common.fitColor
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
 /**
- * Catálogo de modelos recomendados más los enlaces que el usuario añade desde Hugging Face. Cada
- * familia (modelo + proyector) ocupa una sola tarjeta con su selector de cuantización. La pantalla
- * solo muestra nombres legibles, tamaños y la etiqueta de ajuste a la RAM: nunca URLs ni rutas.
+ * Pestaña «Catálogo» de la app Modelos: modelos recomendados más los enlaces que el usuario añade
+ * desde Hugging Face. Cada familia (modelo + proyector) ocupa una sola tarjeta con su selector de
+ * cuantización. Solo muestra nombres legibles, tamaños y la etiqueta de ajuste a la RAM: nunca URLs
+ * ni rutas.
  *
- * Las descargas siguen aunque se cambie de pestaña: el estado sale de [DownloadsViewModel.links],
- * que es persistente y no depende de esta pantalla.
+ * No lleva barra propia: la app Modelos la pinta dentro de su pestaña. Las descargas siguen aunque
+ * se cambie de pestaña porque el estado sale de [DownloadsViewModel.links], que es persistente.
  */
 @Composable
-fun DownloadsScreen(
-  onBack: () -> Unit,
+fun DownloadsCatalog(
   onSearchHf: () -> Unit,
   onUseModel: (String) -> Unit,
   onUseVision: () -> Unit,
   modelManagerViewModel: ModelManagerViewModel,
+  modifier: Modifier = Modifier,
   viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
   val links by viewModel.links.collectAsState()
@@ -80,100 +81,95 @@ fun DownloadsScreen(
       LinkCategory.OTHER to "Tus enlaces",
     )
 
-  BoxScaffold(
-    title = "Descargas",
-    subtitle = "Modelos enlazados · la descarga continúa al cambiar de pantalla",
-    onBack = onBack,
+  LazyColumn(
+    modifier.fillMaxSize().padding(horizontal = 16.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+    contentPadding = PaddingValues(bottom = 24.dp),
   ) {
-    LazyColumn(
-      Modifier.fillMaxSize().padding(horizontal = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      item {
-        Column(Modifier.padding(top = 8.dp)) {
-          Text(
-            "Dispositivo: ${device.soc} · ${DownloadLinkFormat.mb(device.ramBytes)} de RAM. " +
-              "Cada modelo debería quedar por debajo de " +
-              "${DownloadLinkFormat.mb(device.recommendedMaxBytes)}.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Text(
-            "Verde: cabe bien · Ámbar: justo · Rojo: demasiado grande.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-          )
-          Button(onClick = onSearchHf, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Icon(Icons.Rounded.Search, null)
-            Text("  Buscar y enlazar desde Hugging Face")
-          }
-          Text(
-            "Elige la cuantización según tu RAM: el cálculo incluye el proyector de visión. " +
-              "Pausa y reanuda conserva lo ya bajado.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
-          )
+    item {
+      Column(Modifier.padding(top = 8.dp)) {
+        Text(
+          "Dispositivo: ${device.soc} · ${DownloadLinkFormat.mb(device.ramBytes)} de RAM. " +
+            "Cada modelo debería quedar por debajo de " +
+            "${DownloadLinkFormat.mb(device.recommendedMaxBytes)}.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+          "Verde: cabe bien · Ámbar: justo · Rojo: demasiado grande.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = 4.dp),
+        )
+        Button(onClick = onSearchHf, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+          Icon(Icons.Rounded.Search, null)
+          Text("  Buscar y enlazar desde Hugging Face")
         }
+        Text(
+          "Elige la cuantización según tu RAM: el cálculo incluye el proyector de visión. " +
+            "Pausa y reanuda conserva lo ya bajado.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = 6.dp),
+        )
       }
+    }
 
-      sections.forEach { (category, title) ->
-        val sectionLinks =
-          if (category == LinkCategory.OTHER) {
-            cards.filter { it.category == category }.sortedByDescending { it.addedAtMs }
-          } else {
-            cards.filter { it.category == category }
-          }
-        if (sectionLinks.isNotEmpty()) {
-          item(key = "section-${category.name}") {
-            Column {
-              BoxSectionLabel(title)
-              if (category == LinkCategory.RECOMMENDED) {
-                Text(
-                  "Empieza por aquí si es tu primer modelo.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
-                )
-              }
+    sections.forEach { (category, title) ->
+      val sectionLinks =
+        if (category == LinkCategory.OTHER) {
+          cards.filter { it.category == category }.sortedByDescending { it.addedAtMs }
+        } else {
+          cards.filter { it.category == category }
+        }
+      if (sectionLinks.isNotEmpty()) {
+        item(key = "section-${category.name}") {
+          Column {
+            BoxSectionLabel(title)
+            if (category == LinkCategory.RECOMMENDED) {
+              Text(
+                "Empieza por aquí si es tu primer modelo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+              )
             }
           }
-          items(sectionLinks, key = { it.id }) { link ->
-            val projectorGroup = device.projectorGroup(link)
-            val projector =
-              links.firstOrNull { it.groupId == projectorGroup && it.kind == LinkKind.MMPROJ }
-            val groupBytes = device.totalBytes(link, links)
-            DownloadLinkCard(
-              link = link,
-              projector = projector,
-              device = device,
-              groupBytes = groupBytes,
-              warning = device.warningFor(link, groupBytes),
-              onSelectVariant = { viewModel.selectVariant(link, it) },
-              onDownload = { viewModel.download(link) },
-              onPause = { viewModel.pause(link) },
-              onCancel = { viewModel.cancel(link) },
-              onRetry = { viewModel.download(link) },
-              onDeleteFile = { viewModel.deleteFile(link) },
-              onRemove = { viewModel.removeLink(link) },
-              onUse = {
-                modelManagerViewModel.syncDownloadLinks()
-                onUseModel(link.fileName)
-              },
-              onProjectorAction = { action ->
-                projector?.let { p ->
-                  when (action) {
-                    "download", "retry" -> viewModel.download(p)
-                    "pause" -> viewModel.pause(p)
-                    "cancel" -> viewModel.cancel(p)
-                    "delete" -> viewModel.deleteFile(p)
-                    "use" -> onUseVision()
-                  }
+        }
+        items(sectionLinks, key = { it.id }) { link ->
+          val projectorGroup = device.projectorGroup(link)
+          val projector =
+            links.firstOrNull { it.groupId == projectorGroup && it.kind == LinkKind.MMPROJ }
+          val groupBytes = device.totalBytes(link, links)
+          DownloadLinkCard(
+            link = link,
+            projector = projector,
+            device = device,
+            groupBytes = groupBytes,
+            warning = device.warningFor(link, groupBytes),
+            onSelectVariant = { viewModel.selectVariant(link, it) },
+            onDownload = { viewModel.download(link) },
+            onPause = { viewModel.pause(link) },
+            onCancel = { viewModel.cancel(link) },
+            onRetry = { viewModel.download(link) },
+            onDeleteFile = { viewModel.deleteFile(link) },
+            onRemove = { viewModel.removeLink(link) },
+            onUse = {
+              modelManagerViewModel.syncDownloadLinks()
+              onUseModel(link.fileName)
+            },
+            onProjectorAction = { action ->
+              projector?.let { p ->
+                when (action) {
+                  "download", "retry" -> viewModel.download(p)
+                  "pause" -> viewModel.pause(p)
+                  "cancel" -> viewModel.cancel(p)
+                  "delete" -> viewModel.deleteFile(p)
+                  "use" -> onUseVision()
                 }
-              },
-            )
-          }
+              }
+            },
+          )
         }
       }
     }

@@ -91,11 +91,21 @@ private const val ROUTE_MODEL = "route_model"
 private const val ROUTE_BENCHMARK = "benchmark"
 private const val ROUTE_MODEL_MANAGER = "model_manager"
 private const val ROUTE_CHAT_HISTORY = "chat_history"
+
+/** Pestaña «Mis modelos» (gestor) de la app Modelos. */
+private const val MODELS_TAB_INSTALLED = 0
+
+/** Pestaña «Catálogo» (recomendados y Hugging Face) de la app Modelos. */
+private const val MODELS_TAB_CATALOG = 1
+
+/** Ruta de la app Modelos, con su pestaña inicial y el diálogo de importar si hace falta. */
+private fun modelsRoute(tab: Int = MODELS_TAB_INSTALLED, startImport: Boolean = false) =
+  "$ROUTE_MODEL_MANAGER?startImport=$startImport&tab=$tab"
+
 private const val ROUTE_ROLEPLAY = "roleplay"
 private const val ROUTE_SCENARIOS = "box_scenarios"
 private const val ROUTE_MEMORY = "box_memory"
 private const val ROUTE_HF = "box_hf"
-private const val ROUTE_DOWNLOADS = "box_downloads"
 private const val ROUTE_SCENARIO_EDIT = "box_scenario_edit"
 private const val ROUTE_ROLEPLAY_EDIT = "roleplay_edit"
 private const val ROUTE_SETTINGS = "box_settings"
@@ -237,8 +247,7 @@ fun GalleryNavHost(
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.AUDIO_ASK -> openTask(BuiltInTaskId.LLM_ASK_AUDIO)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(ROUTE_MODEL_MANAGER)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.DOWNLOADS -> navController.navigate(ROUTE_DOWNLOADS)
+          com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
           else -> Unit
         }
@@ -246,7 +255,6 @@ fun GalleryNavHost(
       BoxHomeScreen(
         onApps = { navController.navigate(ROUTE_APPS) },
         onOpenApp = { openApp(it) },
-        onDownloads = { navController.navigate(ROUTE_DOWNLOADS) },
         modelLabel = chosen?.let { it.displayName.ifBlank { it.name } },
         onChat = {
           if (chosen != null) {
@@ -309,27 +317,12 @@ fun GalleryNavHost(
           } else {
             // «Añadir a Descargas»: solo guardar; no resetear un enlace ya conocido.
             if (store.snapshot().none { it.id == link.id }) store.upsert(link)
-            navController.navigate(ROUTE_DOWNLOADS)
+            navController.navigate(modelsRoute(tab = MODELS_TAB_CATALOG))
           }
         },
         onCancelLink = { link ->
           com.google.ai.edge.gallery.data.downloads.DownloadLinkLauncher.cancel(hfContext, link)
         },
-      )
-    }
-
-    composable(route = ROUTE_DOWNLOADS) {
-      com.google.ai.edge.gallery.ui.downloads.DownloadsScreen(
-        onBack = { navController.navigateUp() },
-        onSearchHf = { navController.navigate(ROUTE_HF) },
-        onUseModel = { fileName ->
-          lastNavigatedModelName = ""
-          navController.navigate(
-            "$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/$fileName?autoResume=false"
-          )
-        },
-        onUseVision = { navController.navigate(ROUTE_APP_VISION) },
-        modelManagerViewModel = modelManagerViewModel,
       )
     }
 
@@ -380,8 +373,7 @@ fun GalleryNavHost(
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.AUDIO_ASK -> openTask(BuiltInTaskId.LLM_ASK_AUDIO)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(ROUTE_MODEL_MANAGER)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.DOWNLOADS -> navController.navigate(ROUTE_DOWNLOADS)
+            com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
             else -> Unit
           }
@@ -441,7 +433,7 @@ fun GalleryNavHost(
           infStore.setDefaultModel(it)
           selected = it
         },
-        onAddModel = { navController.navigate("$ROUTE_MODEL_MANAGER?startImport=true") },
+        onAddModel = { navController.navigate(modelsRoute(startImport = true)) },
         onOpenHf = { navController.navigate(ROUTE_HF) },
         onOpenImageGen = {
           pickedTask = modelManagerViewModel.getTaskById(BuiltInTaskId.IMAGE_GEN)
@@ -587,11 +579,12 @@ fun GalleryNavHost(
       }
     }
 
-    // Global model manager page.
+    // App Modelos: «Mis modelos» y «Catálogo» en una sola pantalla con dos pestañas.
     composable(
-      route = "$ROUTE_MODEL_MANAGER?startImport={startImport}",
+      route = "$ROUTE_MODEL_MANAGER?startImport={startImport}&tab={tab}",
       arguments = listOf(
-        navArgument("startImport") { type = NavType.BoolType; defaultValue = false }
+        navArgument("startImport") { type = NavType.BoolType; defaultValue = false },
+        navArgument("tab") { type = NavType.IntType; defaultValue = MODELS_TAB_INSTALLED },
       ),
       enterTransition = {
         if (
@@ -615,6 +608,7 @@ fun GalleryNavHost(
       },
     ) { backStackEntry ->
       val startImport = backStackEntry.arguments?.getBoolean("startImport") ?: false
+      val tab = backStackEntry.arguments?.getInt("tab") ?: MODELS_TAB_INSTALLED
       GlobalModelManager(
         viewModel = modelManagerViewModel,
         navigateUp = {
@@ -633,6 +627,15 @@ fun GalleryNavHost(
           navController.navigate("$ROUTE_BENCHMARK/${model.name}")
         },
         startImport = startImport,
+        initialTab = tab,
+        onSearchHf = { navController.navigate(ROUTE_HF) },
+        onUseModel = { fileName ->
+          lastNavigatedModelName = ""
+          navController.navigate(
+            "$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/$fileName?autoResume=false"
+          )
+        },
+        onUseVision = { navController.navigate(ROUTE_APP_VISION) },
       )
     }
 
@@ -775,7 +778,7 @@ fun GalleryNavHost(
         Log.e(TAG, "Malformed deep link URI received: $data")
       }
     } else if (data.toString() == "com.google.ai.edge.gallery://global_model_manager") {
-      navController.navigate(ROUTE_MODEL_MANAGER)
+      navController.navigate(modelsRoute())
     }
   }
 }
