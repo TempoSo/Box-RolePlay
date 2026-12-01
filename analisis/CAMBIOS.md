@@ -41,6 +41,13 @@
 
 ## 📝 Registro
 
+### 2026-11-30 — «Predeterminada» ya no se parte en dos líneas en la biblioteca de Voice Studio
+
+- **Qué**: en `VoiceStudioScreen.kt`, la fila de botones de cada voz de la biblioteca usaba dos `weight(1f)` con relleno ancho por defecto; en pantallas estrechas «Predeterminada» se cortaba a mitad de palabra («predeterminad / a»). Esa fila ahora usa `contentPadding` horizontal de 8 dp, tipografía `labelMedium` y `maxLines = 1` con `softWrap = false` (y `ellipsis` como último recurso) tanto en el botón de estado como en «Predeterminar» y «Probar voz»; el icono de check se quitó del estado y el de reproducir se reduce a 18 dp. Se añaden los imports `PaddingValues` y `size`.
+- **Por qué**: el usuario reportó el defecto visual en la biblioteca de Voice Studio al marcar una voz como predeterminada.
+- **Estado**: `compileDebugKotlin` y `testDebugUnitTest` correctos (351 tests, 0 fallos, 0 errores). APK release arm64 regenerado y subido a GoFile. Sin bugs nuevos. Pendiente de comprobar en el Xiaomi 2311DRK48G.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt`, `analisis/CAMBIOS.md`, `APK/Nexo-arm64-release.apk`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-11-30 — El chip de voz de Lectura muestra el nombre de Kokoro/Supertonic en vez del número
 
 - **Qué**: en `TtsAppScreen.kt`, el chip rápido «Voz: …» de la pestaña Lectura ya no muestra solo «Voz 45» para Kokoro ni «Voz 0 · es» para Supertonic: para Kokoro busca el sid seleccionado en `KokoroVoices` y muestra su nombre (por ejemplo «Xiaobei»), y para Supertonic traduce el código de idioma a su nombre (por ejemplo «Español»). PocketTTS seguía mostrando el nombre amigable de la voz guardada.

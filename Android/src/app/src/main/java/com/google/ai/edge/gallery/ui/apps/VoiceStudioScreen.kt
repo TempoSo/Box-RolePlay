@@ -10,10 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -990,18 +992,46 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                         }
                       },
                       modifier = Modifier.weight(1f),
+                      contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                      Icon(if (playing == "voice:${voice.id}") Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null)
-                      Text(if (playing == "voice:${voice.id}") "Detener" else "Probar voz")
+                      Icon(if (playing == "voice:${voice.id}") Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                      Text(
+                        if (playing == "voice:${voice.id}") "Detener" else "Probar voz",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                      )
                     }
                     if (defaultPath == store.pathOf(voice.id)) {
-                      Button(onClick = {}, enabled = false, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Check, null)
-                        Text("Predeterminada")
+                      // Sin check ni relleno ancho: en pantallas estrechas «Predeterminada» se partía en dos líneas.
+                      Button(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                      ) {
+                        Text(
+                          "Predeterminada",
+                          style = MaterialTheme.typography.labelMedium,
+                          maxLines = 1,
+                          softWrap = false,
+                          overflow = TextOverflow.Ellipsis,
+                        )
                       }
                     } else {
-                      OutlinedButton(onClick = { setDefault(store.pathOf(voice.id)) }, modifier = Modifier.weight(1f)) {
-                        Text("Predeterminar")
+                      OutlinedButton(
+                        onClick = { setDefault(store.pathOf(voice.id)) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                      ) {
+                        Text(
+                          "Predeterminar",
+                          style = MaterialTheme.typography.labelMedium,
+                          maxLines = 1,
+                          softWrap = false,
+                          overflow = TextOverflow.Ellipsis,
+                        )
                       }
                     }
                   }
