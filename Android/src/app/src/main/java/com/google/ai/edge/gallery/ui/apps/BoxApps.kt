@@ -159,7 +159,9 @@ fun BoxAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+                // weight en vez de fillMaxSize: dentro de la Column, fillMaxSize empujaba la
+                // cuadrícula por debajo del borde y recortaba la última fila de apps.
+                modifier = Modifier.weight(1f),
             ) {
                 items(shown, key = { it.id }) { app ->
                     BoxAppTile(app, onClick = { onOpenApp(app.id) }, iconSize = 92.dp)

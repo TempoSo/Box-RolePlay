@@ -93,7 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
-import com.google.ai.edge.gallery.data.RuntimeType
+import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
@@ -121,7 +121,7 @@ fun GlobalModelManager(
   viewModel: ModelManagerViewModel,
   navigateUp: () -> Unit,
   onModelSelected: (Task, Model) -> Unit,
-  onBenchmarkClicked: (Model) -> Unit,
+  onTryModel: (Model) -> Unit,
   modifier: Modifier = Modifier,
   startImport: Boolean = false,
   initialTab: Int = TAB_INSTALLED,
@@ -144,6 +144,7 @@ fun GlobalModelManager(
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   var showImportDialog by remember { mutableStateOf(false) }
   var showImportingDialog by remember { mutableStateOf(false) }
+  var modelToEdit by remember { mutableStateOf<Model?>(null) }
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
@@ -184,18 +185,24 @@ fun GlobalModelManager(
       }
     }
 
-  LaunchedEffect(uiState.modelImportingUpdateTrigger) {
+  LaunchedEffect(uiState.modelImportingUpdateTrigger, uiState.modelDownloadStatus) {
     val allModelsSet = mutableSetOf<Model>()
     for (task in uiState.tasks) {
       for (model in task.models) {
         allModelsSet.add(model)
       }
     }
-    val sortedModels = allModelsSet.toList().sortedBy { it.displayName.ifEmpty { it.name } }
+    // «Mis modelos» solo lista lo que ya está instalado (descargado o importado); lo que falta por
+    // bajar vive en la pestaña «Catálogo».
+    fun isInstalled(model: Model) =
+      uiState.modelDownloadStatus[model.name]?.status == ModelDownloadStatusType.SUCCEEDED
+
+    val sortedModels =
+      allModelsSet.toList().sortedBy { it.displayName.ifEmpty { it.name } }
     builtInModels.clear()
-    builtInModels.addAll(sortedModels.filter { !it.imported })
+    builtInModels.addAll(sortedModels.filter { !it.imported && isInstalled(it) })
     importedModels.clear()
-    importedModels.addAll(sortedModels.filter { it.imported })
+    importedModels.addAll(sortedModels.filter { it.imported && isInstalled(it) })
   }
 
   val handleClickModel: (Model) -> Unit = { model ->
@@ -336,9 +343,9 @@ fun GlobalModelManager(
             task = null,
             modelManagerViewModel = viewModel,
             onModelClicked = handleClickModel,
-            onBenchmarkClicked = onBenchmarkClicked,
             expanded = expanded,
-            showBenchmarkButton = model.runtimeType == RuntimeType.LITERT_LM,
+            onTryModel = if (model.isLlm) onTryModel else null,
+            onEditModel = if (model.isLlm) ({ updated: Model -> modelToEdit = updated }) else null,
             onExpanded = { modelItemExpandedStates[model.name] = it },
           )
         }
@@ -360,16 +367,19 @@ fun GlobalModelManager(
             task = null,
             modelManagerViewModel = viewModel,
             onModelClicked = handleClickModel,
-            onBenchmarkClicked = onBenchmarkClicked,
             expanded = true,
-            showBenchmarkButton = model.runtimeType == RuntimeType.LITERT_LM,
+            onTryModel = if (model.isLlm) onTryModel else null,
+            onEditModel = if (model.isLlm) ({ updated: Model -> modelToEdit = updated }) else null,
           )
         }
       }
 
       SnackbarHost(
         hostState = snackbarHostState,
-        modifier = Modifier.align(alignment = Alignment.BottomCenter).padding(bottom = 32.dp),
+        // Por encima del FAB de importar: antes el botón tapaba el aviso.
+        modifier =
+          Modifier.align(alignment = Alignment.BottomCenter)
+            .padding(bottom = innerPadding.calculateBottomPadding() + 72.dp),
       )
 
       // Gradient overlay at the bottom.
@@ -510,6 +520,20 @@ fun GlobalModelManager(
         )
       }
     }
+  }
+
+  // Edit capabilities and engine of an installed model.
+  modelToEdit?.let { model ->
+    ModelEditDialog(
+      model = model,
+      savedOverrides = viewModel.loadModelOverrides(model),
+      onDismiss = { modelToEdit = null },
+      onSave = { overrides ->
+        viewModel.saveModelOverrides(model, overrides)
+        modelToEdit = null
+        scope.launch { snackbarHostState.showSnackbar("Cambios guardados") }
+      },
+    )
   }
 
   // Alert dialog for unsupported file type.

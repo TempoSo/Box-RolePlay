@@ -1,0 +1,84 @@
+package com.google.ai.edge.gallery.data.characters
+
+import android.content.Context
+
+/**
+ * Ajustes por modelo que el usuario cambia desde «Modelos → Editar»: qué capacidades tiene (imagen,
+ * audio, pensamiento, Mobile Actions) y con qué motor se ejecuta (CPU/GPU/NPU).
+ *
+ * La allowlist y los modelos importados se vuelven a leer en cada arranque, así que estos ajustes se
+ * guardan aparte y se reaplican a las instancias nuevas ([ModelManagerViewModel.processTasks]).
+ */
+class ModelOverridesStore(context: Context) {
+  private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  /** Solo los campos que el usuario ha tocado; `null` significa «lo que diga el modelo». */
+  data class Overrides(
+    val supportImage: Boolean? = null,
+    val supportAudio: Boolean? = null,
+    val supportThinking: Boolean? = null,
+    val supportMobileActions: Boolean? = null,
+    val accelerator: String? = null,
+  ) {
+    val isEmpty: Boolean
+      get() =
+        supportImage == null &&
+          supportAudio == null &&
+          supportThinking == null &&
+          supportMobileActions == null &&
+          accelerator.isNullOrBlank()
+  }
+
+  fun load(modelName: String): Overrides? {
+    val key = key(modelName)
+    val overrides =
+      Overrides(
+        supportImage = readBool(key + KEY_IMAGE),
+        supportAudio = readBool(key + KEY_AUDIO),
+        supportThinking = readBool(key + KEY_THINKING),
+        supportMobileActions = readBool(key + KEY_MOBILE),
+        accelerator = prefs.getString(key + KEY_ACCELERATOR, null)?.takeIf { it.isNotBlank() },
+      )
+    return overrides.takeUnless { it.isEmpty }
+  }
+
+  fun save(modelName: String, overrides: Overrides) {
+    val key = key(modelName)
+    val editor = prefs.edit()
+    editor.writeBool(key + KEY_IMAGE, overrides.supportImage)
+    editor.writeBool(key + KEY_AUDIO, overrides.supportAudio)
+    editor.writeBool(key + KEY_THINKING, overrides.supportThinking)
+    editor.writeBool(key + KEY_MOBILE, overrides.supportMobileActions)
+    if (overrides.accelerator.isNullOrBlank()) editor.remove(key + KEY_ACCELERATOR)
+    else editor.putString(key + KEY_ACCELERATOR, overrides.accelerator)
+    editor.apply()
+  }
+
+  /** Al borrar un modelo se descartan sus ajustes para que una reinstalación empiece limpia. */
+  fun clear(modelName: String) {
+    val key = key(modelName)
+    val editor = prefs.edit()
+    listOf(KEY_IMAGE, KEY_AUDIO, KEY_THINKING, KEY_MOBILE, KEY_ACCELERATOR).forEach {
+      editor.remove(key + it)
+    }
+    editor.apply()
+  }
+
+  private fun readBool(key: String): Boolean? =
+    if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+
+  private fun android.content.SharedPreferences.Editor.writeBool(key: String, value: Boolean?) {
+    if (value == null) remove(key) else putBoolean(key, value)
+  }
+
+  private fun key(modelName: String) = "m_${modelName}_"
+
+  private companion object {
+    const val PREFS = "model_overrides"
+    const val KEY_IMAGE = "image"
+    const val KEY_AUDIO = "audio"
+    const val KEY_THINKING = "thinking"
+    const val KEY_MOBILE = "mobile_actions"
+    const val KEY_ACCELERATOR = "accelerator"
+  }
+}

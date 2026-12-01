@@ -50,6 +50,7 @@ import com.google.ai.edge.gallery.data.TMP_FILE_EXT
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.ValueType
 import com.google.ai.edge.gallery.data.createLlmChatConfigs
+import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
 import com.google.ai.edge.gallery.proto.AccessTokenData
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.proto.Theme
@@ -203,6 +204,9 @@ constructor(
   protected val _uiState = MutableStateFlow(createEmptyUiState())
   val uiState = _uiState.asStateFlow()
 
+  /** Ajustes de capacidades/motor elegidos en «Modelos → Editar». */
+  private val modelOverridesStore by lazy { ModelOverridesStore(context) }
+
   val authService = AuthorizationService(context)
   var curAccessToken: String = ""
 
@@ -263,6 +267,7 @@ constructor(
     for (task in curTasks) {
       for (model in task.models) {
         model.preProcess()
+        applyModelOverrides(model)
       }
       // Move the model that is best for this task to the front.
       val bestModel = task.models.find { it.bestForTaskIds.contains(task.id) }
@@ -275,6 +280,62 @@ constructor(
 
   fun updateConfigValuesUpdateTrigger() {
     _uiState.update { _uiState.value.copy(configValuesUpdateTrigger = System.currentTimeMillis()) }
+  }
+
+  /**
+   * Reaplica sobre una instancia recién creada los ajustes guardados con «Modelos → Editar». La
+   * allowlist y los modelos importados se releen en cada arranque, así que sin esto la edición se
+   * perdería.
+   */
+  private fun applyModelOverrides(model: Model) {
+    val overrides = modelOverridesStore.load(model.name) ?: return
+    overrides.supportImage?.let { model.llmSupportImage = it }
+    overrides.supportAudio?.let { model.llmSupportAudio = it }
+    overrides.supportThinking?.let { model.llmSupportThinking = it }
+    overrides.supportMobileActions?.let { model.llmSupportMobileActions = it }
+    overrides.accelerator?.let { label ->
+      if (model.accelerators.any { it.label == label }) {
+        model.configValues = model.configValues + (ConfigKeys.ACCELERATOR.label to label)
+      }
+    }
+  }
+
+  /** Ajustes guardados de un modelo, o `null` si el usuario nunca lo ha editado. */
+  fun loadModelOverrides(model: Model): ModelOverridesStore.Overrides? =
+    modelOverridesStore.load(model.name)
+
+  /** Guarda y aplica al momento las capacidades y el motor elegidos para un modelo. */
+  fun saveModelOverrides(model: Model, overrides: ModelOverridesStore.Overrides) {
+    modelOverridesStore.save(model.name, overrides)
+    applyModelOverrides(model)
+    syncCapabilityTasks(model)
+    // Refresca las pantallas que ya tuvieran abierto el modelo (chat, inferencia…).
+    updateConfigValuesUpdateTrigger()
+    _uiState.update { it.copy(modelImportingUpdateTrigger = System.currentTimeMillis()) }
+  }
+
+  /**
+   * Añade o quita el modelo de las apps que dependen de una capacidad (Visión, Audio, Mobile
+   * Actions) para que «Editar» tenga efecto sin reiniciar.
+   */
+  private fun syncCapabilityTasks(model: Model) {
+    val capabilities =
+      mapOf(
+        BuiltInTaskId.LLM_ASK_IMAGE to model.llmSupportImage,
+        BuiltInTaskId.LLM_ASK_AUDIO to model.llmSupportAudio,
+        BuiltInTaskId.LLM_MOBILE_ACTIONS to model.llmSupportMobileActions,
+      )
+    for ((taskId, supported) in capabilities) {
+      val task = getTaskById(taskId) ?: continue
+      val present = task.models.any { it.name == model.name }
+      if (supported && !present) {
+        task.models.add(model)
+        model.preProcess()
+      } else if (!supported && present) {
+        task.models.removeAll { it.name == model.name }
+      }
+      task.updateTrigger.value = System.currentTimeMillis()
+    }
   }
 
   fun selectModel(model: Model) {
@@ -353,6 +414,7 @@ constructor(
   }
 
   fun deleteModel(model: Model) {
+    modelOverridesStore.clear(model.name)
     if (model.imported) {
       deleteFilesFromImportDir(model.downloadFileName)
     } else {
@@ -1286,6 +1348,9 @@ constructor(
 
       // Create model.
       val model = createModelFromImportedModelInfo(info = importedModel)
+      // Los ajustes de «Editar» se aplican antes de repartir el modelo por tareas: así, si el
+      // usuario activó imagen/audio/Mobile Actions, el modelo aparece en esas apps desde el arranque.
+      applyModelOverrides(model)
 
       // Add to task.
       tasks.get(key = BuiltInTaskId.LLM_CHAT)?.models?.add(model)

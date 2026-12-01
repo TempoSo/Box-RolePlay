@@ -25,22 +25,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
@@ -49,6 +49,11 @@ import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.common.DownloadAndTryButton
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
+/**
+ * Fila de acciones de un modelo. En «Mis modelos» (cuando llegan [onTryModel] y [onEditModel]) los
+ * modelos ya están instalados, así que solo se ofrecen «Probar» y «Editar»; en el resto de listas se
+ * mantiene el botón de descarga/usar de siempre.
+ */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun DownloadModelPanel(
@@ -60,9 +65,9 @@ fun DownloadModelPanel(
   sharedTransitionScope: SharedTransitionScope,
   animatedVisibilityScope: AnimatedVisibilityScope,
   onTryItClicked: () -> Unit,
-  onBenchmarkClicked: () -> Unit,
   modifier: Modifier = Modifier,
-  showBenchmarkButton: Boolean = false,
+  onTryModel: (() -> Unit)? = null,
+  onEditModel: (() -> Unit)? = null,
 ) {
   val downloadSucceeded = downloadStatus?.status == ModelDownloadStatusType.SUCCEEDED
   with(sharedTransitionScope) {
@@ -71,70 +76,67 @@ fun DownloadModelPanel(
       horizontalArrangement = Arrangement.End,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      if (showBenchmarkButton && downloadSucceeded) {
-        // Benchmark button.
-        var buttonModifier: Modifier = Modifier.height(42.dp)
-        if (isExpanded) {
-          buttonModifier = buttonModifier.weight(1f)
-        }
+      if (onTryModel != null && downloadSucceeded) {
+        // «Probar»: fija el modelo como predeterminado de inferencia (no abre un chat).
         Button(
-          modifier =
-            Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState(key = "benchmark_button"),
-                animatedVisibilityScope = animatedVisibilityScope,
-              )
-              .then(buttonModifier),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.secondaryContainer
-            ),
+          onClick = onTryModel,
+          modifier = Modifier.height(42.dp).weight(1f),
           contentPadding = PaddingValues(horizontal = 12.dp),
-          onClick = onBenchmarkClicked,
         ) {
-          val textColor = MaterialTheme.colorScheme.onSecondaryContainer
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+          if (isExpanded) {
+            Text(
+              "Probar",
+              style = MaterialTheme.typography.titleMedium,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.padding(start = 6.dp),
+            )
+          }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        if (onEditModel != null) {
+          // «Editar»: capacidades (imagen, audio, pensamiento, Mobile Actions) y motor.
+          OutlinedButton(
+            onClick = onEditModel,
+            modifier = Modifier.height(42.dp).weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp),
           ) {
-            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = textColor)
-
+            Icon(Icons.Rounded.Edit, contentDescription = null)
             if (isExpanded) {
               Text(
-                stringResource(R.string.benchmark),
-                color = textColor,
+                "Editar",
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
-                autoSize =
-                  TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 16.sp, stepSize = 1.sp),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp),
               )
             }
           }
         }
+      } else {
+        fun isDownloadButtonEnabled(downloadStatus: ModelDownloadStatus?, model: Model): Boolean {
+          val downloadFailed = downloadStatus?.status == ModelDownloadStatusType.FAILED
+          val isLitertLm = model.runtimeType == RuntimeType.LITERT_LM
+          return !downloadFailed || isLitertLm
+        }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        DownloadAndTryButton(
+          task = task,
+          model = model,
+          downloadStatus = downloadStatus,
+          enabled = isDownloadButtonEnabled(downloadStatus, model),
+          modelManagerViewModel = modelManagerViewModel,
+          onClicked = onTryItClicked,
+          compact = !isExpanded,
+          modifier =
+            Modifier.sharedElement(
+              sharedContentState = rememberSharedContentState(key = "download_button"),
+              animatedVisibilityScope = animatedVisibilityScope,
+            ),
+          modifierWhenExpanded = Modifier.weight(1f),
+        )
       }
-
-      fun isDownloadButtonEnabled(downloadStatus: ModelDownloadStatus?, model: Model): Boolean {
-        val downloadFailed = downloadStatus?.status == ModelDownloadStatusType.FAILED
-        val isLitertLm = model.runtimeType == RuntimeType.LITERT_LM
-        return !downloadFailed || isLitertLm
-      }
-
-      DownloadAndTryButton(
-        task = task,
-        model = model,
-        downloadStatus = downloadStatus,
-        enabled = isDownloadButtonEnabled(downloadStatus, model),
-        modelManagerViewModel = modelManagerViewModel,
-        onClicked = onTryItClicked,
-        compact = !isExpanded,
-        modifier =
-          Modifier.sharedElement(
-            sharedContentState = rememberSharedContentState(key = "download_button"),
-            animatedVisibilityScope = animatedVisibilityScope,
-          ),
-        modifierWhenExpanded = Modifier.weight(1f),
-      )
     }
   }
 }

@@ -1,0 +1,213 @@
+/*
+ * Copyright 2026 Google LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.google.ai.edge.gallery.ui.modelmanager
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.google.ai.edge.gallery.data.Accelerator
+import com.google.ai.edge.gallery.data.ConfigKeys
+import com.google.ai.edge.gallery.data.Model
+import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
+import com.google.ai.edge.gallery.engine.InferenceEngineType
+
+/**
+ * Diálogo «Editar» de «Mis modelos»: qué capacidades tiene el modelo (imagen, audio, pensamiento,
+ * Mobile Actions) y con qué motor se ejecuta (CPU/GPU/NPU). Lo elegido se guarda en
+ * [ModelOverridesStore] para que no se pierda al reiniciar.
+ */
+@Composable
+fun ModelEditDialog(
+  model: Model,
+  savedOverrides: ModelOverridesStore.Overrides?,
+  onDismiss: () -> Unit,
+  onSave: (ModelOverridesStore.Overrides) -> Unit,
+) {
+  val isGguf = InferenceEngineType.fromModelPath(model.downloadFileName) == InferenceEngineType.LLAMA_CPP
+  val acceleratorOptions = model.accelerators.map { it.label }.distinct()
+  val currentAccelerator =
+    savedOverrides?.accelerator?.takeIf { it in acceleratorOptions }
+      ?: model.getStringConfigValue(
+        key = ConfigKeys.ACCELERATOR,
+        defaultValue = acceleratorOptions.firstOrNull() ?: Accelerator.CPU.label,
+      )
+
+  var supportImage by remember { mutableStateOf(savedOverrides?.supportImage ?: model.llmSupportImage) }
+  var supportAudio by remember { mutableStateOf(savedOverrides?.supportAudio ?: model.llmSupportAudio) }
+  var supportThinking by remember {
+    mutableStateOf(savedOverrides?.supportThinking ?: model.llmSupportThinking)
+  }
+  var supportMobileActions by remember {
+    mutableStateOf(savedOverrides?.supportMobileActions ?: model.llmSupportMobileActions)
+  }
+  var accelerator by remember { mutableStateOf(currentAccelerator) }
+
+  Dialog(onDismissRequest = onDismiss) {
+    Card(shape = RoundedCornerShape(16.dp)) {
+      Column(
+        modifier = Modifier.padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Text(
+          "Editar ${model.displayName.ifBlank { model.name }}",
+          style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+          "Marca solo lo que el modelo sabe hacer de verdad: las capacidades activas añaden " +
+            "opciones en el chat y en las apps.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()).heightIn(max = 380.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          CapabilitySwitch(
+            title = "Imágenes",
+            hint = "Puede leer fotos que le adjuntes en el chat.",
+            checked = supportImage,
+            onCheckedChange = { supportImage = it },
+          )
+          CapabilitySwitch(
+            title = "Audio",
+            hint = "Puede escuchar notas de voz o audios.",
+            checked = supportAudio,
+            onCheckedChange = { supportAudio = it },
+          )
+          CapabilitySwitch(
+            title = "Pensamiento (thinking)",
+            hint = "Muestra su razonamiento antes de responder.",
+            checked = supportThinking,
+            onCheckedChange = { supportThinking = it },
+          )
+          CapabilitySwitch(
+            title = "Mobile Actions",
+            hint = "Puede proponer acciones sobre el teléfono (apps, ajustes, avisos).",
+            checked = supportMobileActions,
+            onCheckedChange = { supportMobileActions = it },
+          )
+
+          Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Motor", style = MaterialTheme.typography.titleSmall)
+            when {
+              isGguf ->
+                Text(
+                  "Este modelo es GGUF y siempre se ejecuta con llama.cpp en CPU.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              acceleratorOptions.size <= 1 ->
+                Text(
+                  "Solo admite ${acceleratorOptions.firstOrNull() ?: Accelerator.CPU.label}.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              else -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  acceleratorOptions.forEach { label ->
+                    FilterChip(
+                      selected = accelerator == label,
+                      onClick = { accelerator = label },
+                      label = { Text(label) },
+                    )
+                  }
+                }
+                if (accelerator.equals(Accelerator.NPU.label, ignoreCase = true)) {
+                  Text(
+                    "Experimental: requiere hardware con NPU y puede fallar en este dispositivo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                  )
+                }
+              }
+            }
+          }
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.End,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          TextButton(onClick = onDismiss) { Text("Cancelar") }
+          Button(
+            onClick = {
+              onSave(
+                ModelOverridesStore.Overrides(
+                  supportImage = supportImage,
+                  supportAudio = supportAudio,
+                  supportThinking = supportThinking,
+                  supportMobileActions = supportMobileActions,
+                  accelerator = if (isGguf || acceleratorOptions.size <= 1) null else accelerator,
+                )
+              )
+            }
+          ) {
+            Text("Guardar")
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun CapabilitySwitch(
+  title: String,
+  hint: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.titleSmall)
+      Text(
+        hint,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Switch(checked = checked, onCheckedChange = onCheckedChange)
+  }
+}

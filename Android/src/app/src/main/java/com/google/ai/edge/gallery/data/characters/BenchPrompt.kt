@@ -17,4 +17,17 @@ Since 2023, many LLMs have been trained to be multimodal, having the ability to 
 
 Open-weight LLMs have become more influential since 2023. Per Vake et al. (2025), community-driven contributions to open-weight models improve their efficiency and performance via collaborative platforms such as Hugging Face."""
   val FULL: String get() = INSTRUCTION + "\n\n" + EXCERPT
+
+  /**
+   * Prompt ajustado a un tamaño aproximado de [tokens] (≈4 caracteres por token). El benchmark de la
+   * app permite elegir cuánto contexto procesar: con el valor por defecto (256) se usa un recorte
+   * coherente del mismo texto, así las cifras de lectura son comparables entre modelos.
+   */
+  fun forPrefill(tokens: Int): String {
+    val maxChars = (tokens.coerceIn(16, 4096) * 4)
+    if (FULL.length <= maxChars) return FULL
+    val bodyBudget = (maxChars - INSTRUCTION.length - 2).coerceAtLeast(0)
+    val body = EXCERPT.take(bodyBudget).substringBeforeLast(' ').ifBlank { EXCERPT.take(bodyBudget) }
+    return INSTRUCTION + "\n\n" + body
+  }
 }

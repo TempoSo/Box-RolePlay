@@ -21,12 +21,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +47,7 @@ import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.characters.BenchPrompt
 import com.google.ai.edge.gallery.data.characters.BenchRow
 import com.google.ai.edge.gallery.data.characters.BenchStore
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.runtime.LlamaCppModelHelper
 import com.google.ai.edge.gallery.runtime.runtimeHelper
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
@@ -52,6 +55,7 @@ import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * App «Benchmark»: una sola pantalla. Marcas modelos (GGUF y LiteRT), pulsas Ejecutar y se miden
@@ -74,7 +78,11 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
   }
 
   val selected = remember { mutableStateListOf<String>() }
-  var tokensText by remember { mutableStateOf("128") }
+  // Controles de la medición: tamaño del prompt, tokens generados, pasadas y acelerador.
+  var prefillTokens by remember { mutableIntStateOf(256) }
+  var decodeTokens by remember { mutableIntStateOf(256) }
+  var runs by remember { mutableIntStateOf(3) }
+  var accelerator by remember { mutableStateOf("") }
   var rows by remember { mutableStateOf(store.load()) }
   var running by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf("") }
@@ -82,13 +90,21 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
   var job by remember { mutableStateOf<Job?>(null) }
   var showPrompt by remember { mutableStateOf(false) }
   var cfg by remember { mutableStateOf(store.loadCfg()) }
-  var repsText by remember { mutableStateOf("2") }
   var warmup by remember { mutableStateOf(true) }
   var sweepParam by remember { mutableStateOf("") }
   var sweepText by remember { mutableStateOf("64, 128, 512") }
   var appliedNote by remember { mutableStateOf<String?>(null) }
   fun setCfg(c: BenchCfg) { cfg = c; store.saveCfg(c) }
   val anyGguf = models.any { it.name in selected && it.runtimeHelper is LlamaCppModelHelper }
+  /** Aceleradores que ofrecen los modelos marcados (los GGUF siempre van en CPU). */
+  val acceleratorOptions =
+    remember(selected.toList()) {
+      val litert = models.filter { it.name in selected && it.runtimeHelper !is LlamaCppModelHelper }
+      (litert.flatMap { m -> m.accelerators.map { it.label } }).distinct()
+    }
+  /** Acelerador elegido para un modelo concreto; Auto usa el predeterminado del modelo. */
+  fun acceleratorFor(model: com.google.ai.edge.gallery.data.Model): String? =
+    accelerator.takeIf { it.isNotBlank() && model.accelerators.any { a -> a.label == it } }
 
   // Pantalla encendida mientras se mide (una medición larga con la pantalla apagada falsea los números).
   val view = LocalView.current
@@ -102,7 +118,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     val cores = Runtime.getRuntime().availableProcessors()
     val targets = models.filter { it.name in selected && it.runtimeHelper is LlamaCppModelHelper }
     if (targets.isEmpty()) return
-    val maxTokens = (tokensText.toIntOrNull() ?: 128).coerceIn(16, 64)
+    val maxTokens = decodeTokens.coerceIn(16, 64)
     running = true
     appliedNote = null
     job = scope.launch {
@@ -119,7 +135,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               if (c.encode() in measured) continue
               n++
               progress = "Auto-optimizando $name · etapa ${si + 1} de 5 (${stage.param}) · prueba $n"
-              val row = BenchRunner.measure(context, modelManagerViewModel, task, m, maxTokens, c, 1, true) { status = it }
+              val row = BenchRunner.measure(context, modelManagerViewModel, task, m, maxTokens, c, 1, true, { status = it }, prefillTokens = minOf(prefillTokens, 64))
               store.add(row)
               rows = store.load()
               if (row.ok) measured[c.encode()] = BenchMath.score(row, totalRamMb)
@@ -139,8 +155,8 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
   }
 
   fun run() {
-    val maxTokens = (tokensText.toIntOrNull() ?: 128).coerceIn(16, 1024)
-    val reps = (repsText.toIntOrNull() ?: 2).coerceIn(1, 5)
+    val maxTokens = decodeTokens.coerceIn(16, 1024)
+    val reps = runs.coerceIn(1, 10)
     val sweep = if (sweepParam.isBlank()) emptyList() else BenchMath.parseSweep(sweepText)
     // Cola: cada modelo × cada configuración (solo GGUF; LiteRT no tiene estos ajustes y va una vez).
     val jobs = mutableListOf<Triple<com.google.ai.edge.gallery.data.Model, BenchCfg?, String>>()
@@ -157,7 +173,20 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       try {
         jobs.forEachIndexed { i, (m, c, tag) ->
           progress = "Prueba ${i + 1} de ${jobs.size}: ${m.displayName.ifBlank { m.name }}" + (if (tag.isNotEmpty()) " ($tag)" else "")
-          val row = BenchRunner.measure(context, modelManagerViewModel, task, m, maxTokens, c, reps, warmup) { status = it }
+          val row =
+            BenchRunner.measure(
+              context,
+              modelManagerViewModel,
+              task,
+              m,
+              maxTokens,
+              c,
+              reps,
+              warmup,
+              { status = it },
+              prefillTokens = prefillTokens,
+              accelerator = acceleratorFor(m),
+            )
           store.add(row)
           rows = store.load()
         }
@@ -248,7 +277,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             Column(Modifier.weight(1f)) {
               Text(m.displayName.ifBlank { m.name }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
               Text(
-                (if (m.runtimeHelper is LlamaCppModelHelper) "GGUF" else "LiteRT") + " · ${m.totalBytes / (1024 * 1024)} MB" +
+                (if (m.runtimeHelper is LlamaCppModelHelper) "GGUF" else "LiteRT") + " · ${DownloadLinkFormat.size(m.totalBytes)}" +
                   (last?.let { " · ${"%.1f".format(it.decodeTps)} t/s" } ?: " · sin medir"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -257,20 +286,39 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
           }
         }
       }
-      OutlinedTextField(
-        value = tokensText,
-        onValueChange = { tokensText = it.filter(Char::isDigit).take(4) },
-        label = { Text("Tokens máximos de respuesta (16–1024)") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      OutlinedTextField(
-        value = repsText,
-        onValueChange = { repsText = it.filter(Char::isDigit).take(1) },
-        label = { Text("Pasadas medidas por prueba (1–5, se promedian)") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
+      // ── Controles de la medición ──
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("Cómo medir", style = MaterialTheme.typography.titleSmall)
+          Text(
+            "Misma configuración para todos los modelos marcados, así las cifras se pueden comparar.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          BenchSlider("Prefill tokens (lectura del prompt)", prefillTokens, 16, 4096, 16) { prefillTokens = it }
+          BenchSlider("Decode tokens (generación)", decodeTokens, 16, 1024, 16) { decodeTokens = it }
+          BenchSlider("Number of runs (se promedian)", runs, 1, 10, 1) { runs = it }
+          if (acceleratorOptions.isNotEmpty()) {
+            Text("Acelerador (LiteRT)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              FilterChip(selected = accelerator.isBlank(), onClick = { accelerator = "" }, label = { Text("Auto") })
+              acceleratorOptions.forEach { label ->
+                FilterChip(
+                  selected = accelerator == label,
+                  onClick = { accelerator = label },
+                  label = { Text(label) },
+                )
+              }
+            }
+            Text(
+              if (anyGguf) "Los GGUF siempre corren en CPU: el acelerador solo afecta a los LiteRT marcados."
+              else "Auto usa el predeterminado de cada modelo.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Switch(checked = warmup, onCheckedChange = { warmup = it })
         Text("Pasada de calentamiento previa (no cuenta)", style = MaterialTheme.typography.bodySmall)
@@ -352,7 +400,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
         )
       }
       if (showPrompt) {
-        Text(BenchPrompt.FULL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(BenchPrompt.forPrefill(prefillTokens), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
 
       // ── Resultados ──
@@ -386,6 +434,23 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
         }
       }
     }
+  }
+}
+
+@Composable
+private fun BenchSlider(label: String, value: Int, min: Int, max: Int, step: Int, onValue: (Int) -> Unit) {
+  Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+      Text("$value", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(
+      value = value.coerceIn(min, max).toFloat(),
+      onValueChange = { raw -> onValue(((raw / step).roundToInt() * step).coerceIn(min, max)) },
+      valueRange = min.toFloat()..max.toFloat(),
+      steps = (((max - min) / step) - 1).coerceAtLeast(0),
+      modifier = Modifier.fillMaxWidth(),
+    )
   }
 }
 

@@ -263,7 +263,9 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
       LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        // weight: con fillMaxSize la cuadrícula desbordaba la Column y la última fila de tarjetas
+        // quedaba cortada por el borde inferior.
+        modifier = Modifier.weight(1f),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -70,9 +70,9 @@ import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.isLegacyTasks
 import com.google.ai.edge.gallery.firebaseAnalytics
-import com.google.ai.edge.gallery.ui.benchmark.BenchmarkScreen
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
 import com.google.ai.edge.gallery.ui.common.ModelPageAppBar
 import com.google.ai.edge.gallery.ui.common.chat.ModelDownloadStatusInfoPanel
@@ -88,7 +88,6 @@ private const val TAG = "AGGalleryNavGraph"
 private const val ROUTE_HOMESCREEN = "homepage"
 private const val ROUTE_MODEL_LIST = "model_list"
 private const val ROUTE_MODEL = "route_model"
-private const val ROUTE_BENCHMARK = "benchmark"
 private const val ROUTE_MODEL_MANAGER = "model_manager"
 private const val ROUTE_CHAT_HISTORY = "chat_history"
 
@@ -587,20 +586,14 @@ fun GalleryNavHost(
         navArgument("tab") { type = NavType.IntType; defaultValue = MODELS_TAB_INSTALLED },
       ),
       enterTransition = {
-        if (
-          initialState.destination.route?.startsWith(ROUTE_BENCHMARK) == true ||
-            initialState.destination.route?.startsWith(ROUTE_MODEL) == true
-        ) {
+        if (initialState.destination.route?.startsWith(ROUTE_MODEL) == true) {
           null
         } else {
           slideUpEnter()
         }
       },
       exitTransition = {
-        if (
-          targetState.destination.route?.startsWith(ROUTE_BENCHMARK) == true ||
-            targetState.destination.route?.startsWith(ROUTE_MODEL) == true
-        ) {
+        if (targetState.destination.route?.startsWith(ROUTE_MODEL) == true) {
           null
         } else {
           slideDownExit()
@@ -609,6 +602,7 @@ fun GalleryNavHost(
     ) { backStackEntry ->
       val startImport = backStackEntry.arguments?.getBoolean("startImport") ?: false
       val tab = backStackEntry.arguments?.getInt("tab") ?: MODELS_TAB_INSTALLED
+      val modelsContext = LocalContext.current
       GlobalModelManager(
         viewModel = modelManagerViewModel,
         navigateUp = {
@@ -619,12 +613,10 @@ fun GalleryNavHost(
           // "Probar modelo" desde la pantalla de descarga/importación: siempre chat nuevo.
           navController.navigate("$ROUTE_MODEL/${task.id}/${model.name}?autoResume=false")
         },
-        onBenchmarkClicked = { model ->
-          firebaseAnalytics?.logEvent(
-            GalleryEvent.CAPABILITY_SELECT.id,
-            Bundle().apply { putString("capability_name", "benchmark_${model.name}") },
-          )
-          navController.navigate("$ROUTE_BENCHMARK/${model.name}")
+        onTryModel = { model ->
+          // «Probar» fija el modelo como predeterminado de inferencia (no abre un chat).
+          RoleplaySettingsStore(modelsContext).setDefaultModel(model.name)
+          navController.navigate(ROUTE_INFERENCE)
         },
         startImport = startImport,
         initialTab = tab,
@@ -737,27 +729,6 @@ fun GalleryNavHost(
         navController = navController,
         modelManagerViewModel = modelManagerViewModel,
       )
-    }
-
-    // Benchmark creation page.
-    composable(
-      route = "$ROUTE_BENCHMARK/{modelName}",
-      arguments = listOf(navArgument("modelName") { type = NavType.StringType }),
-      enterTransition = { slideEnter() },
-      exitTransition = { slideExit() },
-    ) { backStackEntry ->
-      val modelName = backStackEntry.arguments?.getString("modelName") ?: ""
-
-      modelManagerViewModel.getModelByName(name = modelName)?.let { model ->
-        BenchmarkScreen(
-          initialModel = model,
-          modelManagerViewModel = modelManagerViewModel,
-          onBackClicked = {
-            enableModelListAnimation = false
-            navController.navigateUp()
-          },
-        )
-      }
     }
   }
 

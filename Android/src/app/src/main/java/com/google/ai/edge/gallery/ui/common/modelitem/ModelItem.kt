@@ -74,12 +74,12 @@ fun ModelItem(
   task: Task?,
   modelManagerViewModel: ModelManagerViewModel,
   onModelClicked: (Model) -> Unit,
-  onBenchmarkClicked: (Model) -> Unit,
   modifier: Modifier = Modifier,
   expanded: Boolean? = null,
   showDeleteButton: Boolean = true,
   canExpand: Boolean = true,
-  showBenchmarkButton: Boolean = false,
+  onTryModel: ((Model) -> Unit)? = null,
+  onEditModel: ((Model) -> Unit)? = null,
   onExpanded: (Boolean) -> Unit = {},
 ) {
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
@@ -105,7 +105,8 @@ fun ModelItem(
           if (!model.imported) {
             isExpanded = !isExpanded
             onExpanded(isExpanded)
-          } else if (!showBenchmarkButton) {
+          } else if (onTryModel == null) {
+            // En «Mis modelos» el toque ya no abre el chat: cada acción tiene su botón.
             onModelClicked(model)
           }
         },
@@ -188,8 +189,8 @@ fun ModelItem(
             modelManagerViewModel = modelManagerViewModel,
             isExpanded = targetState,
             onTryItClicked = { onModelClicked(model) },
-            onBenchmarkClicked = { onBenchmarkClicked(model) },
-            showBenchmarkButton = showBenchmarkButton,
+            onTryModel = onTryModel?.let { callback -> { callback(model) } },
+            onEditModel = onEditModel?.let { callback -> { callback(model) } },
           )
         }
       }

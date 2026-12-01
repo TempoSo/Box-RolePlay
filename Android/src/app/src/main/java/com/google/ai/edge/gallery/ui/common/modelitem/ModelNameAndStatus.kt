@@ -45,6 +45,7 @@ import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.RuntimeType
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.ui.common.ClickableLink
 import com.google.ai.edge.gallery.ui.common.humanReadableSize
 import com.google.ai.edge.gallery.ui.theme.customColors
@@ -129,7 +130,7 @@ fun ModelNameAndStatus(
 
         // Status label
         else {
-          var sizeLabel = model.totalBytes.humanReadableSize()
+          var sizeLabel = DownloadLinkFormat.size(model.totalBytes)
           if (model.localFileRelativeDirPathOverride.isNotEmpty()) {
             sizeLabel = "{ext_files_dir}/${model.localFileRelativeDirPathOverride}"
           }
@@ -143,7 +144,7 @@ fun ModelNameAndStatus(
                 totalSize = model.totalBytes
               }
               sizeLabel =
-                "${downloadStatus.receivedBytes.humanReadableSize(extraDecimalForGbAndAbove = true)} of ${totalSize.humanReadableSize()}"
+                "${DownloadLinkFormat.mb(downloadStatus.receivedBytes)} of ${DownloadLinkFormat.size(totalSize)}"
               if (downloadStatus.bytesPerSecond > 0) {
                 sizeLabel = "$sizeLabel · ${downloadStatus.bytesPerSecond.humanReadableSize()} / s"
                 // if (downloadStatus.remainingMs >= 0) {

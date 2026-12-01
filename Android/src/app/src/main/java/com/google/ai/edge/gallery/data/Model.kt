@@ -234,20 +234,24 @@ data class Model(
   /** The prompt templates for the model (only for LLM). */
   val llmPromptTemplates: List<PromptTemplate> = listOf(),
 
+  // Las capacidades son `var` para que «Modelos → Editar» pueda ajustarlas sobre la instancia que
+  // ya comparten todas las tareas (chat, rol, etc.). Lo elegido se guarda en ModelOverridesStore y
+  // se reaplica al crear las instancias en cada arranque.
+
   /** Whether the LLM model supports image input. */
-  val llmSupportImage: Boolean = false,
+  var llmSupportImage: Boolean = false,
 
   /** Whether the LLM model supports audio input. */
-  val llmSupportAudio: Boolean = false,
+  var llmSupportAudio: Boolean = false,
 
   /** Whether the LLM model supports tiny garden. */
-  val llmSupportTinyGarden: Boolean = false,
+  var llmSupportTinyGarden: Boolean = false,
 
   /** Whether the LLM model supports mobile actions. */
-  val llmSupportMobileActions: Boolean = false,
+  var llmSupportMobileActions: Boolean = false,
 
   /** Whether the LLM model supports thinking mode. */
-  val llmSupportThinking: Boolean = false,
+  var llmSupportThinking: Boolean = false,
 
   /** The max token for llm model. */
   val llmMaxToken: Int = 0,

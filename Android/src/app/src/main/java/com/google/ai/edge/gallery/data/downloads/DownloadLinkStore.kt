@@ -33,7 +33,7 @@ object DownloadLinkStore {
     synchronized(this) {
       if (ready) return
       prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      val stored = load()
+      val stored = load().map(::sanitize)
       val needsCatalogRefresh =
         prefs?.getInt(KEY_CATALOG_VERSION, 0) != DownloadLinkCatalog.VERSION
       _links.value =
@@ -67,6 +67,25 @@ object DownloadLinkStore {
       }
       ready = true
     }
+  }
+
+  /**
+   * Algunas versiones antiguas guardaron el volcado de un `DownloadLink` como etiqueta
+   * (`DownloadLink(id=…, label=…, url=…)`) y se veía tal cual en las tarjetas. Se reconstruye una
+   * etiqueta legible a partir del nombre de archivo.
+   */
+  private fun sanitize(link: DownloadLink): DownloadLink {
+    val looksBroken =
+      link.label.startsWith("DownloadLink(") || link.label.contains("label=", ignoreCase = true)
+    if (!looksBroken) return link
+    val base =
+      link.fileName
+        .substringAfterLast('/')
+        .substringBeforeLast('.')
+        .replace('-', ' ')
+        .replace('_', ' ')
+        .trim()
+    return link.copy(label = base.ifBlank { link.fileName })
   }
 
   private fun load(): List<DownloadLink> {

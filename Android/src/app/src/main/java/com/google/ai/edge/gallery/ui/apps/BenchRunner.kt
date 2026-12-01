@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.ui.apps
 import android.content.Context
 import android.os.Debug
 import android.os.SystemClock
+import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.characters.BenchCfg
@@ -51,6 +52,8 @@ object BenchRunner {
   /**
    * Mide un modelo con una configuración. [cfg] solo se aplica a GGUF (null en LiteRT). Se hace una
    * pasada de calentamiento que no cuenta (si [warmup]) y [reps] pasadas medidas que se promedian.
+   * [prefillTokens] recorta el prompt fijo a ese tamaño aproximado y [accelerator] fuerza el motor de
+   * LiteRT (CPU/GPU/NPU); en GGUF se ignora porque llama.cpp siempre corre en CPU.
    */
   suspend fun measure(
     context: Context,
@@ -62,9 +65,18 @@ object BenchRunner {
     reps: Int,
     warmup: Boolean,
     onStatus: (String) -> Unit,
+    prefillTokens: Int = 0,
+    accelerator: String? = null,
   ): BenchRow = withContext(Dispatchers.Default) {
     val helper = model.runtimeHelper
     val engine = if (helper is LlamaCppModelHelper) "GGUF" else "LiteRT"
+    val prompt = BenchPrompt.forPrefill(prefillTokens)
+    val useAccelerator = engine != "GGUF" && !accelerator.isNullOrBlank()
+    val previousConfigValues = model.configValues
+    if (useAccelerator) {
+      model.configValues =
+        model.configValues + (ConfigKeys.ACCELERATOR.label to accelerator!!)
+    }
     val sizeMb = (model.totalBytes / (1024 * 1024)).toInt()
     val allModels = mm.getAllDownloadedModels() + model
     val cfgText = if (engine == "GGUF") (cfg ?: BenchCfg()).encode() else ""
@@ -74,7 +86,6 @@ object BenchRunner {
 
     // Una pasada: devuelve la muestra o el motivo del fallo.
     suspend fun runOnce(): Pair<BenchSample?, String> {
-      val prompt = BenchPrompt.FULL
       LastEnginePerf.stats = null
       val finished = CompletableDeferred<Unit>()
       var errMsg: String? = null
@@ -172,6 +183,7 @@ object BenchRunner {
       )
     } finally {
       LlamaCppModelHelper.perfOverride = null
+      if (useAccelerator) model.configValues = previousConfigValues
       withContext(NonCancellable) {
         runCatching { helper.stopResponse(model) }
         unloadAll(context, mm, task, allModels)
