@@ -17,7 +17,22 @@ data class HfFile(val path: String, val size: Long) {
 
 enum class HfFileKind { MODEL, MMPROJ, SPLIT, OTHER }
 
-enum class HfFit { GOOD, TIGHT, TOO_BIG, UNKNOWN }
+enum class HfFit {
+  GOOD,
+  TIGHT,
+  TOO_BIG,
+  UNKNOWN;
+
+  /** Texto corto de la etiqueta de ajuste, igual en Descargas y en Hugging Face. */
+  val label: String
+    get() =
+      when (this) {
+        GOOD -> "cabe bien"
+        TIGHT -> "justo"
+        TOO_BIG -> "demasiado grande"
+        UNKNOWN -> "sin datos"
+      }
+}
 
 /** API pública de Hugging Face (búsqueda y archivos de un repositorio). Solo lógica pura, sin red. */
 object HfApi {
@@ -97,6 +112,78 @@ object HfApi {
 
     /** Cuantización del nombre ("Q4_K_M", "IQ3_XS", "F16"…), o null. */
     fun quant(fileName: String): String? = QUANT.find(fileName)?.groupValues?.get(1)?.uppercase()
+
+    /**
+     * Título legible para un archivo de HF: sin la URL, sin la ruta y sin el sufijo de cuantización
+     * pegado. Ej.: "unsloth/gemma-4-E4B-it-GGUF" + "gemma-4-E4B-it-UD-Q4_K_M.gguf" se muestra como
+     * "Gemma 4 E4B · Q4_K_M". Los proyectores se resumen como "Visión (mmproj F16)".
+     */
+    fun prettyTitle(repoId: String, path: String): String {
+      val fileName = path.substringAfterLast('/')
+      val quant = quant(fileName)
+      val isMmproj = fileName.lowercase().contains("mmproj")
+      val stem = titleStem(fileName.substringBeforeLast('.'))
+      val repoStem = titleStem(repoId.substringAfterLast('/'))
+      val base = if (stem.length >= 3 && !stem.equals("model", ignoreCase = true)) stem else repoStem
+      val title = capitalizeWords(base.ifBlank { "Modelo" })
+      return when {
+        isMmproj -> if (quant != null) "Visión (mmproj $quant)" else "Visión (mmproj)"
+        quant != null && !title.contains(quant, ignoreCase = true) -> "$title · $quant"
+        else -> title
+      }
+    }
+
+    /** Quita el sufijo de cuantización y las marcas de formato (UD, IT, i1) del nombre. */
+    private fun titleStem(raw: String): String {
+      var s = raw.replace(Regex("(?i)mmproj[-_.]?"), " ")
+      val match = QUANT.find(s)
+      if (match != null) {
+        val after = s.substring(match.range.last + 1)
+        if (after.isBlank() || after.all { it == '-' || it == '_' || it == '.' }) {
+          // El corte deja el separador previo («…-it-UD-Q4_K_M» → «…-it-UD-»): se recorta.
+          s = s.substring(0, match.range.first).trimEnd('-', '_', '.')
+        }
+      }
+      var changed = true
+      while (changed) {
+        changed = false
+        for (noise in TITLE_NOISE) {
+          val cleaned = s.replace(noise, "")
+          if (cleaned != s) {
+            s = cleaned
+            changed = true
+          }
+        }
+      }
+      return s
+        // Conserva los puntos decimales de nombres como «Qwen2.5» y convierte el resto de
+        // separadores (-, _, .) en espacios.
+        .replace(Regex("(?<=\\d)\\.(?=\\d)"), "\u0001")
+        .replace(Regex("[-_.]+"), " ")
+        .replace("\u0001", ".")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    }
+
+    private fun capitalizeWords(text: String): String =
+      text
+        .split(' ')
+        .joinToString(" ") { word ->
+          when {
+            word.isEmpty() -> word
+            word.any { it.isUpperCase() } -> word
+            else -> word.replaceFirstChar { it.uppercase() }
+          }
+        }
+
+    /** Sufijos de formato y de repositorio que no aportan al título del modelo. */
+    private val TITLE_NOISE =
+      listOf(
+        Regex("(?i)[-_.]i1$"),
+        Regex("(?i)[-_.]ud$"),
+        Regex("(?i)[-_.]it$"),
+        Regex("(?i)[-_.]gguf$"),
+      )
 
     /**
      * BUG-046: Gemma 4 y Gemma 3 son multimodales; si se bajan desde aquí y se registran como

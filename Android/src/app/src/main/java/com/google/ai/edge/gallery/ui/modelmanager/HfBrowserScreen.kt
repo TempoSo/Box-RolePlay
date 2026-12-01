@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,6 +44,7 @@ import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
 import com.google.ai.edge.gallery.data.downloads.LinkKind
 import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.data.characters.HfFit
+import com.google.ai.edge.gallery.ui.common.FitBadge
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
 
@@ -217,22 +217,8 @@ fun HfBrowserScreen(
                 // BUG-028: hueco propio y separación fija bajo los metadatos. Nunca se pega al
                 // texto ni se recorta contra el botón, y conserva el color de BUG-020.
                 if (fit != HfFit.UNKNOWN && kind == HfFileKind.MODEL) {
-                  Text(
-                    when (fit) {
-                      HfFit.GOOD -> "✔ cabe bien"
-                      HfFit.TIGHT -> "justo"
-                      else -> "demasiado grande"
-                    },
-                    modifier = Modifier.padding(top = 4.dp),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall,
-                    color =
-                      when (fit) {
-                        HfFit.GOOD -> MaterialTheme.colorScheme.tertiary
-                        HfFit.TIGHT -> Color(0xFFFFB300)
-                        else -> MaterialTheme.colorScheme.error
-                      },
-                  )
+                  // Misma pastilla de color que en Descargas (ver ui/common/FitLabel.kt).
+                  FitBadge(fit, modifier = Modifier.padding(top = 4.dp))
                 }
                 if (downloading && link != null) {
                   val frac =

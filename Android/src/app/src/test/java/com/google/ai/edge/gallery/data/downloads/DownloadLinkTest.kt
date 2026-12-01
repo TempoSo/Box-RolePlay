@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.data.downloads
 
+import com.google.ai.edge.gallery.data.characters.HfFit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,29 +43,76 @@ class DownloadLinkTest {
   }
 
   @Test
-  fun `el catalogo trae dos litertlm cuatro familias GGUF y tres proyectores F16`() {
+  fun `el catalogo es limpio coherente y agrupado por secciones`() {
     val base = DownloadLinkCatalog.base
-    assertEquals(9, base.size)
-    assertEquals(2, base.count { it.fileName.endsWith(".litertlm") })
-    assertEquals(4, base.count { it.label.contains("Unsloth") && it.kind == LinkKind.MODEL })
-    assertTrue(base.all { it.url.startsWith("https://huggingface.co/") })
+    assertEquals(17, base.size)
+    assertEquals(7, base.count { it.fileName.endsWith(".litertlm") })
     assertEquals(3, base.count { it.kind == LinkKind.MMPROJ && it.target == LinkTarget.MMPROJ })
+    assertEquals(7, base.count { it.kind == LinkKind.MODEL && it.variants.isNotEmpty() })
+    assertEquals(base.size, base.map { it.id }.toSet().size)
+    assertTrue(base.all { it.url.startsWith("https://huggingface.co/") })
+    assertTrue(base.all { it.note.isNotBlank() })
+    // La tarjeta solo pinta el nombre legible: ni URLs ni nombres de archivo crudos.
+    assertTrue(
+      base.none {
+        it.label.contains("https://") ||
+          it.label.contains(".gguf", ignoreCase = true) ||
+          it.label.contains(".litertlm", ignoreCase = true)
+      }
+    )
+    // Los proyectores son siempre F16 (nunca BF16) y solo aparecen en modelos con visión.
     assertTrue(base.filter { it.kind == LinkKind.MMPROJ }.all { it.fileName.contains("-F16.gguf") })
-    assertTrue(base.filter { it.kind == LinkKind.MODEL && it.groupId.isNotBlank() }.all { it.variants.size == 5 })
+    assertTrue(base.none { it.kind == LinkKind.MMPROJ && it.fileName.contains("BF16", true) })
+    // Cada familia GGUF arranca en una de sus cuantizaciones.
+    assertTrue(
+      base
+        .filter { it.kind == LinkKind.MODEL && it.variants.isNotEmpty() }
+        .all { link -> link.variants.any { it.fileName == link.fileName } }
+    )
+  }
+
+  @Test
+  fun `los litertlm del catalogo son los cinco oficiales de chat y los dos abliterados`() {
+    val litert =
+      DownloadLinkCatalog.base.filter { it.fileName.endsWith(".litertlm") }.map { it.id }.toSet()
+    assertEquals(
+      setOf(
+        "catalog-gemma4-e4b-litert",
+        "catalog-gemma4-e2b-litert",
+        "catalog-gemma3-1b",
+        "catalog-qwen-1p5b",
+        "catalog-deepseek-r1-1p5b",
+        "catalog-abliterado-e4b-litert",
+        "catalog-abliterado-e2b-litert",
+      ),
+      litert,
+    )
   }
 
   @Test
   fun `el aviso del modelo multimodal suma el proyector y el proyector solo no avisa`() {
     val gb = 1024L * 1024L * 1024L
-    val phone = DeviceProfile(ramBytes = 6 * gb, soc = "sm7750")
+    val phone = DeviceProfile(ramBytes = 5 * gb, soc = "sm7750")
     val base = DownloadLinkCatalog.base
     val model = base.first { it.id == "catalog-gemma4-e2b" }
     val mmproj = base.first { it.id == "catalog-gemma4-e2b-mmproj" }
 
     assertNull(phone.warningFor(mmproj))
-    val total = phone.groupBytes(model, base)
+    val total = phone.totalBytes(model, base)
     assertEquals(model.sizeBytes + mmproj.sizeBytes, total)
-    assertTrue(phone.warningFor(model, total)!!.contains("superan"))
+    assertTrue(phone.warningFor(model, total)!!.contains("no caben"))
+  }
+
+  @Test
+  fun `un fine tune sin proyector propio usa el F16 de Gemma 4 base`() {
+    val gb = 1024L * 1024L * 1024L
+    val phone = DeviceProfile(ramBytes = 12 * gb, soc = "sm8750")
+    val base = DownloadLinkCatalog.base
+    val abliterix = base.first { it.id == "catalog-abliterix-e4b" }
+    val e4bProyector = base.first { it.id == "catalog-gemma4-e4b-mmproj" }
+
+    assertEquals("gemma4-e4b", phone.projectorGroup(abliterix))
+    assertEquals(abliterix.sizeBytes + e4bProyector.sizeBytes, phone.totalBytes(abliterix, base))
   }
 
   @Test
@@ -87,13 +135,22 @@ class DownloadLinkTest {
     val base = DownloadLinkCatalog.base
     val e2b = base.first { it.id == "catalog-gemma4-e2b" }
     val mmproj = base.first { it.id == "catalog-gemma4-e2b-mmproj" }
-    val llama = base.first { it.id == "catalog-llama3p2-3b" }
 
-    val phone8 = DeviceProfile(ramBytes = 8 * gb, soc = "sm8550")
-    assertNull(phone8.recommendedVariant(e2b, mmproj.sizeBytes))
+    // Con 12 GB la cuantización elegida es la mayor que sigue en verde; ninguna mayor cabe holgada.
     val phone12 = DeviceProfile(ramBytes = 12 * gb, soc = "sm8750")
-    assertEquals("Q4_K_M", phone12.recommendedVariant(e2b, mmproj.sizeBytes)?.quant)
-    assertEquals("Q5_K_M", phone12.recommendedVariant(llama)?.quant)
+    val chosen = phone12.recommendedVariant(e2b, mmproj.sizeBytes)!!
+    assertEquals(HfFit.GOOD, phone12.fit(chosen.sizeBytes + mmproj.sizeBytes))
+    assertTrue(
+      e2b.variants.filter { it.sizeBytes > chosen.sizeBytes }.all {
+        phone12.fit(it.sizeBytes + mmproj.sizeBytes) != HfFit.GOOD
+      }
+    )
+
+    // En un móvil de 4 GB ni la cuantización más pequeña del E4B con visión cabe con holgura.
+    val phone4 = DeviceProfile(ramBytes = 4 * gb, soc = "sm6375")
+    val e4b = base.first { it.id == "catalog-gemma4-e4b" }
+    val e4bProyector = base.first { it.id == "catalog-gemma4-e4b-mmproj" }
+    assertNull(phone4.recommendedVariant(e4b, e4bProyector.sizeBytes))
   }
 
   @Test
@@ -118,11 +175,11 @@ class DownloadLinkTest {
     val smallPhone = DeviceProfile(ramBytes = 4 * gb, soc = "sm7750")
     val heavy = DownloadLinkCatalog.base.first { it.id == "catalog-gemma4-e4b" }
     val light = DownloadLinkCatalog.base.first { it.id == "catalog-gemma3-1b" }
-    assertTrue(smallPhone.warningFor(heavy)!!.contains("superan"))
+    assertTrue(smallPhone.warningFor(heavy)!!.contains("no caben"))
     assertNull(smallPhone.warningFor(light))
 
     val bigPhone = DeviceProfile(ramBytes = 12 * gb, soc = "sm8750")
-    assertTrue(bigPhone.sizeExceedsRecommendation(heavy))
+    assertTrue(bigPhone.sizeExceedsRecommendation(heavy.copy(sizeBytes = 6 * gb)))
     assertFalse(bigPhone.sizeExceedsRecommendation(light))
   }
 }

@@ -25,23 +25,31 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.data.characters.HfFit
+import com.google.ai.edge.gallery.data.downloads.DeviceProfile
 import com.google.ai.edge.gallery.data.downloads.DownloadLink
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.data.downloads.DownloadVariant
-import com.google.ai.edge.gallery.data.downloads.DeviceProfile
+import com.google.ai.edge.gallery.data.downloads.LinkCategory
 import com.google.ai.edge.gallery.data.downloads.LinkKind
 import com.google.ai.edge.gallery.data.downloads.LinkState
+import com.google.ai.edge.gallery.ui.common.FitBadge
+import com.google.ai.edge.gallery.ui.common.fitColor
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
 /**
- * Lista unificada de modelos enlazados. Cada familia (modelo + proyector) ocupa una sola tarjeta
- * con su selector de cuantización. Las descargas siguen aunque se cambie de pestaña: el estado sale
- * de [DownloadsViewModel.links], que es persistente y no depende de esta pantalla.
+ * Catálogo de modelos recomendados más los enlaces que el usuario añade desde Hugging Face. Cada
+ * familia (modelo + proyector) ocupa una sola tarjeta con su selector de cuantización. La pantalla
+ * solo muestra nombres legibles, tamaños y la etiqueta de ajuste a la RAM: nunca URLs ni rutas.
+ *
+ * Las descargas siguen aunque se cambie de pestaña: el estado sale de [DownloadsViewModel.links],
+ * que es persistente y no depende de esta pantalla.
  */
 @Composable
 fun DownloadsScreen(
@@ -64,6 +72,13 @@ fun DownloadsScreen(
 
   // El proyector se pinta dentro de la tarjeta de su modelo, no como tarjeta suelta.
   val cards = links.filter { it.groupId.isBlank() || it.kind == LinkKind.MODEL }
+  val sections =
+    listOf(
+      LinkCategory.RECOMMENDED to "Recomendados",
+      LinkCategory.ASSISTANT to "Asistentes",
+      LinkCategory.ROLEPLAY to "Roleplay",
+      LinkCategory.OTHER to "Tus enlaces",
+    )
 
   BoxScaffold(
     title = "Descargas",
@@ -78,16 +93,23 @@ fun DownloadsScreen(
         Column(Modifier.padding(top = 8.dp)) {
           Text(
             "Dispositivo: ${device.soc} · ${DownloadLinkFormat.mb(device.ramBytes)} de RAM. " +
-              "Recomendado hasta ${DownloadLinkFormat.mb(device.recommendedMaxBytes)} por modelo.",
+              "Cada modelo debería quedar por debajo de " +
+              "${DownloadLinkFormat.mb(device.recommendedMaxBytes)}.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            "Verde: cabe bien · Ámbar: justo · Rojo: demasiado grande.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
           )
           Button(onClick = onSearchHf, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Icon(Icons.Rounded.Search, null)
             Text("  Buscar y enlazar desde Hugging Face")
           }
           Text(
-            "Elige cuantización según tu RAM: el cálculo incluye el proyector cuando hay visión. " +
+            "Elige la cuantización según tu RAM: el cálculo incluye el proyector de visión. " +
               "Pausa y reanuda conserva lo ya bajado.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -95,41 +117,64 @@ fun DownloadsScreen(
           )
         }
       }
-      items(cards, key = { it.id }) { link ->
-        val projector =
-          links.firstOrNull {
-            it.groupId.isNotBlank() && it.groupId == link.groupId && it.kind == LinkKind.MMPROJ
+
+      sections.forEach { (category, title) ->
+        val sectionLinks =
+          if (category == LinkCategory.OTHER) {
+            cards.filter { it.category == category }.sortedByDescending { it.addedAtMs }
+          } else {
+            cards.filter { it.category == category }
           }
-        val totalBytes = device.groupBytes(link, links)
-        DownloadLinkCard(
-          link = link,
-          projector = projector,
-          device = device,
-          groupBytes = totalBytes,
-          warning = device.warningFor(link, totalBytes),
-          onSelectVariant = { viewModel.selectVariant(link, it) },
-          onDownload = { viewModel.download(link) },
-          onPause = { viewModel.pause(link) },
-          onCancel = { viewModel.cancel(link) },
-          onRetry = { viewModel.download(link) },
-          onDeleteFile = { viewModel.deleteFile(link) },
-          onRemove = { viewModel.removeLink(link) },
-          onUse = {
-            modelManagerViewModel.syncDownloadLinks()
-            onUseModel(link.fileName)
-          },
-          onProjectorAction = { action ->
-            projector?.let { p ->
-              when (action) {
-                "download", "retry" -> viewModel.download(p)
-                "pause" -> viewModel.pause(p)
-                "cancel" -> viewModel.cancel(p)
-                "delete" -> viewModel.deleteFile(p)
-                "use" -> onUseVision()
+        if (sectionLinks.isNotEmpty()) {
+          item(key = "section-${category.name}") {
+            Column {
+              BoxSectionLabel(title)
+              if (category == LinkCategory.RECOMMENDED) {
+                Text(
+                  "Empieza por aquí si es tu primer modelo.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                )
               }
             }
-          },
-        )
+          }
+          items(sectionLinks, key = { it.id }) { link ->
+            val projectorGroup = device.projectorGroup(link)
+            val projector =
+              links.firstOrNull { it.groupId == projectorGroup && it.kind == LinkKind.MMPROJ }
+            val groupBytes = device.totalBytes(link, links)
+            DownloadLinkCard(
+              link = link,
+              projector = projector,
+              device = device,
+              groupBytes = groupBytes,
+              warning = device.warningFor(link, groupBytes),
+              onSelectVariant = { viewModel.selectVariant(link, it) },
+              onDownload = { viewModel.download(link) },
+              onPause = { viewModel.pause(link) },
+              onCancel = { viewModel.cancel(link) },
+              onRetry = { viewModel.download(link) },
+              onDeleteFile = { viewModel.deleteFile(link) },
+              onRemove = { viewModel.removeLink(link) },
+              onUse = {
+                modelManagerViewModel.syncDownloadLinks()
+                onUseModel(link.fileName)
+              },
+              onProjectorAction = { action ->
+                projector?.let { p ->
+                  when (action) {
+                    "download", "retry" -> viewModel.download(p)
+                    "pause" -> viewModel.pause(p)
+                    "cancel" -> viewModel.cancel(p)
+                    "delete" -> viewModel.deleteFile(p)
+                    "use" -> onUseVision()
+                  }
+                }
+              },
+            )
+          }
+        }
       }
     }
   }
@@ -155,50 +200,87 @@ private fun DownloadLinkCard(
   val extraBytes = projector?.sizeBytes ?: 0L
   val currentQuant = link.variants.firstOrNull { it.fileName == link.fileName }?.quant
   val recommended = device.recommendedVariant(link, extraBytes)
+  val fit = device.fit(groupBytes)
 
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Text(
         if (currentQuant == null) link.label else "$link.label · $currentQuant",
         style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
-      Text(
-        listOfNotNull(
-          DownloadLinkFormat.mb(link.sizeBytes),
-          device.fitLabel(link.sizeBytes + extraBytes),
-          if (link.vision) "visión" else null,
-          if (projector != null) "total ${DownloadLinkFormat.mb(groupBytes)}" else null,
-          stateLabel(link.state),
-        ).joinToString(" · "),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      if (link.note.isNotBlank()) {
+        Text(
+          link.note,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          DownloadLinkFormat.size(link.sizeBytes) +
+            if (projector != null) " + ${DownloadLinkFormat.size(projector.sizeBytes)} de proyector" else "",
+          style = MaterialTheme.typography.bodySmall,
+        )
+        if (link.runtimeLabel.isNotBlank()) {
+          Text(
+            link.runtimeLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        if (link.vision) {
+          Text(
+            "visión",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        FitBadge(fit)
+      }
 
       if (link.variants.isNotEmpty()) {
         Text(
           if (recommended == null) {
-            "Cuantización: ninguna cabe con holgura en este dispositivo."
+            "Ninguna cuantización cabe con holgura en este dispositivo."
           } else {
-            "Cuantización · recomendada: ${recommended.quant} (${device.fitLabel(recommended.sizeBytes + extraBytes)})"
+            "Recomendada: ${recommended.quant} (${DownloadLinkFormat.size(recommended.sizeBytes + extraBytes)})"
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           link.variants.forEach { variant ->
+            val variantFit = device.fit(variant.sizeBytes + extraBytes)
+            val selected = variant.fileName == link.fileName
             FilterChip(
-              selected = variant.fileName == link.fileName,
+              selected = selected,
               onClick = { onSelectVariant(variant) },
-              label = { Text("${variant.quant} · ${device.fitLabel(variant.sizeBytes + extraBytes)}") },
+              label = {
+                Text(
+                  "${variant.quant} · ${variantFit.label}",
+                  color =
+                    if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else fitColor(variantFit),
+                )
+              },
             )
           }
         }
       }
 
       if (warning != null && link.state != LinkState.COMPLETED) {
-        Text("⚠ $warning", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
+        Text(
+          "⚠ $warning",
+          style = MaterialTheme.typography.bodySmall,
+          color = fitColor(fit),
+        )
       }
       ProgressOrError(link)
 
@@ -217,7 +299,7 @@ private fun DownloadLinkCard(
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         Text(projector.label, style = MaterialTheme.typography.labelLarge)
         Text(
-          "${DownloadLinkFormat.mb(projector.sizeBytes)} · ${stateLabel(projector.state)}",
+          "${DownloadLinkFormat.size(projector.sizeBytes)} · ${stateLabel(projector.state)}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -637,10 +637,23 @@ constructor(
    * Descargas (y al usar un modelo) para que un archivo bajado en segundo plano aparezca también
    * en Visión cuando corresponde, sin depender de que la pantalla siga abierta.
    */
+  /**
+   * Allowlist oficial (assets y luego caché en disco) para heredar la configuración de los modelos
+   * LiteRT que llegan desde Descargas. Se lee una sola vez por sesión de la app.
+   */
+  private val allowlistForDownloads: ModelAllowlist? by lazy {
+    readModelAllowlistFromAssets() ?: readModelAllowlistFromDisk()
+  }
+
   fun syncDownloadLinks() {
     val store = com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
     store.attach(context)
     val known = dataStoreRepository.readImportedModels().map { it.fileName }.toSet()
+    // Los modelos oficiales (LiteRT) traen su ajuste fino en el allowlist: mismos tokens máximos,
+    // topK/topP/temperatura, visión, audio y «pensamiento» que si se descargaran desde el catálogo
+    // de la app. Los GGUF siguen con el ajuste genérico.
+    val allowedByFile =
+      allowlistForDownloads?.models?.associateBy { it.modelFile.lowercase() } ?: emptyMap()
     store
       .snapshot()
       .filter {
@@ -649,21 +662,31 @@ constructor(
           it.fileName !in known
       }
       .forEach { link ->
+        val allowed = allowedByFile[link.fileName.lowercase()]
+        val tuning = allowed?.defaultConfig
+        // El primer acelerador es el que se usa por defecto: GPU en los LiteRT (los oficiales y las
+        // conversiones abliteradas del catálogo) y CPU en los GGUF importados.
+        val isLitert = link.fileName.endsWith(".litertlm", ignoreCase = true)
+        val accelerators =
+          if (allowed != null || isLitert) listOf(Accelerator.GPU.label, Accelerator.CPU.label)
+          else listOf(Accelerator.CPU.label, Accelerator.GPU.label)
         addImportedLlmModel(
           ImportedModel.newBuilder()
             .setFileName(link.fileName)
             .setFileSize(link.sizeBytes)
             .setLlmConfig(
               com.google.ai.edge.gallery.proto.LlmConfig.newBuilder()
-                .addAllCompatibleAccelerators(listOf("CPU", "GPU"))
-                .setDefaultMaxTokens(4096)
-                .setDefaultTopk(com.google.ai.edge.gallery.data.DEFAULT_TOPK)
-                .setDefaultTopp(com.google.ai.edge.gallery.data.DEFAULT_TOPP)
-                .setDefaultTemperature(com.google.ai.edge.gallery.data.DEFAULT_TEMPERATURE)
-                .setSupportImage(link.vision)
-                .setSupportAudio(false)
-                .setSupportMobileActions(false)
-                .setSupportThinking(false)
+                .addAllCompatibleAccelerators(accelerators)
+                .setDefaultMaxTokens(tuning?.maxTokens ?: 4096)
+                .setDefaultTopk(tuning?.topK ?: com.google.ai.edge.gallery.data.DEFAULT_TOPK)
+                .setDefaultTopp(tuning?.topP ?: com.google.ai.edge.gallery.data.DEFAULT_TOPP)
+                .setDefaultTemperature(
+                  tuning?.temperature ?: com.google.ai.edge.gallery.data.DEFAULT_TEMPERATURE
+                )
+                .setSupportImage(link.vision || allowed?.llmSupportImage == true)
+                .setSupportAudio(allowed?.llmSupportAudio == true)
+                .setSupportMobileActions(allowed?.llmSupportMobileActions == true)
+                .setSupportThinking(allowed?.llmSupportThinking == true)
                 .build()
             )
             .build()

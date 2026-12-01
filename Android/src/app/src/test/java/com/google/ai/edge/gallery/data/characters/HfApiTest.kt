@@ -68,4 +68,25 @@ class HfApiTest {
         assertEquals(HfFit.UNKNOWN, HfApi.fit(0, 8 * gb))
     }
     @Test fun safeName() { assertEquals("a_b.gguf", HfApi.safeFileName("x/y/a b.gguf")); assertEquals("modelo", HfApi.safeFileName("///")) }
+
+    @Test fun prettyTitleHidesFileNames() {
+        // Nombre legible: sin repo, sin extensión y sin el sufijo de cuantización pegado.
+        assertEquals(
+            "Gemma 4 E4B · Q4_K_M",
+            HfApi.prettyTitle("unsloth/gemma-4-E4B-it-GGUF", "gemma-4-E4B-it-UD-Q4_K_M.gguf"),
+        )
+        assertEquals(
+            "Darkidol Gemma 4 E4B · Q4_K_M",
+            HfApi.prettyTitle(
+                "mradermacher/Darkidol-Gemma-4-E4B-it-i1-GGUF",
+                "Darkidol-Gemma-4-E4B-it.i1-Q4_K_M.gguf",
+            ),
+        )
+        assertEquals("Qwen2.5 1.5B · Q8_0", HfApi.prettyTitle("org/Qwen2.5-1.5B-GGUF", "sub/Qwen2.5-1.5B-Q8_0.gguf"))
+        assertEquals("Visión (mmproj F16)", HfApi.prettyTitle("org/model-GGUF", "mmproj-F16.gguf"))
+        // Si el archivo no aporta nombre («model.gguf»), se usa el del repositorio y nunca una ruta.
+        val fallback = HfApi.prettyTitle("org/some-model-GGUF", "model.gguf")
+        assertEquals("Some Model", fallback)
+        assertTrue(fallback.none { it == '/' })
+    }
 }

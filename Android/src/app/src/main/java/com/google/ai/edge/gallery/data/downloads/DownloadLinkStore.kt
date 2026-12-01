@@ -38,10 +38,26 @@ object DownloadLinkStore {
         prefs?.getInt(KEY_CATALOG_VERSION, 0) != DownloadLinkCatalog.VERSION
       _links.value =
         if (needsCatalogRefresh) {
-          // El catálogo cambió (F16, nuevos modelos…): las entradas fijas se sustituyen, pero los
-          // enlaces que el usuario añadió desde HF se conservan.
-          val custom = stored.filter { !it.pinned }
-          DownloadLinkCatalog.base + custom
+          // El catálogo cambió (proyectores F16, nuevos modelos…): las entradas fijas se sustituyen,
+          // pero se conserva el progreso si el archivo enlazado sigue siendo el mismo, y los enlaces
+          // que el usuario añadió desde HF se mantienen intactos.
+          val storedById = stored.associateBy { it.id }
+          val refreshed =
+            DownloadLinkCatalog.base.map { fresh ->
+              val old = storedById[fresh.id]
+              if (old != null && old.url == fresh.url && old.fileName == fresh.fileName) {
+                fresh.copy(
+                  state = old.state,
+                  receivedBytes = old.receivedBytes,
+                  bytesPerSecond = old.bytesPerSecond,
+                  remainingMs = old.remainingMs,
+                  error = old.error,
+                )
+              } else {
+                fresh
+              }
+            }
+          refreshed + stored.filter { !it.pinned }
         } else {
           val byId = stored.associateBy { it.id }
           DownloadLinkCatalog.base.map { byId[it.id] ?: it } + stored.filter { !it.pinned }

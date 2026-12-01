@@ -23,6 +23,15 @@ enum class LinkTarget {
   MMPROJ,
 }
 
+/** Sección editorial de la pantalla de Descargas. */
+@Serializable
+enum class LinkCategory {
+  RECOMMENDED,
+  ASSISTANT,
+  ROLEPLAY,
+  OTHER,
+}
+
 /** Una cuantización alternativa del mismo modelo del catálogo (tamaños verificados en HF). */
 @Serializable
 data class DownloadVariant(
@@ -56,10 +65,28 @@ data class DownloadLink(
   val pinned: Boolean = false,
   /** Modelo y proyector que se descargan juntos. */
   val groupId: String = "",
+  /**
+   * Grupo del que se toma el proyector de visión cuando el modelo no trae mmproj propio (por
+   * ejemplo, un fine-tune de Gemma 4 que reutiliza el F16 original). Vacío = usa [groupId].
+   */
+  val projectorGroupId: String = "",
   /** Cuantizaciones disponibles de esta familia; vacío si el enlace viene de una búsqueda. */
   val variants: List<DownloadVariant> = emptyList(),
+  /** Sección de la pantalla: recomendados, asistentes, roleplay o enlaces propios. */
+  val category: LinkCategory = LinkCategory.OTHER,
+  /** Frase corta que explica para qué sirve el modelo (sin URLs ni rutas). */
+  val note: String = "",
   val addedAtMs: Long = 0L,
 ) {
+  /** Motor del archivo, para el distintivo de la tarjeta. */
+  val runtimeLabel: String
+    get() =
+      when {
+        fileName.endsWith(".litertlm", ignoreCase = true) -> "LiteRT-LM"
+        fileName.endsWith(".gguf", ignoreCase = true) -> "GGUF"
+        else -> ""
+      }
+
   val fraction: Float
     get() = if (sizeBytes > 0) (receivedBytes.toFloat() / sizeBytes.toFloat()).coerceIn(0f, 1f) else 0f
 
@@ -92,6 +119,14 @@ object DownloadLinkFormat {
   private val locale = java.util.Locale.US
 
   fun mb(bytes: Long): String = String.format(locale, "%.0f MB", bytes / (1024f * 1024f))
+
+  /** Tamaño legible: "980 MB" o "3.66 GB". */
+  fun size(bytes: Long): String =
+    when {
+      bytes <= 0L -> "—"
+      bytes >= 1L shl 30 -> String.format(locale, "%.2f GB", bytes / (1L shl 30).toDouble())
+      else -> mb(bytes)
+    }
 
   fun speed(bytesPerSecond: Long): String =
     if (bytesPerSecond <= 0) "—" else String.format(locale, "%.1f MB/s", bytesPerSecond / (1024f * 1024f))
