@@ -41,6 +41,18 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — Tarjetas del catálogo: el título mostraba el volcado del enlace (`DownloadLink(id=…, label=…)`)
+
+- **Rama**: `modelos-unificados`.
+- **Síntoma**: en la pestaña «Catálogo» la tarjeta del modelo GGUF (p. ej. «Gemma 4 E4B · GGUF») se titulaba con `DownloadLink(id=catalog-gemma4-e4b, label=Gemma 4 E4B · GGUF, url=https://huggingfac…`. El saneado de etiquetas añadido en `2984a11` no lo arreglaba porque la etiqueta guardada siempre fue correcta: el texto crudo se componía al dibujar la tarjeta.
+- **Causa**: en `DownloadsScreen.kt` el título usaba `"$link.label · $currentQuant"`. En Kotlin, `$link.label` **no** es una propiedad: se interpreta como `link.toString()` seguido del texto literal `.label` (para acceder a la propiedad hay que escribir `${link.label}`). Por eso aparecía el `toString()` del `data class`, con su propia etiqueta dentro, y el `· Q4_K_M` quedaba recortado por el `maxLines = 2`.
+- **Qué**:
+  - `data/downloads/DownloadLink.kt`: nuevos `DownloadLinkFormat.quantOf(link)` (cuantización elegida de la familia) y `DownloadLinkFormat.title(link)` (nombre legible + cuantización), con comentario explicando la trampa de la plantilla.
+  - `ui/downloads/DownloadsScreen.kt`: la tarjeta usa `DownloadLinkFormat.title(link)`; se elimina la variable `currentQuant` local.
+  - `test/.../DownloadLinkTest.kt`: prueba de regresión que exige `"Gemma 4 E4B · GGUF · Q4_K_M"` y prohíbe `DownloadLink(` / `url=` en el título.
+- **Por qué**: era el último resto del arreglo visual de las tarjetas del catálogo y afectaba a todas las familias GGUF con cuantización elegida.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLink.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkTest.kt`, `analisis/CAMBIOS.md`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — El codificador de visión también en CPU por defecto
 
 - **Rama**: `modelos-unificados`.

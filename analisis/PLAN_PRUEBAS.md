@@ -17,6 +17,7 @@
 - [ ] **Probar**: el botón «Probar» de un modelo instalado abre **Inferencia** con ese modelo ya seleccionado (no abre Chat ni otras apps).
 - [ ] **Editar**: cambiar imagen/audio/thinking/Mobile Actions y motor; se aplica al momento y **sobrevive a reiniciar la app** (los ajustes se reaplican al recrear los modelos). Borrar el modelo también borra sus ajustes.
 - [ ] **Benchmark fuera del área de modelos**: ya no hay botón de benchmark en «Mis modelos» ni ruta `benchmark/{modelo}`; la app Benchmark sigue midiendo con acelerador y sliders de Prefill/Decode/pasadas.
+- [ ] **Título de las tarjetas del catálogo**: el modelo GGUF (y cualquier familia con cuantización elegida) se titula «Gemma 4 E4B · GGUF · Q4_K_M», nunca `DownloadLink(id=…, label=…, url=…)`.
 - [ ] **Motor por defecto CPU**: un modelo descargado (`.litertlm`, `.task` o `.gguf`) arranca en **CPU**; en «Editar» aparece CPU seleccionado y GPU sigue disponible para cambiarlo a mano.
 - [ ] **LiteRT oficiales en CPU**: Gemma 4 E2B/E4B, Gemma 3 1B, Qwen2.5 1.5B y DeepSeek-R1 1.5B (los de la allowlist) también abren en CPU sin tocar nada; en su chat el contador de rendimiento debe decir «On CPU».
 - [ ] **Comparar motores en Benchmark**: marcar un LiteRT y activar «Comparar motores» mide ese modelo en CPU y en GPU en la misma tanda; la tarjeta de resultados lista ambos con su velocidad y marca el mejor con ★.

@@ -154,6 +154,31 @@ class DownloadLinkTest {
   }
 
   @Test
+  fun `el titulo de la tarjeta usa la etiqueta y nunca el volcado del enlace`() {
+    val variant =
+      DownloadVariant(
+        "Q4_K_M",
+        "gemma-4-E4B-it-Q4_K_M.gguf",
+        "https://huggingface.co/a/b/gemma-4-E4B-it-Q4_K_M.gguf",
+        900L,
+      )
+    val chosen =
+      link.copy(
+        label = "Gemma 4 E4B · GGUF",
+        fileName = variant.fileName,
+        variants = listOf(variant),
+      )
+
+    // "… · Q4_K_M" y no "DownloadLink(id=…, label=…, url=…).label": la plantilla de Kotlin
+    // interpretaba "$link.label" como el toString() del enlace seguido del texto ".label".
+    assertEquals("Gemma 4 E4B · GGUF · Q4_K_M", DownloadLinkFormat.title(chosen))
+    assertFalse(DownloadLinkFormat.title(chosen).contains("DownloadLink("))
+    assertFalse(DownloadLinkFormat.title(chosen).contains("url="))
+    // Un archivo que no es variante de la familia se titula solo con su etiqueta.
+    assertEquals("modelo", DownloadLinkFormat.title(link))
+  }
+
+  @Test
   fun `cambiar de cuantizacion reinicia el progreso y apunta al archivo nuevo`() {
     val variant =
       DownloadVariant("Q4_K_S", "x-q4ks.gguf", "https://huggingface.co/a/b/x-q4ks.gguf", 800L)

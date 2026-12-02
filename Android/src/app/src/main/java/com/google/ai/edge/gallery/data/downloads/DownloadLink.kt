@@ -141,6 +141,22 @@ object DownloadLinkFormat {
     }
   }
 
+  /** Cuantización elegida dentro de la familia, o null si el archivo no es una de sus variantes. */
+  fun quantOf(link: DownloadLink): String? =
+    link.variants.firstOrNull { it.fileName == link.fileName }?.quant
+
+  /**
+   * Título de la tarjeta: nombre legible y, si se conoce, la cuantización elegida.
+   *
+   * Va aquí y no en la pantalla porque en Compose es fácil escribir `"$link.label"`: Kotlin lo
+   * interpreta como `link.toString()` seguido del texto «.label» y la tarjeta acaba mostrando el
+   * volcado entero del `DownloadLink`. Con `${...}` no hay ambigüedad y el test lo vigila.
+   */
+  fun title(link: DownloadLink): String {
+    val quant = quantOf(link)
+    return if (quant == null) link.label else "${link.label} · $quant"
+  }
+
   /** Texto de la tarjeta: "42% · 1.240 de 2.583 MB · 8,2 MB/s · ETA 3 min". */
   fun progress(link: DownloadLink): String =
     buildString {

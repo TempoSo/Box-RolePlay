@@ -194,14 +194,13 @@ private fun DownloadLinkCard(
   onProjectorAction: (String) -> Unit,
 ) {
   val extraBytes = projector?.sizeBytes ?: 0L
-  val currentQuant = link.variants.firstOrNull { it.fileName == link.fileName }?.quant
   val recommended = device.recommendedVariant(link, extraBytes)
   val fit = device.fit(groupBytes)
 
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Text(
-        if (currentQuant == null) link.label else "$link.label · $currentQuant",
+        DownloadLinkFormat.title(link),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         maxLines = 2,
