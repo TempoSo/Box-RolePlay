@@ -41,6 +41,61 @@
 
 ## 📝 Registro
 
+### 2026-12-02 — Importar modelos sin preguntas trampa y desinstalar el proyector de visión con su modelo
+
+- **Rama**: `modelos-unificados`.
+- **Qué**:
+  - **Importación más corta**: el diálogo de importar ya no pregunta top-k, top-p ni temperatura (se
+    usan los valores por defecto de la app) y desaparece el selector de «aceleradores compatibles»,
+    que arrancaba con solo CPU y dejaba al modelo atrapado en «Solo admite CPU» para siempre. El
+    motor y los aceleradores se deducen del archivo: los `.gguf` van a llama.cpp en CPU; los LiteRT
+    (`.task`, `.litertlm`, `.tflite`, `.bin`) arrancan en CPU con GPU disponible.
+  - **«Editar» desbloquea la GPU**: para un modelo LiteRT, el diálogo ofrece siempre CPU y GPU
+    (además de las que declare el modelo), así que los modelos importados antes con solo CPU pueden
+    pasar a GPU a mano. Los GGUF siguen explicando que van en CPU.
+  - **Desinstalar con su proyector**: el diálogo de «Desinstalar» enseña una casilla «Borrar también
+    el proyector de visión (X MB)», marcada solo cuando nadie más lo usa. Si lo comparten otros
+    modelos instalados de la misma familia, lo referencia un motor guardado o es el que usa el motor
+    ahora mismo, no se ofrece y se explica por qué se conserva. Al borrarlo se libera el archivo, su
+    enlace del catálogo vuelve a «sin descargar» y, si era el activo, se vacía `EnginePerfStore.mmproj`.
+    `cancelDownloadModel()` sigue llamando a `deleteModel` sin el flag, así que cancelar una descarga
+    nunca se lleva un proyector.
+  - **Residuos de verdad**: `mmprojInUse` contaba **todos** los proyectores del catálogo, aunque su
+    modelo no estuviera instalado; por eso «Limpiar residuos» nunca ofrecía un `mmproj` huérfano.
+    Ahora solo cuentan los de un grupo con modelo instalado, el elegido en Rendimiento y los que usan
+    motores guardados. La tarjeta de residuos menciona también los proyectores sin modelo.
+  - **Plan de las fases 3-5**: [`PLAN_FASES.md`](PLAN_FASES.md) recoge audio unificado (Whisper
+    local + voz por personaje), reparación/traducción de personajes y traducción de tarjetas de la
+    tienda, con el caso real de `Yes, My Liege.json` medido.
+- **Archivos exactos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/ProjectorLinks.kt`
+    (nuevo: proyector de un modelo, quién lo comparte y cuándo se puede borrar; funciones puras).
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/downloads/ProjectorLinksTest.kt`
+    (nuevo: 7 pruebas del proyector).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`
+    (`deleteModel(model, alsoDeleteProjector)`, `projectorFor`, `deleteProjectorFile`,
+    `installedModelFiles`, `markCatalogLinkAsDeleted(fileName)` y el `mmprojInUse` corregido).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/ConfirmDeleteModelDialog.kt`
+    (casilla del proyector, motivo para conservarlo y espacio total liberado).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/DeleteModelButton.kt`
+    (calcula el proyector al pulsar «Desinstalar» y pasa la elección).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelImportDialog.kt`
+    (sin top-k/top-p/temperatura ni selector de aceleradores; `acceleratorsFor(fileName)`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`
+    (CPU y GPU siempre disponibles para LiteRT).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`
+    (texto de «Archivos sin usar» con proyectores).
+  - `analisis/PLAN_FASES.md` (nuevo: plan de las fases 3-5).
+- **Por qué**: tres trampas de la app Modelos que se veían en el Xiaomi. Importar un LiteRT sin tocar
+  el selector lo dejaba en CPU para siempre, sin manera de arreglarlo desde «Editar». Desinstalar un
+  modelo dejaba su proyector de visión ocupando 800 MB-1 GB sin ninguna forma de borrarlo desde la
+  app, y «Limpiar residuos» tampoco lo encontraba porque el catálogo lo daba por «en uso».
+- **Verificación**: `:app:testDebugUnitTest` en verde (369 pruebas, 0 fallos) y
+  `:app:compileDebugKotlin` correcto. APK release arm64 en `APK/Nexo-arm64-release.apk`
+  (532.830.180 B, MD5 `4fee0262afba4d16c7fe8b924beefcdb`, sin `android:testOnly`, verificado con
+  `aapt2 dump xmltree`). Pendiente de prueba manual en el Xiaomi. Sin cambios en submódulos ni en
+  `analisis/PRUEBAS.md`.
+
 ### 2026-12-02 — «Mis modelos»: tarjetas sin botones tras borrar, fondo cortado y cuantizaciones que dejaban de figurar como instaladas
 
 - **Rama**: `modelos-unificados`.

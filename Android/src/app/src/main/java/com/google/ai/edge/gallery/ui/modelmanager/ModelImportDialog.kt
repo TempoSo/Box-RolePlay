@@ -73,9 +73,9 @@ import com.google.ai.edge.gallery.data.DEFAULT_TOPP
 import com.google.ai.edge.gallery.data.IMPORTS_DIR
 import com.google.ai.edge.gallery.data.LabelConfig
 import com.google.ai.edge.gallery.data.NumberSliderConfig
-import com.google.ai.edge.gallery.data.SegmentedButtonConfig
 import com.google.ai.edge.gallery.data.ValueType
 import com.google.ai.edge.gallery.data.convertValueToTargetType
+import com.google.ai.edge.gallery.engine.InferenceEngineType
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.proto.LlmConfig
 import com.google.ai.edge.gallery.ui.common.ConfigEditorsPanel
@@ -91,11 +91,20 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "AGModelImportDialog"
 
-private val SUPPORTED_ACCELERATORS: List<Accelerator> =
-  if (isPixel10()) {
-    listOf(Accelerator.CPU)
+/**
+ * Motores que puede usar un modelo importado. Se deducen del archivo en vez de preguntarse:
+ * - GGUF: llama.cpp, siempre CPU.
+ * - LiteRT: arranca en CPU y la GPU queda disponible para activarla en «Editar».
+ *
+ * Antes el diálogo tenía un selector de «aceleradores compatibles» con solo CPU marcado por
+ * defecto. Si el usuario no lo tocaba, el modelo quedaba atrapado en «Solo admite CPU» para
+ * siempre, porque la lista de motores se copiaba tal cual al modelo importado.
+ */
+private fun acceleratorsFor(fileName: String): List<String> =
+  if (InferenceEngineType.fromModelPath(fileName) == InferenceEngineType.LLAMA_CPP || isPixel10()) {
+    listOf(Accelerator.CPU.label)
   } else {
-    listOf(Accelerator.CPU, Accelerator.GPU, Accelerator.NPU)
+    listOf(Accelerator.CPU.label, Accelerator.GPU.label)
   }
 
 private val IMPORT_CONFIGS_LLM: List<Config> =
@@ -110,37 +119,10 @@ private val IMPORT_CONFIGS_LLM: List<Config> =
       defaultValue = 2048f,
       valueType = ValueType.INT,
     ),
-    NumberSliderConfig(
-      key = ConfigKeys.DEFAULT_TOPK,
-      sliderMin = 5f,
-      sliderMax = 40f,
-      defaultValue = DEFAULT_TOPK.toFloat(),
-      valueType = ValueType.INT,
-    ),
-    NumberSliderConfig(
-      key = ConfigKeys.DEFAULT_TOPP,
-      sliderMin = 0.0f,
-      sliderMax = 1.0f,
-      defaultValue = DEFAULT_TOPP,
-      valueType = ValueType.FLOAT,
-    ),
-    NumberSliderConfig(
-      key = ConfigKeys.DEFAULT_TEMPERATURE,
-      sliderMin = 0.0f,
-      sliderMax = 2.0f,
-      defaultValue = DEFAULT_TEMPERATURE,
-      valueType = ValueType.FLOAT,
-    ),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_IMAGE, defaultValue = false),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_AUDIO, defaultValue = false),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_MOBILE_ACTIONS, defaultValue = false),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_THINKING, defaultValue = false),
-    SegmentedButtonConfig(
-      key = ConfigKeys.COMPATIBLE_ACCELERATORS,
-      defaultValue = SUPPORTED_ACCELERATORS[0].label,
-      options = SUPPORTED_ACCELERATORS.map { it.label },
-      allowMultiple = true,
-    ),
   )
 
 @Composable
@@ -203,6 +185,12 @@ fun ModelImportDialog(
         ) {
           // Default configs for users to set.
           ConfigEditorsPanel(configs = IMPORT_CONFIGS_LLM, values = values)
+          Text(
+            "El motor se elige solo: los GGUF usan llama.cpp en CPU; los LiteRT arrancan en CPU " +
+              "y pueden cambiarse a GPU en «Editar».",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
 
         // Button row.
@@ -216,37 +204,13 @@ fun ModelImportDialog(
           // Import button
           Button(
             onClick = {
-              val supportedAccelerators =
-                (convertValueToTargetType(
-                    value = values.get(ConfigKeys.COMPATIBLE_ACCELERATORS.label)!!,
-                    valueType = ValueType.STRING,
-                  )
-                    as String)
-                  .split(",")
+              val supportedAccelerators = acceleratorsFor(fileName)
               val defaultMaxTokens =
                 convertValueToTargetType(
                   value = values.get(ConfigKeys.DEFAULT_MAX_TOKENS.label)!!,
                   valueType = ValueType.INT,
                 )
                   as Int
-              val defaultTopk =
-                convertValueToTargetType(
-                  value = values.get(ConfigKeys.DEFAULT_TOPK.label)!!,
-                  valueType = ValueType.INT,
-                )
-                  as Int
-              val defaultTopp =
-                convertValueToTargetType(
-                  value = values.get(ConfigKeys.DEFAULT_TOPP.label)!!,
-                  valueType = ValueType.FLOAT,
-                )
-                  as Float
-              val defaultTemperature =
-                convertValueToTargetType(
-                  value = values.get(ConfigKeys.DEFAULT_TEMPERATURE.label)!!,
-                  valueType = ValueType.FLOAT,
-                )
-                  as Float
               val supportImage =
                 convertValueToTargetType(
                   value = values.get(ConfigKeys.SUPPORT_IMAGE.label)!!,
@@ -279,9 +243,9 @@ fun ModelImportDialog(
                     LlmConfig.newBuilder()
                       .addAllCompatibleAccelerators(supportedAccelerators)
                       .setDefaultMaxTokens(defaultMaxTokens)
-                      .setDefaultTopk(defaultTopk)
-                      .setDefaultTopp(defaultTopp)
-                      .setDefaultTemperature(defaultTemperature)
+                      .setDefaultTopk(DEFAULT_TOPK)
+                      .setDefaultTopp(DEFAULT_TOPP)
+                      .setDefaultTemperature(DEFAULT_TEMPERATURE)
                       .setSupportImage(supportImage)
                       .setSupportAudio(supportAudio)
                       .setSupportMobileActions(supportMobileActions)

@@ -61,7 +61,16 @@ fun ModelEditDialog(
   onSave: (ModelOverridesStore.Overrides) -> Unit,
 ) {
   val isGguf = InferenceEngineType.fromModelPath(model.downloadFileName) == InferenceEngineType.LLAMA_CPP
-  val acceleratorOptions = model.accelerators.map { it.label }.distinct()
+  // LiteRT puede usar CPU y GPU con el mismo archivo. Se ofrecen siempre para que un modelo
+  // importado antes (cuando el diálogo solo marcaba CPU) no quede atrapado en «Solo admite CPU»:
+  // si la GPU falla en este teléfono, se vuelve a CPU. NPU solo si el modelo lo declara.
+  val acceleratorOptions =
+    if (isGguf) {
+      listOf(Accelerator.CPU.label)
+    } else {
+      (listOf(Accelerator.CPU.label, Accelerator.GPU.label) + model.accelerators.map { it.label })
+        .distinct()
+    }
   val currentAccelerator =
     savedOverrides?.accelerator?.takeIf { it in acceleratorOptions }
       ?: model.getStringConfigValue(

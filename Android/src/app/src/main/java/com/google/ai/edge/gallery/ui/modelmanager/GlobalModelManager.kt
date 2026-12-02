@@ -656,8 +656,9 @@ private fun ResiduesCard(report: ResidueReport, onClean: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
       )
       Text(
-        "Quedan ${DownloadLinkFormat.size(report.totalBytes)} en descargas a medias o modelos que " +
-          "ya no están en la lista. Limpiarlos no borra ningún modelo instalado, chat ni personaje.",
+        "Quedan ${DownloadLinkFormat.size(report.totalBytes)} en descargas a medias, modelos que " +
+          "ya no están en la lista o proyectores de visión sin modelo. Limpiarlos no borra ningún " +
+          "modelo instalado, chat ni personaje.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

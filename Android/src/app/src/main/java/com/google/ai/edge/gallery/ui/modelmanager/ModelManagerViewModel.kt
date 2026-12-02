@@ -56,7 +56,8 @@ import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
 import com.google.ai.edge.gallery.data.downloads.LinkState
-import com.google.ai.edge.gallery.data.downloads.LinkTarget
+import com.google.ai.edge.gallery.data.downloads.ProjectorInfo
+import com.google.ai.edge.gallery.data.downloads.ProjectorLinks
 import com.google.ai.edge.gallery.data.downloads.ResidueReport
 import com.google.ai.edge.gallery.data.downloads.ResidueScanner
 import com.google.ai.edge.gallery.proto.AccessTokenData
@@ -441,7 +442,13 @@ constructor(
     deleteModel(model = model)
   }
 
-  fun deleteModel(model: Model) {
+  fun deleteModel(model: Model, alsoDeleteProjector: Boolean = false) {
+    // El proyector se calcula ANTES de quitar el modelo de las listas: así sabemos qué otros
+    // modelos instalados lo comparten. `cancelDownloadModel` llama a esta función sin el flag y
+    // nunca se lleva por delante un proyector.
+    val projector =
+      if (alsoDeleteProjector) projectorFor(model)?.takeIf { it.canDelete } else null
+
     modelOverridesStore.clear(model.name)
     if (model.imported) {
       deleteFilesFromImportDir(model.downloadFileName)
@@ -482,6 +489,57 @@ constructor(
         modelImportingUpdateTrigger = System.currentTimeMillis(),
       )
     _uiState.update { newUiState }
+
+    if (projector != null) deleteProjectorFile(projector.fileName)
+  }
+
+  /**
+   * Proyector de visión que acompaña a un modelo del catálogo, con el detalle de quién más lo usa.
+   * `null` si el modelo no vino del catálogo, no tiene proyector o el archivo ya no está en disco.
+   */
+  fun projectorFor(model: Model): ProjectorInfo? {
+    DownloadLinkStore.attach(context)
+    val modelFile = model.downloadFileName.substringAfterLast('/')
+    if (modelFile.isBlank()) return null
+    val info =
+      ProjectorLinks.forModel(
+        links = DownloadLinkStore.snapshot(),
+        installedModelFiles = installedModelFiles(),
+        modelFile = modelFile,
+        activeMmproj = EnginePerfStore(context).load().mmproj,
+        presetMmprojs = EnginePresetStore(context).all().map { it.mmproj },
+      ) ?: return null
+    return info.takeIf { File(MmprojFiles.dir(context), it.fileName).exists() }
+  }
+
+  /**
+   * Borra el archivo del proyector, devuelve su enlace del catálogo a «sin descargar» y, si era el
+   * que usa el motor, lo deselecciona para que no quede apuntando a un archivo inexistente.
+   */
+  private fun deleteProjectorFile(fileName: String) {
+    File(MmprojFiles.dir(context), fileName).delete()
+    markCatalogLinkAsDeleted(fileName = fileName)
+    val perfStore = EnginePerfStore(context)
+    if (perfStore.load().mmproj == fileName) {
+      perfStore.save(perfStore.load().copy(mmproj = ""))
+    }
+  }
+
+  /**
+   * Nombres de archivo de los modelos que están instalados de verdad: los registrados en cada tarea
+   * (incluidos sus auxiliares) y los importados a mano. Es la lista que decide qué proyectores
+   * siguen en uso; los enlaces del catálogo, por sí solos, no cuentan.
+   */
+  private fun installedModelFiles(): Set<String> {
+    val registered =
+      uiState.value.tasks.flatMap { task ->
+        task.models.flatMap { model ->
+          listOf(model.downloadFileName.substringAfterLast('/')) +
+            model.extraDataFiles.map { it.downloadFileName.substringAfterLast('/') }
+        }
+      }
+    val imported = dataStoreRepository.readImportedModels().map { it.fileName }
+    return (registered + imported).filter { it.isNotBlank() }.toSet()
   }
 
   /**
@@ -489,7 +547,11 @@ constructor(
    * «sin descargar». Antes la tarjeta seguía mostrando «Instalado» hasta reiniciar la app.
    */
   private fun markCatalogLinkAsDeleted(model: Model) {
-    val fileName = model.downloadFileName.substringAfterLast('/')
+    markCatalogLinkAsDeleted(fileName = model.downloadFileName.substringAfterLast('/'))
+  }
+
+  /** Igual que [markCatalogLinkAsDeleted] pero por nombre de archivo (también sirve al proyector). */
+  private fun markCatalogLinkAsDeleted(fileName: String) {
     if (fileName.isBlank()) return
     DownloadLinkStore.attach(context)
     DownloadLinkStore.snapshot()
@@ -833,10 +895,16 @@ constructor(
       dataStoreRepository.readImportedModels().map { it.fileName }.toSet() +
         links.map { it.fileName } +
         registeredFiles
+    // Un proyector solo cuenta como «en uso» si su modelo sigue instalado, si es el que usa el
+    // motor ahora mismo o si lo referencia un motor guardado. Antes bastaba con que existiera el
+    // enlace del catálogo: el archivo nunca se ofrecía como residuo y se quedaba para siempre.
     val mmprojInUse =
-      links.filter { it.target == LinkTarget.MMPROJ }.map { it.fileName }.toSet() +
-        EnginePerfStore(context).load().mmproj +
-        EnginePresetStore(context).all().map { it.mmproj }
+      ProjectorLinks.inUse(
+        links = links,
+        installedModelFiles = installedModelFiles(),
+        activeMmproj = EnginePerfStore(context).load().mmproj,
+        presetMmprojs = EnginePresetStore(context).all().map { it.mmproj },
+      )
     // Una descarga en marcha, en pausa o fallida conserva su `.part` para poder reanudarse: no es
     // un residuo y borrarlo rompería la descarga mientras el worker sigue escribiendo.
     val activePartials =

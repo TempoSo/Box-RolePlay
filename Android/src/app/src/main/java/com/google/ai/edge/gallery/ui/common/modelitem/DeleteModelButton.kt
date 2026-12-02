@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.alpha
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
+import com.google.ai.edge.gallery.data.downloads.ProjectorInfo
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
 /** Composable function to display a button for deleting the downloaded model. */
@@ -44,14 +45,23 @@ fun DeleteModelButton(
   modifier: Modifier = Modifier,
   showDeleteButton: Boolean = true,
 ) {
-  var showConfirmDeleteDialog by remember { mutableStateOf(false) }
+  var showConfirmDeleteDialog by remember(model) { mutableStateOf(false) }
+  // Se calcula al pulsar «Desinstalar» (no al pintar la tarjeta): así el tamaño y quién comparte el
+  // proyector son los de ese momento. `remember(model)` evita arrastrar la info de otro modelo si la
+  // fila se reutiliza.
+  var projector by remember(model) { mutableStateOf<ProjectorInfo?>(null) }
 
   Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
     when (downloadStatus?.status) {
       // Button to delete the download.
       ModelDownloadStatusType.SUCCEEDED -> {
         if (showDeleteButton) {
-          IconButton(onClick = { showConfirmDeleteDialog = true }) {
+          IconButton(
+            onClick = {
+              projector = modelManagerViewModel.projectorFor(model)
+              showConfirmDeleteDialog = true
+            }
+          ) {
             Icon(
               Icons.Outlined.Delete,
               contentDescription = "Desinstalar modelo",
@@ -69,8 +79,9 @@ fun DeleteModelButton(
   if (showConfirmDeleteDialog) {
     ConfirmDeleteModelDialog(
       model = model,
-      onConfirm = {
-        modelManagerViewModel.deleteModel(model = model)
+      projector = projector,
+      onConfirm = { deleteProjector ->
+        modelManagerViewModel.deleteModel(model = model, alsoDeleteProjector = deleteProjector)
         showConfirmDeleteDialog = false
       },
       onDismiss = { showConfirmDeleteDialog = false },
