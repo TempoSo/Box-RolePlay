@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -153,6 +155,7 @@ fun DownloadsCatalog(
             groupBytes = groupBytes,
             warning = device.warningFor(link, groupBytes),
             onSelectVariant = { viewModel.selectVariant(link, it) },
+            isVariantInstalled = { viewModel.isVariantInstalled(link, it) },
             onDownload = { viewModel.download(link) },
             onPause = { viewModel.pause(link) },
             onCancel = { viewModel.cancel(link) },
@@ -191,6 +194,7 @@ private fun DownloadLinkCard(
   groupBytes: Long,
   warning: String?,
   onSelectVariant: (DownloadVariant) -> Unit,
+  isVariantInstalled: (DownloadVariant) -> Boolean,
   onDownload: () -> Unit,
   onPause: () -> Unit,
   onCancel: () -> Unit,
@@ -265,9 +269,20 @@ private fun DownloadLinkCard(
           link.variants.forEach { variant ->
             val variantFit = device.fit(variant.sizeBytes + extraBytes)
             val selected = variant.fileName == link.fileName
+            val installed = isVariantInstalled(variant)
             FilterChip(
               selected = selected,
               onClick = { onSelectVariant(variant) },
+              leadingIcon =
+                if (installed) {
+                  {
+                    Icon(
+                      Icons.Rounded.Check,
+                      contentDescription = "Cuantización ya descargada",
+                      modifier = Modifier.size(16.dp),
+                    )
+                  }
+                } else null,
               label = {
                 Text(
                   "${variant.quant} · ${variantFit.label}",

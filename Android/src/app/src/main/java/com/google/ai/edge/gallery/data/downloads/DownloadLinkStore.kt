@@ -137,19 +137,31 @@ object DownloadLinkStore {
     }
   }
 
-  /** Un COMPLETED cuyo archivo ya no está pasa a IDLE: evita tarjetas "descargadas" falsas. */
+  /**
+   * Sincroniza el estado con el disco en los dos sentidos: un COMPLETED cuyo archivo ya no está pasa
+   * a IDLE, y un enlace sin descargar cuyo archivo sí está pasa a COMPLETED. Lo segundo es lo que
+   * hace que al volver a una cuantización ya descargada la tarjeta diga «Instalado» al momento.
+   */
   fun reconcileFiles(context: Context) {
     attach(context)
-    val imports = File(context.getExternalFilesDir(null), IMPORTS_DIR)
-    val mmproj = File(context.filesDir, "mmproj")
-    snapshot()
-      .filter { it.state == LinkState.COMPLETED }
-      .forEach { link ->
-        val dir = if (link.target == LinkTarget.MMPROJ) mmproj else imports
-        if (!File(dir, link.fileName).exists()) {
+    snapshot().forEach { link ->
+      val exists = pathFor(context, link).isFile
+      when {
+        !exists && link.state == LinkState.COMPLETED ->
           update(link.id) { it.copy(state = LinkState.IDLE, receivedBytes = 0L, error = "") }
-        }
+        // Con una descarga en marcha manda el worker: no se adelanta el estado.
+        exists && link.state != LinkState.COMPLETED && link.state != LinkState.DOWNLOADING ->
+          update(link.id) {
+            it.copy(
+              state = LinkState.COMPLETED,
+              receivedBytes = if (it.sizeBytes > 0L) it.sizeBytes else it.receivedBytes,
+              bytesPerSecond = 0L,
+              remainingMs = 0L,
+              error = "",
+            )
+          }
       }
+    }
   }
 
   fun pathFor(context: Context, link: DownloadLink): File {

@@ -41,6 +41,23 @@
 
 ## 📝 Registro
 
+### 2026-12-02 — «Mis modelos»: tarjetas sin botones tras borrar, fondo cortado y cuantizaciones que dejaban de figurar como instaladas
+
+- **Rama**: `modelos-unificados`.
+- **Qué**:
+  - **Botones que desaparecían tras desinstalar**: al borrar un modelo, la tarjeta que subía de posición conservaba el estado de descarga del modelo borrado (sin descarga), así que se quedaba sin icono, sin papelera y con el panel de descarga de una tarjeta vacía («Open»/descarga) hasta salir y volver a entrar. La clave de los `items` era inexistente, así que Compose reutilizaba el estado por posición; ahora cada fila lleva `key = { it.name }` y el estado interno de la tarjeta se recalcula con `remember(model)`.
+  - **Fondo cortado con la lista vacía o con pocos modelos**: el color de superficie se pintaba en el propio `LazyColumn`, que se encoge al alto de su contenido, y por debajo quedaba el verde de la app cortado a media pantalla. El fondo pasa a un `Box` a tamaño completo (`fillMaxSize`) y el `LazyColumn` solo lista.
+  - **Cuantización ya descargada que volvía a salir sin instalar**: cambiar de q2 a q4 y volver a q2 marcaba el archivo como no descargado aunque seguía en disco. `selectVariant` borraba el archivo completo de la cuantización anterior (dejaba de existir y no había nada que reconciliar) y la reconciliación solo miraba un sentido (COMPLETED sin archivo → IDLE). Ahora al cambiar de cuantización solo se descarta el `.part` de la anterior, `reconcileFiles` también promueve a COMPLETED los enlaces cuyo archivo ya está en disco, se reconcilia al cambiar de variante y cada chip de cuantización lleva un check si ese archivo ya está descargado.
+- **Archivos exactos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/ModelItem.kt` (`remember(model)` para estado de descarga y expansión + comentario del motivo).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt` (fondo en `Box` con `fillMaxSize`, `key = { it.name }` en las listas de modelos instalados e importados).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelList.kt` (`key = { it.name }` en los modelos recomendados de una tarea).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkStore.kt` (`reconcileFiles` bidireccional: IDLE/PAUSED/FAILED con archivo en disco → COMPLETED).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsViewModel.kt` (`selectVariant` ya no borra el modelo descargado, reconcilia tras cambiar; nuevo `isVariantInstalled`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt` (check en el chip de las cuantizaciones ya descargadas).
+- **Por qué**: tres fallos de estado vistos en el Xiaomi al probar el rediseño. El más grave era el de las cuantizaciones: la app borraba un modelo de 3–4 GB por el simple hecho de mirar otra versión en el catálogo, y encima luego decía que nunca se había descargado. El estado de Compose por posición era la causa del «Big» (tarjeta a medio pintar) tras desinstalar.
+- **Verificación**: `:app:compileDebugKotlin` y `:app:testDebugUnitTest` en verde (362 pruebas, 0 fallos); APK release arm64 en `APK/Nexo-arm64-release.apk` (532.813.796 B, MD5 `689e09b0d00ddbeef59c23f6c2508dfb`) publicado en https://gofile.io/d/AQzyRUzg (sin `android:testOnly`, ver nota de build de la entrada del 2026-12-01). Pendiente de prueba manual en el Xiaomi. Tres comprobaciones nuevas al final de la sección pendiente de `analisis/PLAN_PRUEBAS.md`. Sin cambios en submódulos ni en `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — Gestión de modelos honesta: catálogo sin «Usar», «Desinstalar», parciales y residuos
 
 - **Rama**: `modelos-unificados`.

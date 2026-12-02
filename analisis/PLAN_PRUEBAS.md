@@ -34,6 +34,9 @@
 - [ ] **Borrar en «Mis modelos»**: al desinstalar, la tarjeta del Catálogo deja de estar en «Instalado» al volver a la pestaña.
 - [ ] **Inicio sin duplicados**: no hay tarjeta «Descargas» ni app «Descargas»; solo queda el acceso por «Tus apps».
 - [ ] **Volver atrás**: desde el chat abierto con «Probar» en «Mis modelos», atrás devuelve a «Mis modelos» (no al inicio ni a Inferencia).
+- [ ] **Tarjetas tras desinstalar**: con varios modelos descargados, desinstalar uno deja las tarjetas siguientes **completas** (icono de descargado, papelera, «Probar»/«Editar»); ninguna queda a medio pintar ni con el panel de descarga vacío. No hace falta salir y volver a entrar.
+- [ ] **Fondo sin cortes**: con 0 o 1 modelo en «Mis modelos», el fondo de la lista llega hasta el borde inferior y no se ve el verde de la app cortado a media pantalla; con muchos modelos se ve igual que antes.
+- [ ] **Cuantizaciones instaladas**: descargar q2, cambiar el chip a q4 y volver a q2 → la tarjeta sigue en «Instalado», con «Abrir en Mis modelos»; el chip de q2 lleva un check y el `.gguf` de q2 **no** se ha borrado del almacenamiento.
 
 ---
 

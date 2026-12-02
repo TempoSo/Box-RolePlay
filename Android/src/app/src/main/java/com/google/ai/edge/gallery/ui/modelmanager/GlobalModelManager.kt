@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -329,11 +330,12 @@ fun GlobalModelManager(
       return@Scaffold
     }
 
-    Box() {
+    // El fondo cubre toda el área de contenido: antes iba en el LazyColumn y este se encogía al
+    // alto de la lista, así que con pocos modelos (o ninguno) el verde se cortaba a media pantalla.
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
       LazyColumn(
         modifier =
-          Modifier.background(MaterialTheme.colorScheme.surfaceContainer)
-            .fillMaxWidth()
+          Modifier.fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(top = innerPadding.calculateTopPadding()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -364,7 +366,7 @@ fun GlobalModelManager(
           }
         }
 
-        items(builtInModels) { model ->
+        items(builtInModels, key = { it.name }) { model ->
           val expanded = modelItemExpandedStates.getOrDefault(model.name, true)
           ModelItem(
             model = model,
@@ -389,7 +391,7 @@ fun GlobalModelManager(
             )
           }
         }
-        items(importedModels) { model ->
+        items(importedModels, key = { it.name }) { model ->
           ModelItem(
             model = model,
             task = null,

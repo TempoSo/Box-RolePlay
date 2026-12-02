@@ -300,7 +300,7 @@ fun ModelList(
         }
 
       // List of models within a task.
-      items(items = models) { model ->
+      items(items = models, key = { it.name }) { model ->
         val expanded = modelItemExpandedStates.getOrDefault(model.name, null)
         ModelItem(
           model = model,

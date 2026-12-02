@@ -83,12 +83,15 @@ fun ModelItem(
   onExpanded: (Boolean) -> Unit = {},
 ) {
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
-  val downloadStatus by remember {
+  // `remember(model)`: las listas de Compose reutilizan el estado por posición. Al borrar un
+  // modelo, la tarjeta del siguiente ocupaba ese hueco y conservaba el estado del modelo borrado
+  // (sin descarga), así que se quedaba sin icono, sin papelera y con «Open» hasta salir y volver.
+  val downloadStatus by remember(model) {
     derivedStateOf { modelManagerUiState.modelDownloadStatus[model.name] }
   }
 
   val isBestOverall = model.bestForTaskIds.contains(task?.id ?: "")
-  var isExpanded by remember { mutableStateOf(expanded ?: isBestOverall) }
+  var isExpanded by remember(model) { mutableStateOf(expanded ?: isBestOverall) }
 
   val isDownloadFailed = downloadStatus?.status == ModelDownloadStatusType.FAILED
   val isAicore = model.runtimeType == RuntimeType.AICORE

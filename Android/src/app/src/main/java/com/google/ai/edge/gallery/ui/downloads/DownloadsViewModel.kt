@@ -40,17 +40,24 @@ class DownloadsViewModel @Inject constructor(@ApplicationContext private val con
   }
 
   /**
-   * Cambia la cuantización de una familia. Se borra el archivo anterior y su `.part`: son GGUF
-   * distintos, reanudar desde el viejo mezclaría los dos. El estado vuelve a IDLE y el worker
-   * leerá el nuevo nombre del store al pulsar Descargar.
+   * Cambia la cuantización de una familia. Solo se descarta lo que quedó a medias del archivo
+   * anterior (su `.part`): las cuantizaciones son GGUF distintos y reanudar mezclaría los dos. Un
+   * modelo **ya descargado no se borra** al probar otra versión; antes cambiaba el `.part` y de paso
+   * borraba el archivo completo, así que al volver a la cuantización anterior aparecía como si nunca
+   * se hubiera descargado.
    */
   fun selectVariant(link: DownloadLink, variant: DownloadVariant) {
     if (variant.fileName == link.fileName) return
     workManager.cancelUniqueWork(link.id)
-    DownloadLinkStore.pathFor(context, link).delete()
     File(DownloadLinkStore.pathFor(context, link).path + ".part").delete()
     DownloadLinkStore.update(link.id) { it.withVariant(variant) }
+    // Si esa cuantización ya está en el dispositivo, la tarjeta vuelve a «Instalado» al instante.
+    DownloadLinkStore.reconcileFiles(context)
   }
+
+  /** true si esa cuantización ya está descargada: la tarjeta la marca con un check. */
+  fun isVariantInstalled(link: DownloadLink, variant: DownloadVariant): Boolean =
+    DownloadLinkStore.pathFor(context, link.withVariant(variant)).isFile
 
   /** Pausa conservando el `.part`: al reanudar se envía el rango HTTP desde ahí. */
   fun pause(link: DownloadLink) {
