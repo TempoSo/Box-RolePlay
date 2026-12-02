@@ -45,13 +45,15 @@
 
 - **Rama**: `desarrollo` (fast-forward desde `modelos-unificados`; sin conflictos, 12 commits).
 - **Qué**: se unifica en `desarrollo` todo el trabajo de la app Modelos (gestión honesta, importación
-  sin trampas y proyector de visión) y se suben las dos ramas. `main` sigue sin tocar hasta validar
-  en el Xiaomi, como manda la regla de la única rama de pruebas.
+  sin trampas y proyector de visión) y se sube. Después se **elimina** la rama
+  `modelos-unificados` (local y remota) al quedar fusionada, para volver a tener solo `main` y
+  `desarrollo`. `main` sigue sin tocar hasta validar en el Xiaomi, como manda la regla de la única
+  rama de pruebas.
 - **Archivos exactos**: ninguno de código (solo este registro en `analisis/CAMBIOS.md`).
 - **Por qué**: volver a tener una sola rama de trabajo/pruebas y que el trabajo deje de vivir en una
   rama aparte.
-- **Verificación**: `f454317` en `origin/desarrollo` y `origin/modelos-unificados`; árbol limpio.
-  APK release arm64 en `APK/Nexo-arm64-release.apk` (532.830.180 B, MD5
+- **Verificación**: `f454317` en `origin/desarrollo` (y en `origin/modelos-unificados` hasta su
+  borrado); árbol limpio. APK release arm64 en `APK/Nexo-arm64-release.apk` (532.830.180 B, MD5
   `4fee0262afba4d16c7fe8b924beefcdb`, sin `android:testOnly`).
 
 ### 2026-12-02 — Importar modelos sin preguntas trampa y desinstalar el proyector de visión con su modelo
