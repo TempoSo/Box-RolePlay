@@ -76,7 +76,7 @@ fun ModelEditDialog(
         key = ConfigKeys.VISION_ACCELERATOR,
         defaultValue = model.visionAccelerator.label,
       ).takeIf { it in visionOptions }
-      ?: Accelerator.GPU.label
+      ?: Accelerator.CPU.label
 
   var supportImage by remember { mutableStateOf(savedOverrides?.supportImage ?: model.llmSupportImage) }
   var supportAudio by remember { mutableStateOf(savedOverrides?.supportAudio ?: model.llmSupportAudio) }

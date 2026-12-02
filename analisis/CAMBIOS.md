@@ -41,6 +41,18 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — El codificador de visión también en CPU por defecto
+
+- **Rama**: `modelos-unificados`.
+- **Qué**: el motor del codificador de imagen (visión) de los LiteRT pasa a **CPU por defecto**, en línea con el resto de motores. GPU queda disponible en «Modelos → Editar → Motor de imagen».
+  - `data/Consts.kt`: `DEFAULT_VISION_ACCELERATOR` pasa de `Accelerator.GPU` a `Accelerator.CPU`.
+  - `data/Model.kt`: el campo `Model.visionAccelerator` nace en `Accelerator.CPU` (afecta a los modelos importados, que no pasan por la allowlist).
+  - `Android/src/app/src/main/assets/model_allowlist.json`: los dos modelos con visión (`gemma-4-E2B-it`, `gemma-4-E4B-it`) pasan de `"visionAccelerator": "gpu"` a `"cpu"`.
+  - `ui/llmchat/LlmChatModelHelper.kt`: el valor de reserva (`else`) del `when` del backend de visión pasa de `Backend.GPU()` a `Backend.CPU()`, para que un valor desconocido no fuerce GPU.
+  - `ui/modelmanager/ModelEditDialog.kt`: si no hay ajuste guardado ni valor del modelo, el diálogo preselecciona CPU.
+- **Por qué**: el usuario aclaró que el ajuste que quería controlar era el de visión y que prefiere CPU por defecto (GPU solo si se elige a mano). Los GGUF no cambian: su proyector `mmproj` corre siempre dentro de llama.cpp, que está compilado sin CUDA/Vulkan/OpenCL.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Consts.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Model.kt`, `Android/src/app/src/main/assets/model_allowlist.json`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — LiteRT oficiales también en CPU, benchmark que compara motores y motor de visión por modelo
 
 - **Rama**: `modelos-unificados`.

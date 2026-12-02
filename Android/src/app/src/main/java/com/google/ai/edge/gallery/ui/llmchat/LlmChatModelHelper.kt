@@ -182,7 +182,7 @@ object LlmChatModelHelper : LlmModelHelper {
         Accelerator.GPU.label -> Backend.GPU()
         Accelerator.NPU.label, Accelerator.TPU.label ->
           Backend.NPU(nativeLibraryDir = context.applicationInfo.nativeLibraryDir)
-        else -> Backend.GPU()
+        else -> Backend.CPU()
       }
     val shouldEnableImage = supportImage
     val shouldEnableAudio = supportAudio

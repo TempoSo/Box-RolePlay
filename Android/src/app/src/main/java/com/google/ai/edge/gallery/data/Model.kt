@@ -260,7 +260,7 @@ data class Model(
   val accelerators: List<Accelerator> = listOf(),
 
   /** Accelerator for running vision encoder. */
-  val visionAccelerator: Accelerator = Accelerator.GPU,
+  val visionAccelerator: Accelerator = Accelerator.CPU,
 
   /** Whether the model is imported or not. */
   val imported: Boolean = false,
