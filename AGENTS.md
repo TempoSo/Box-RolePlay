@@ -29,6 +29,16 @@ cd Box-RolePlay/Android && ./gradlew :app:assembleDebug
 
 Si falla por sherpa-onnx: el AAR va en `Android/src/app/libs/sherpa-onnx.aar` (ver `Android/src/app/libs/LEEME.txt`).
 
+**APK de release arm64 (para probar en el teléfono):**
+
+```bash
+cd Android/src
+./gradlew :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease
+# sale en app/build/intermediates/apk/release/app-release.apk
+```
+
+`android.injected.testOnly=false` es obligatorio: filtrar ABI con una propiedad `android.injected.*` hace que AGP trate el build como «inyectado» y marque el APK `android:testOnly="true"` (no instala). Ojo: `android.injected.build.testOnly` **no existe**, es una errata que no hace nada. Verificar con `aapt2 dump xmltree APK --file AndroidManifest.xml`.
+
 ## Dispositivo de prueba
 
 Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64. Logs de la app: Ajustes de Roleplay → "Exportar logs"; logcat filtrado por `AGLlamaPerf`. Exportar logs **inmediatamente** tras reabrir la app si hubo crash.
