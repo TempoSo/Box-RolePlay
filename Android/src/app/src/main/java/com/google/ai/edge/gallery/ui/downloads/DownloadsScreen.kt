@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,14 +57,17 @@ import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 @Composable
 fun DownloadsCatalog(
   onSearchHf: () -> Unit,
-  onUseModel: (String) -> Unit,
-  onUseVision: () -> Unit,
+  onOpenInstalledModels: () -> Unit,
   modelManagerViewModel: ModelManagerViewModel,
   modifier: Modifier = Modifier,
   viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
   val links by viewModel.links.collectAsState()
   val device = viewModel.device
+
+  // Al entrar en la pestaña se reconcilia el disco: lo desinstalado en «Mis modelos» deja de salir
+  // como «Instalado» aquí sin necesidad de reiniciar la app.
+  LaunchedEffect(Unit) { viewModel.reconcile() }
 
   // Los modelos que acaban de descargarse se registran en la app aunque nadie esté mirando esta
   // pantalla; al volver a abrirla se reconcilian con la lista de ModelManager.
@@ -152,11 +157,12 @@ fun DownloadsCatalog(
             onPause = { viewModel.pause(link) },
             onCancel = { viewModel.cancel(link) },
             onRetry = { viewModel.download(link) },
-            onDeleteFile = { viewModel.deleteFile(link) },
             onRemove = { viewModel.removeLink(link) },
-            onUse = {
+            partialBytes = viewModel.partialBytes(link),
+            onDiscardPartial = { viewModel.discardPartial(link) },
+            onOpenInstalled = {
               modelManagerViewModel.syncDownloadLinks()
-              onUseModel(link.fileName)
+              onOpenInstalledModels()
             },
             onProjectorAction = { action ->
               projector?.let { p ->
@@ -165,10 +171,11 @@ fun DownloadsCatalog(
                   "pause" -> viewModel.pause(p)
                   "cancel" -> viewModel.cancel(p)
                   "delete" -> viewModel.deleteFile(p)
-                  "use" -> onUseVision()
                 }
               }
             },
+            projectorPartialBytes = projector?.let { viewModel.partialBytes(it) } ?: 0L,
+            onDiscardProjectorPartial = { projector?.let { viewModel.discardPartial(it) } },
           )
         }
       }
@@ -188,10 +195,13 @@ private fun DownloadLinkCard(
   onPause: () -> Unit,
   onCancel: () -> Unit,
   onRetry: () -> Unit,
-  onDeleteFile: () -> Unit,
   onRemove: () -> Unit,
-  onUse: () -> Unit,
+  partialBytes: Long,
+  onDiscardPartial: () -> Unit,
+  onOpenInstalled: () -> Unit,
   onProjectorAction: (String) -> Unit,
+  projectorPartialBytes: Long,
+  onDiscardProjectorPartial: () -> Unit,
 ) {
   val extraBytes = projector?.sizeBytes ?: 0L
   val recommended = device.recommendedVariant(link, extraBytes)
@@ -238,6 +248,7 @@ private fun DownloadLinkCard(
           )
         }
         FitBadge(fit)
+        if (link.state == LinkState.COMPLETED) InstalledChip()
       }
 
       if (link.variants.isNotEmpty()) {
@@ -278,15 +289,23 @@ private fun DownloadLinkCard(
         )
       }
       ProgressOrError(link)
+      if (isPartialState(link.state) && partialBytes > 0L) {
+        Text(
+          "Quedaron ${DownloadLinkFormat.size(partialBytes)} parciales",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
 
       LinkActionButtons(
         state = link.state,
+        partialBytes = partialBytes,
         onDownload = onDownload,
         onPause = onPause,
         onCancel = onCancel,
         onRetry = onRetry,
-        onDeleteFile = onDeleteFile,
-        onUse = onUse,
+        onDiscardPartial = onDiscardPartial,
+        onOpenInstalled = onOpenInstalled,
       )
       if (!link.pinned) TextButton(onClick = onRemove) { Text("Quitar enlace") }
 
@@ -298,15 +317,24 @@ private fun DownloadLinkCard(
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (projector.state == LinkState.COMPLETED) InstalledChip()
         ProgressOrError(projector)
+        if (isPartialState(projector.state) && projectorPartialBytes > 0L) {
+          Text(
+            "Quedaron ${DownloadLinkFormat.size(projectorPartialBytes)} parciales",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
         LinkActionButtons(
           state = projector.state,
+          partialBytes = projectorPartialBytes,
           onDownload = { onProjectorAction("download") },
           onPause = { onProjectorAction("pause") },
           onCancel = { onProjectorAction("cancel") },
           onRetry = { onProjectorAction("retry") },
-          onDeleteFile = { onProjectorAction("delete") },
-          onUse = { onProjectorAction("use") },
+          onDiscardPartial = onDiscardProjectorPartial,
+          onOpenInstalled = null,
         )
       }
     }
@@ -331,12 +359,13 @@ private fun ProgressOrError(link: DownloadLink) {
 @Composable
 private fun LinkActionButtons(
   state: LinkState,
+  partialBytes: Long,
   onDownload: () -> Unit,
   onPause: () -> Unit,
   onCancel: () -> Unit,
   onRetry: () -> Unit,
-  onDeleteFile: () -> Unit,
-  onUse: () -> Unit,
+  onDiscardPartial: () -> Unit,
+  onOpenInstalled: (() -> Unit)?,
 ) {
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     when (state) {
@@ -347,19 +376,50 @@ private fun LinkActionButtons(
       }
       LinkState.PAUSED -> {
         Button(onClick = onRetry) { Text("Reanudar") }
+        if (partialBytes > 0L) {
+          TextButton(onClick = onDiscardPartial) {
+            Text("Descartar parciales (${DownloadLinkFormat.size(partialBytes)})")
+          }
+        }
         TextButton(onClick = onCancel) { Text("Cancelar") }
       }
       LinkState.FAILED -> {
         Button(onClick = onRetry) { Text("Reintentar") }
+        if (partialBytes > 0L) {
+          TextButton(onClick = onDiscardPartial) {
+            Text("Descartar parciales (${DownloadLinkFormat.size(partialBytes)})")
+          }
+        }
         TextButton(onClick = onCancel) { Text("Cancelar") }
       }
+      // Lo descargado no se «usa» desde el catálogo: se gestiona en «Mis modelos».
       LinkState.COMPLETED -> {
-        Button(onClick = onUse) { Text("Usar") }
-        TextButton(onClick = onDeleteFile) { Text("Borrar archivo") }
+        if (onOpenInstalled != null) {
+          OutlinedButton(onClick = onOpenInstalled) { Text("Abrir en Mis modelos") }
+        }
       }
     }
   }
 }
+
+/** Distintivo de una tarjeta cuyo archivo ya está en el dispositivo. */
+@Composable
+private fun InstalledChip() {
+  Surface(
+    shape = RoundedCornerShape(50),
+    color = MaterialTheme.colorScheme.secondaryContainer,
+  ) {
+    Text(
+      "Instalado",
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSecondaryContainer,
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+  }
+}
+
+private fun isPartialState(state: LinkState): Boolean =
+  state == LinkState.PAUSED || state == LinkState.FAILED
 
 private fun stateLabel(state: LinkState): String =
   when (state) {

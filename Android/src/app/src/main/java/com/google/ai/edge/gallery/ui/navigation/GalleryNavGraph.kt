@@ -70,7 +70,6 @@ import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
-import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.isLegacyTasks
 import com.google.ai.edge.gallery.firebaseAnalytics
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
@@ -602,7 +601,6 @@ fun GalleryNavHost(
     ) { backStackEntry ->
       val startImport = backStackEntry.arguments?.getBoolean("startImport") ?: false
       val tab = backStackEntry.arguments?.getInt("tab") ?: MODELS_TAB_INSTALLED
-      val modelsContext = LocalContext.current
       GlobalModelManager(
         viewModel = modelManagerViewModel,
         navigateUp = {
@@ -614,20 +612,15 @@ fun GalleryNavHost(
           navController.navigate("$ROUTE_MODEL/${task.id}/${model.name}?autoResume=false")
         },
         onTryModel = { model ->
-          // «Probar» fija el modelo como predeterminado de inferencia (no abre un chat).
-          RoleplaySettingsStore(modelsContext).setDefaultModel(model.name)
-          navController.navigate(ROUTE_INFERENCE)
+          // «Probar» abre un chat nuevo con ese modelo sin cambiar el modelo predeterminado.
+          lastNavigatedModelName = ""
+          navController.navigate(
+            "$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/${model.name}?autoResume=false"
+          )
         },
         startImport = startImport,
         initialTab = tab,
         onSearchHf = { navController.navigate(ROUTE_HF) },
-        onUseModel = { fileName ->
-          lastNavigatedModelName = ""
-          navController.navigate(
-            "$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/$fileName?autoResume=false"
-          )
-        },
-        onUseVision = { navController.navigate(ROUTE_APP_VISION) },
       )
     }
 

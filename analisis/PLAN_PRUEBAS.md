@@ -1,7 +1,7 @@
 # Plan de pruebas — Box RolePlay (rama `fase1-rendimiento`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-11-22 (app Visión con ajustes propios + parches 017/045 pendientes de build) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-01 (gestión de modelos: desinstalar/parciales/residuos + scroll de Editar) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
 **Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.0.12 (26)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
@@ -14,8 +14,14 @@
 - [ ] **Pestañas**: «Tus apps → Modelos» abre en «Mis modelos»; la pestaña «Catálogo» muestra los bloques de recomendados con las pastillas de RAM en color.
 - [ ] **Solo instalados**: «Mis modelos» no muestra modelos por descargar; al completar una descarga o borrar un archivo, la lista y el contador `(N)` se actualizan solos.
 - [ ] **Botón flotante de importar**: solo aparece en «Mis modelos»; importa un `.gguf` y el modelo sale en la lista.
-- [ ] **Probar**: el botón «Probar» de un modelo instalado abre **Inferencia** con ese modelo ya seleccionado (no abre Chat ni otras apps).
+- [ ] **Probar**: el botón «Probar» de un modelo instalado abre un **chat nuevo** con ese modelo (`autoResume=false`); el modelo predeterminado de las apps **no cambia**.
 - [ ] **Editar**: cambiar imagen/audio/thinking/Mobile Actions y motor; se aplica al momento y **sobrevive a reiniciar la app** (los ajustes se reaplican al recrear los modelos). Borrar el modelo también borra sus ajustes.
+- [ ] **Editar se desplaza**: el diálogo se puede deslizar hasta abajo, el aviso «falla o el modelo se cae al adjuntar una imagen» se lee entero y «Motor de imagen (visión)» se ve y se puede seleccionar.
+- [ ] **Catálogo «Instalado»**: una tarjeta descargada muestra el chip «Instalado» y **solo** el botón «Abrir en Mis modelos» (ya no hay «Usar» ni «Borrar archivo»); el botón cambia a la pestaña «Mis modelos».
+- [ ] **Desinstalar**: el diálogo dice qué se borra, cuántos GB libera y que chats/personajes/ajustes se conservan; tras confirmar, el modelo desaparece y su tarjeta del catálogo vuelve a «sin descargar» sin reiniciar.
+- [ ] **Descartar parciales**: pausar una descarga muestra «Quedaron X parciales» y «Descartar parciales (X)»; al descartar, la tarjeta queda «sin descargar» y el espacio se libera. Lo mismo con el proyector de visión.
+- [ ] **Limpiar residuos**: si quedan `.part` cancelados, un modelo en `__imports` sin registro o un `mmproj` sin modelo, «Mis modelos» muestra «Archivos sin usar»; el diálogo desglosa el espacio y al limpiar la tarjeta desaparece. Una descarga en curso/en pausa **no** se ofrece para borrar.
+- [ ] **Visión tras desinstalar**: al desinstalar un modelo que usaba un `mmproj`, el proyector deja de usarse y aparece como residuo (no se borra solo).
 - [ ] **Benchmark fuera del área de modelos**: ya no hay botón de benchmark en «Mis modelos» ni ruta `benchmark/{modelo}`; la app Benchmark sigue midiendo con acelerador y sliders de Prefill/Decode/pasadas.
 - [ ] **Título de las tarjetas del catálogo**: el modelo GGUF (y cualquier familia con cuantización elegida) se titula «Gemma 4 E4B · GGUF · Q4_K_M», nunca `DownloadLink(id=…, label=…, url=…)`.
 - [ ] **Motor por defecto CPU**: un modelo descargado (`.litertlm`, `.task` o `.gguf`) arranca en **CPU**; en «Editar» aparece CPU seleccionado y GPU sigue disponible para cambiarlo a mano.
@@ -25,9 +31,9 @@
 - [ ] **Títulos y tamaños**: ninguna tarjeta muestra `DownloadLink(id=…, label=…)`; el mismo `.gguf` se ve con el mismo tamaño en «Mis modelos», Catálogo y Benchmark.
 - [ ] **Hugging Face**: desde el catálogo, «Buscar y enlazar» → elegir un archivo → «Añadir a Descargas» deja al usuario en la pestaña Catálogo con la tarjeta nueva en «Tus enlaces».
 - [ ] **Descarga en segundo plano**: iniciar una descarga, cambiar a «Mis modelos» y volver; el progreso sigue y no se reinicia.
-- [ ] **Borrar en «Mis modelos»**: al borrar el archivo, la tarjeta del Catálogo deja de estar en «listo» al volver a la pestaña.
+- [ ] **Borrar en «Mis modelos»**: al desinstalar, la tarjeta del Catálogo deja de estar en «Instalado» al volver a la pestaña.
 - [ ] **Inicio sin duplicados**: no hay tarjeta «Descargas» ni app «Descargas»; solo queda el acceso por «Tus apps».
-- [ ] **Volver atrás**: desde el chat abierto con «Usar» del catálogo, atrás devuelve a la pestaña Catálogo (no a Mis modelos).
+- [ ] **Volver atrás**: desde el chat abierto con «Probar» en «Mis modelos», atrás devuelve a «Mis modelos» (no al inicio ni a Inferencia).
 
 ---
 

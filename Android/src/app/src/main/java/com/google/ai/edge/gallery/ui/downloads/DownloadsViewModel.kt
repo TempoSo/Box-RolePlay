@@ -90,6 +90,35 @@ class DownloadsViewModel @Inject constructor(@ApplicationContext private val con
     }
   }
 
+  /** Bytes que ocupa la descarga a medias (`.part`) de este enlace; 0 si no quedó nada. */
+  fun partialBytes(link: DownloadLink): Long {
+    val part = File(DownloadLinkStore.pathFor(context, link).path + ".part")
+    return if (part.isFile) part.length() else 0L
+  }
+
+  /**
+   * Descarta lo descargado a medias y deja el enlace listo para empezar de cero. Se ofrece solo en
+   * tarjetas en pausa o fallidas: un modelo completo se gestiona desde «Mis modelos».
+   */
+  fun discardPartial(link: DownloadLink) {
+    workManager.cancelUniqueWork(link.id)
+    File(DownloadLinkStore.pathFor(context, link).path + ".part").delete()
+    DownloadLinkStore.update(link.id) {
+      it.copy(
+        state = LinkState.IDLE,
+        receivedBytes = 0L,
+        bytesPerSecond = 0L,
+        remainingMs = 0L,
+        error = "",
+      )
+    }
+  }
+
+  /** Relee el disco: un enlace cuyo archivo ya no está deja de figurar como descargado. */
+  fun reconcile() {
+    DownloadLinkStore.reconcileFiles(context)
+  }
+
   fun removeLink(link: DownloadLink) {
     workManager.cancelUniqueWork(link.id)
     DownloadLinkStore.pathFor(context, link).delete()

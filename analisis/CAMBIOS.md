@@ -41,6 +41,31 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — Gestión de modelos honesta: catálogo sin «Usar», «Desinstalar», parciales y residuos
+
+- **Rama**: `modelos-unificados`.
+- **Qué** (rediseño acordado de la app Modelos):
+  - **Catálogo**: una tarjeta descargada muestra el chip **«Instalado»** y un botón **«Abrir en Mis modelos»**. Desaparecen «Usar» y «Borrar archivo»: lo instalado se gestiona en «Mis modelos», no desde el catálogo. Al abrir la pestaña se relee el disco (`reconcileFiles`), así que lo desinstalado en «Mis modelos» deja de salir como «Instalado» sin reiniciar la app.
+  - **Descargas en pausa o fallidas**: nota «Quedaron X parciales» y botón **«Descartar parciales (X)»** (borra el `.part` y deja el enlace listo para empezar de cero). También en la tarjeta del proyector de visión.
+  - **«Mis modelos» → Desinstalar**: el diálogo dice qué se borra, cuántos GB libera y qué **no** se pierde (chats, personajes, ajustes). El botón confirmar reza «Desinstalar (X)» en rojo. Al desinstalar, el enlace del catálogo vuelve a «sin descargar» (antes seguía como instalado hasta reiniciar).
+  - **Limpiar residuos**: tarjeta «Archivos sin usar» en «Mis modelos» (solo si hay algo) con diálogo que desglosa descargas a medias, modelos que ya no están en la lista y proyectores de visión sin modelo, y confirma cuánto se libera. Nunca toca modelos instalados, chats, personajes ni ajustes; los `.part` de descargas que se pueden reanudar (en marcha, en pausa o fallidas) quedan fuera del escaneo.
+  - **Probar**: abre un **chat nuevo** con ese modelo (`LLM_CHAT`, `autoResume=false`) y ya **no** cambia el modelo predeterminado de las apps.
+  - **Editar**: arreglado el desplazamiento del diálogo. Con `verticalScroll` antes de `heightIn` el contenido se recortaba a 380 dp sin nada que desplazar: el aviso de visión salía cortado y «Motor de imagen (visión)» no se podía alcanzar ni seleccionar.
+- **Archivos exactos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/ResidueScanner.kt` (nuevo: tipos de residuo, informe y escaneo/borrado puro y comprobable).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt` (chip «Instalado», «Abrir en Mis modelos», «Descartar parciales» y reconciliación al entrar).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsViewModel.kt` (`partialBytes`, `discardPartial`, `reconcile`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt` (navegación a la pestaña «Mis modelos», tarjeta y diálogo «Limpiar residuos», escaneo al entrar y al cambiar modelos/descargas).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt` (`markCatalogLinkAsDeleted`, `reconcileDownloadLinks`, `scanResidues`, `cleanResidues`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt` (orden de `heightIn` y `verticalScroll`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt` («Probar» abre chat; se quitan `onUseModel`/`onUseVision`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/ConfirmDeleteModelDialog.kt` (diálogo explicativo «Desinstalar»).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/DeleteModelButton.kt` (descripción «Desinstalar modelo»).
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/downloads/ResidueScannerTest.kt` (nuevo: 4 pruebas de escaneo, huérfanos, parciales activos y borrado).
+  - `analisis/PLAN_PRUEBAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: el catálogo ofrecía dos acciones («Usar»/«Borrar archivo») que fijaban el modelo por defecto y mezclaban descarga con gestión; el borrado no explicaba qué se llevaba por delante ni cuánto liberaba, y quedaban `.part`, modelos huérfanos y `mmproj` sin dueño ocupando espacio sin decírselo a nadie. El diálogo Editar, además, era inutilizable por el recorte del scroll.
+- **Verificación**: `:app:compileDebugKotlin` y `:app:testDebugUnitTest` en verde (362 pruebas, 0 fallos). Pendiente de prueba manual en el Xiaomi. Sin cambios en submódulos ni en `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — Tarjetas del catálogo: el título mostraba el volcado del enlace (`DownloadLink(id=…, label=…)`)
 
 - **Rama**: `modelos-unificados`.

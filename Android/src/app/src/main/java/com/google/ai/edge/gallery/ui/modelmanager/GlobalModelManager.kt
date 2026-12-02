@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,20 +91,26 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
+import com.google.ai.edge.gallery.data.downloads.ResidueKind
+import com.google.ai.edge.gallery.data.downloads.ResidueReport
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
 import com.google.ai.edge.gallery.ui.common.modelitem.ModelItem
 import com.google.ai.edge.gallery.ui.downloads.DownloadsCatalog
 import kotlin.text.endsWith
 import kotlin.text.lowercase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "AGGlobalMM"
 
@@ -126,8 +134,6 @@ fun GlobalModelManager(
   startImport: Boolean = false,
   initialTab: Int = TAB_INSTALLED,
   onSearchHf: () -> Unit = {},
-  onUseModel: (String) -> Unit = {},
-  onUseVision: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
   var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -149,6 +155,9 @@ fun GlobalModelManager(
   val context = LocalContext.current
   val snackbarHostState = remember { SnackbarHostState() }
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
+  // Residuos del almacenamiento (descargas a medias, modelos huérfanos, proyectores sin modelo).
+  var residues by remember { mutableStateOf(ResidueReport(emptyList())) }
+  var showResiduesDialog by remember { mutableStateOf(false) }
 
   val promoId = "gm4_banner"
   var showPromo by remember { mutableStateOf(false) }
@@ -158,6 +167,20 @@ fun GlobalModelManager(
 
   LaunchedEffect(startImport) {
     if (startImport) showImportModelSheet = true
+  }
+
+  // Recalcula los residuos al entrar en «Mis modelos» y cuando cambian modelos o descargas. El
+  // catálogo se reconcilia al entrar para que lo desinstalado deje de salir como «Instalado».
+  LaunchedEffect(
+    selectedTab,
+    uiState.modelImportingUpdateTrigger,
+    uiState.modelDownloadStatus,
+  ) {
+    if (selectedTab == TAB_INSTALLED) {
+      residues = withContext(Dispatchers.IO) { viewModel.scanResidues() }
+    } else {
+      viewModel.reconcileDownloadLinks()
+    }
   }
 
   val filePickerLauncher: ActivityResultLauncher<Intent> =
@@ -299,8 +322,7 @@ fun GlobalModelManager(
     if (selectedTab == TAB_CATALOG) {
       DownloadsCatalog(
         onSearchHf = onSearchHf,
-        onUseModel = onUseModel,
-        onUseVision = onUseVision,
+        onOpenInstalledModels = { selectedTab = TAB_INSTALLED },
         modelManagerViewModel = viewModel,
         modifier = Modifier.padding(innerPadding),
       )
@@ -318,6 +340,12 @@ fun GlobalModelManager(
         contentPadding =
           PaddingValues(top = 16.dp, bottom = innerPadding.calculateBottomPadding() + 80.dp),
       ) {
+        if (!residues.isEmpty) {
+          item(key = "residues") {
+            ResiduesCard(report = residues, onClean = { showResiduesDialog = true })
+          }
+        }
+
         item(key = "promo") {
           AnimatedVisibility(
             visible = showPromo,
@@ -536,6 +564,22 @@ fun GlobalModelManager(
     )
   }
 
+  // Limpieza de archivos que no sirven a ningún modelo.
+  if (showResiduesDialog) {
+    ResiduesDialog(
+      report = residues,
+      onDismiss = { showResiduesDialog = false },
+      onConfirm = {
+        showResiduesDialog = false
+        scope.launch {
+          val freed = withContext(Dispatchers.IO) { viewModel.cleanResidues(residues) }
+          snackbarHostState.showSnackbar("Se liberaron ${DownloadLinkFormat.size(freed)}")
+          residues = withContext(Dispatchers.IO) { viewModel.scanResidues() }
+        }
+      },
+    )
+  }
+
   // Alert dialog for unsupported file type.
   if (showUnsupportedFileTypeDialog) {
     AlertDialog(
@@ -594,4 +638,75 @@ private fun getFileName(context: Context, uri: Uri): String? {
     return uri.lastPathSegment
   }
   return null
+}
+
+/** Tarjeta de «Limpiar residuos»: solo se pinta si hay archivos que no usa ningún modelo. */
+@Composable
+private fun ResiduesCard(report: ResidueReport, onClean: () -> Unit) {
+  Card(modifier = Modifier.fillMaxWidth()) {
+    Column(
+      modifier = Modifier.padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Text(
+        "Archivos sin usar",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+      )
+      Text(
+        "Quedan ${DownloadLinkFormat.size(report.totalBytes)} en descargas a medias o modelos que " +
+          "ya no están en la lista. Limpiarlos no borra ningún modelo instalado, chat ni personaje.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      TextButton(onClick = onClean) {
+        Text("Limpiar residuos (${DownloadLinkFormat.size(report.totalBytes)})")
+      }
+    }
+  }
+}
+
+@Composable
+private fun ResiduesDialog(report: ResidueReport, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Limpiar residuos") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Se borrarán solo estos archivos, que ningún modelo usa:")
+        ResidueLine(kind = ResidueKind.PARTIAL, report = report, label = "Descargas a medias")
+        ResidueLine(
+          kind = ResidueKind.ORPHAN_MODEL,
+          report = report,
+          label = "Modelos que ya no están en la lista",
+        )
+        ResidueLine(
+          kind = ResidueKind.ORPHAN_MMPROJ,
+          report = report,
+          label = "Proyectores de visión sin modelo",
+        )
+        Text(
+          "Tus modelos instalados, chats, personajes y ajustes no se tocan.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    },
+    confirmButton = {
+      Button(onClick = onConfirm) {
+        Text("Limpiar (${DownloadLinkFormat.size(report.totalBytes)})")
+      }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+  )
+}
+
+@Composable
+private fun ResidueLine(kind: ResidueKind, report: ResidueReport, label: String) {
+  val bytes = report.bytesOf(kind)
+  if (bytes <= 0L) return
+  Text(
+    "• $label: ${report.countOf(kind)} archivo(s), ${DownloadLinkFormat.size(bytes)}",
+    style = MaterialTheme.typography.bodyMedium,
+  )
 }

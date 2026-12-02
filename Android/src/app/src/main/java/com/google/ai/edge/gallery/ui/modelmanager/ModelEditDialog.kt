@@ -107,7 +107,11 @@ fun ModelEditDialog(
         )
 
         Column(
-          modifier = Modifier.verticalScroll(rememberScrollState()).heightIn(max = 380.dp),
+          // El límite de alto va ANTES del scroll. Al revés (scroll y luego `heightIn`) el scroll
+          // medía un bloque ya recortado a 380 dp: el aviso de visión aparecía cortado y el motor
+          // de imagen no se podía alcanzar porque no había nada que desplazar.
+          modifier =
+            Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           CapabilitySwitch(

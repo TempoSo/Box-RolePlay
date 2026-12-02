@@ -50,7 +50,15 @@ import com.google.ai.edge.gallery.data.TMP_FILE_EXT
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.ValueType
 import com.google.ai.edge.gallery.data.createLlmChatConfigs
+import com.google.ai.edge.gallery.data.characters.EnginePerfStore
+import com.google.ai.edge.gallery.data.characters.EnginePresetStore
+import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
+import com.google.ai.edge.gallery.data.downloads.LinkState
+import com.google.ai.edge.gallery.data.downloads.LinkTarget
+import com.google.ai.edge.gallery.data.downloads.ResidueReport
+import com.google.ai.edge.gallery.data.downloads.ResidueScanner
 import com.google.ai.edge.gallery.proto.AccessTokenData
 import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.proto.Theme
@@ -440,6 +448,8 @@ constructor(
     } else {
       deleteDirFromExternalFilesDir(model.normalizedName)
     }
+    // Si el archivo venía del catálogo, la tarjeta tiene que dejar de decir «Instalado».
+    markCatalogLinkAsDeleted(model)
 
     // Update model download status to NotDownloaded.
     val curModelDownloadStatus = uiState.value.modelDownloadStatus.toMutableMap()
@@ -472,6 +482,29 @@ constructor(
         modelImportingUpdateTrigger = System.currentTimeMillis(),
       )
     _uiState.update { newUiState }
+  }
+
+  /**
+   * Al desinstalar desde «Mis modelos», el enlace del catálogo que apuntaba a ese archivo vuelve a
+   * «sin descargar». Antes la tarjeta seguía mostrando «Instalado» hasta reiniciar la app.
+   */
+  private fun markCatalogLinkAsDeleted(model: Model) {
+    val fileName = model.downloadFileName.substringAfterLast('/')
+    if (fileName.isBlank()) return
+    DownloadLinkStore.attach(context)
+    DownloadLinkStore.snapshot()
+      .filter { it.fileName == fileName && it.state == LinkState.COMPLETED }
+      .forEach { link ->
+        DownloadLinkStore.update(link.id) {
+          it.copy(
+            state = LinkState.IDLE,
+            receivedBytes = 0L,
+            bytesPerSecond = 0L,
+            remainingMs = 0L,
+            error = "",
+          )
+        }
+      }
   }
 
   fun initializeModel(
@@ -771,6 +804,61 @@ constructor(
         )
       }
   }
+
+  /** Relee el disco y devuelve a «sin descargar» los enlaces cuyo archivo ya no está. */
+  fun reconcileDownloadLinks() {
+    DownloadLinkStore.attach(context)
+    DownloadLinkStore.reconcileFiles(context)
+  }
+
+  /**
+   * Archivos que no le sirven a ningún modelo: descargas a medias, modelos que ya no están
+   * registrados y proyectores de visión sin modelo. Solo analiza; no borra nada hasta que el
+   * usuario confirma en «Limpiar residuos».
+   */
+  fun scanResidues(): ResidueReport {
+    DownloadLinkStore.attach(context)
+    val links = DownloadLinkStore.snapshot()
+    // Todos los archivos que la app cree que forman parte de un modelo (principal y auxiliares):
+    // nunca se proponen como huérfanos. Un split de LiteRT usa varios archivos y borrar uno lo
+    // rompería.
+    val registeredFiles =
+      uiState.value.tasks.flatMap { task ->
+        task.models.flatMap { model ->
+          listOf(model.downloadFileName.substringAfterLast('/')) +
+            model.extraDataFiles.map { it.downloadFileName.substringAfterLast('/') }
+        }
+      }
+    val knownModelNames =
+      dataStoreRepository.readImportedModels().map { it.fileName }.toSet() +
+        links.map { it.fileName } +
+        registeredFiles
+    val mmprojInUse =
+      links.filter { it.target == LinkTarget.MMPROJ }.map { it.fileName }.toSet() +
+        EnginePerfStore(context).load().mmproj +
+        EnginePresetStore(context).all().map { it.mmproj }
+    // Una descarga en marcha, en pausa o fallida conserva su `.part` para poder reanudarse: no es
+    // un residuo y borrarlo rompería la descarga mientras el worker sigue escribiendo.
+    val activePartials =
+      links
+        .filter {
+          it.state == LinkState.DOWNLOADING ||
+            it.state == LinkState.PAUSED ||
+            it.state == LinkState.FAILED
+        }
+        .map { DownloadLinkStore.pathFor(context, it).name + ResidueScanner.PART_SUFFIX }
+        .toSet()
+    return ResidueScanner.scan(
+      importsDir = File(externalFilesDir, IMPORTS_DIR),
+      mmprojDir = MmprojFiles.dir(context),
+      knownModelNames = knownModelNames,
+      mmprojInUse = mmprojInUse.filter { it.isNotBlank() }.toSet(),
+      activePartialNames = activePartials,
+    )
+  }
+
+  /** Borra los residuos ya analizados y devuelve los bytes liberados. */
+  fun cleanResidues(report: ResidueReport): Long = report.deleteAll()
 
   fun addImportedLlmModel(info: ImportedModel) {
     Log.d(TAG, "adding imported llm model: $info")
