@@ -41,6 +41,15 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — Modelos descargados/importados: CPU como acelerador por defecto
+
+- **Rama**: `modelos-unificados`.
+- **Qué**: los modelos que llegan desde el Catálogo (LiteRT oficiales `.task`/`.bin`, conversiones `.litertlm` abliteradas, abliterix y DarkIdol GGUF) y los importados a mano se registran con **CPU como acelerador por defecto**; GPU queda como segunda opción disponible.
+  - `ModelManagerViewModel.kt` (`syncDownloadLinks`): la lista de aceleradores que se guarda al registrar una descarga pasa a ser siempre `CPU, GPU` (antes era `GPU, CPU` para los LiteRT del catálogo, y el primero de la lista es el que se usa por defecto).
+  - `ModelManagerViewModel.kt` (`createModelFromImportedModelInfo`): ordena la lista de aceleradores guardados con CPU delante, para que también los modelos **ya instalados** (registrados con GPU primero) arranquen en CPU sin reinstalarlos. GPU sigue eligiéndose a mano en «Editar» o en la configuración del modelo, y los ajustes guardados en `ModelOverridesStore` siguen mandando.
+- **Por qué**: el usuario pidió que los modelos descargados (los `litertlm` entre ellos) no se configuren con GPU por defecto, sino con CPU.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`, `analisis/CAMBIOS.md`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — «Mis modelos» solo con lo instalado, acciones «Probar»/«Editar», fuera el benchmark del área de modelos
 
 - **Rama**: `modelos-unificados` (segunda tanda sobre la unificación; se fusiona en `desarrollo` tras validarla en el Xiaomi).

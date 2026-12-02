@@ -17,6 +17,7 @@
 - [ ] **Probar**: el botón «Probar» de un modelo instalado abre **Inferencia** con ese modelo ya seleccionado (no abre Chat ni otras apps).
 - [ ] **Editar**: cambiar imagen/audio/thinking/Mobile Actions y motor; se aplica al momento y **sobrevive a reiniciar la app** (los ajustes se reaplican al recrear los modelos). Borrar el modelo también borra sus ajustes.
 - [ ] **Benchmark fuera del área de modelos**: ya no hay botón de benchmark en «Mis modelos» ni ruta `benchmark/{modelo}`; la app Benchmark sigue midiendo con acelerador y sliders de Prefill/Decode/pasadas.
+- [ ] **Motor por defecto CPU**: un modelo descargado (`.litertlm`, `.task` o `.gguf`) arranca en **CPU**; en «Editar» aparece CPU seleccionado y GPU sigue disponible para cambiarlo a mano.
 - [ ] **Títulos y tamaños**: ninguna tarjeta muestra `DownloadLink(id=…, label=…)`; el mismo `.gguf` se ve con el mismo tamaño en «Mis modelos», Catálogo y Benchmark.
 - [ ] **Hugging Face**: desde el catálogo, «Buscar y enlazar» → elegir un archivo → «Añadir a Descargas» deja al usuario en la pestaña Catálogo con la tarjeta nueva en «Tus enlaces».
 - [ ] **Descarga en segundo plano**: iniciar una descarga, cambiar a «Mis modelos» y volver; el progreso sigue y no se reinicia.

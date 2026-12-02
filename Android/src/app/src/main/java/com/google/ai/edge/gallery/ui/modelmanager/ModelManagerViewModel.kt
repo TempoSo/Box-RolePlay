@@ -726,12 +726,12 @@ constructor(
       .forEach { link ->
         val allowed = allowedByFile[link.fileName.lowercase()]
         val tuning = allowed?.defaultConfig
-        // El primer acelerador es el que se usa por defecto: GPU en los LiteRT (los oficiales y las
-        // conversiones abliteradas del catálogo) y CPU en los GGUF importados.
-        val isLitert = link.fileName.endsWith(".litertlm", ignoreCase = true)
+        // CPU primero: el acelerador por defecto es el primer elemento de la lista. Los modelos
+        // descargados (LiteRT oficiales, conversiones abliteradas y GGUF) arrancan en CPU, que es
+        // lo que funciona de forma estable en este dispositivo. GPU sigue disponible para quien
+        // quiera activarla desde «Editar» o en la configuración del modelo.
         val accelerators =
-          if (allowed != null || isLitert) listOf(Accelerator.GPU.label, Accelerator.CPU.label)
-          else listOf(Accelerator.CPU.label, Accelerator.GPU.label)
+          listOf(Accelerator.CPU.label, Accelerator.GPU.label)
         addImportedLlmModel(
           ImportedModel.newBuilder()
             .setFileName(link.fileName)
@@ -1416,6 +1416,13 @@ constructor(
           }
         }
         .toMutableList()
+    // CPU primero: el primer acelerador de la lista es el que se usa por defecto. Los modelos
+    // descargados o importados arrancan en CPU (estable en este dispositivo); GPU sigue disponible
+    // para activarla a mano en «Editar» o en la configuración del modelo.
+    if (!accelerators.contains(Accelerator.CPU)) {
+      accelerators.add(0, Accelerator.CPU)
+    }
+    accelerators.sortBy { if (it == Accelerator.CPU) 0 else 1 }
     val llmMaxToken = info.llmConfig.defaultMaxTokens
     val llmSupportImage = info.llmConfig.supportImage
     val llmSupportAudio = info.llmConfig.supportAudio
