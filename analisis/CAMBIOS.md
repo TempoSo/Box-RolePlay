@@ -64,7 +64,7 @@
   - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/downloads/ResidueScannerTest.kt` (nuevo: 4 pruebas de escaneo, huérfanos, parciales activos y borrado).
   - `analisis/PLAN_PRUEBAS.md`, `analisis/CAMBIOS.md`.
 - **Por qué**: el catálogo ofrecía dos acciones («Usar»/«Borrar archivo») que fijaban el modelo por defecto y mezclaban descarga con gestión; el borrado no explicaba qué se llevaba por delante ni cuánto liberaba, y quedaban `.part`, modelos huérfanos y `mmproj` sin dueño ocupando espacio sin decírselo a nadie. El diálogo Editar, además, era inutilizable por el recorte del scroll.
-- **Verificación**: `:app:compileDebugKotlin` y `:app:testDebugUnitTest` en verde (362 pruebas, 0 fallos). Pendiente de prueba manual en el Xiaomi. Sin cambios en submódulos ni en `analisis/PRUEBAS.md`.
+- **Verificación**: commit `5752348` en `modelos-unificados`; `:app:compileDebugKotlin` y `:app:testDebugUnitTest` en verde (362 pruebas, 0 fallos); APK release arm64 en `APK/Nexo-arm64-release.apk` (532.813.808 B) publicado en https://gofile.io/d/aAdi3Xpf. Pendiente de prueba manual en el Xiaomi. Sin cambios en submódulos ni en `analisis/PRUEBAS.md`.
 
 ### 2026-12-01 — Tarjetas del catálogo: el título mostraba el volcado del enlace (`DownloadLink(id=…, label=…)`)
 
