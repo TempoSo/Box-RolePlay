@@ -68,6 +68,15 @@ fun ModelEditDialog(
         key = ConfigKeys.ACCELERATOR,
         defaultValue = acceleratorOptions.firstOrNull() ?: Accelerator.CPU.label,
       )
+  // La visión (codificador de imagen) solo existe en LiteRT y admite CPU o GPU.
+  val visionOptions = listOf(Accelerator.CPU.label, Accelerator.GPU.label)
+  val currentVisionAccelerator =
+    savedOverrides?.visionAccelerator?.takeIf { it in visionOptions }
+      ?: model.getStringConfigValue(
+        key = ConfigKeys.VISION_ACCELERATOR,
+        defaultValue = model.visionAccelerator.label,
+      ).takeIf { it in visionOptions }
+      ?: Accelerator.GPU.label
 
   var supportImage by remember { mutableStateOf(savedOverrides?.supportImage ?: model.llmSupportImage) }
   var supportAudio by remember { mutableStateOf(savedOverrides?.supportAudio ?: model.llmSupportAudio) }
@@ -78,6 +87,7 @@ fun ModelEditDialog(
     mutableStateOf(savedOverrides?.supportMobileActions ?: model.llmSupportMobileActions)
   }
   var accelerator by remember { mutableStateOf(currentAccelerator) }
+  var visionAccelerator by remember { mutableStateOf(currentVisionAccelerator) }
 
   Dialog(onDismissRequest = onDismiss) {
     Card(shape = RoundedCornerShape(16.dp)) {
@@ -160,6 +170,29 @@ fun ModelEditDialog(
               }
             }
           }
+
+          // Motor del codificador de imagen: solo tiene sentido si el modelo lee fotos y no es GGUF
+          // (en GGUF el proyector mmproj corre dentro de llama.cpp, siempre en CPU).
+          if (supportImage && !isGguf) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text("Motor de imagen (visión)", style = MaterialTheme.typography.titleSmall)
+              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                visionOptions.forEach { label ->
+                  FilterChip(
+                    selected = visionAccelerator == label,
+                    onClick = { visionAccelerator = label },
+                    label = { Text(label) },
+                  )
+                }
+              }
+              Text(
+                "Es el codificador que «lee» las fotos. Si la visión falla o el modelo se cae al " +
+                  "adjuntar una imagen, prueba CPU. Se aplica al reabrir el chat o Visión.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
         }
 
         Row(
@@ -177,6 +210,7 @@ fun ModelEditDialog(
                   supportThinking = supportThinking,
                   supportMobileActions = supportMobileActions,
                   accelerator = if (isGguf || acceleratorOptions.size <= 1) null else accelerator,
+                  visionAccelerator = if (supportImage && !isGguf) visionAccelerator else null,
                 )
               )
             }

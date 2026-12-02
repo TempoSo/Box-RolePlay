@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.ui.apps
 import android.content.Context
 import android.os.Debug
 import android.os.SystemClock
+import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
@@ -80,9 +81,20 @@ object BenchRunner {
     val sizeMb = (model.totalBytes / (1024 * 1024)).toInt()
     val allModels = mm.getAllDownloadedModels() + model
     val cfgText = if (engine == "GGUF") (cfg ?: BenchCfg()).encode() else ""
+    // Motor real de la medición, para poder comparar el mismo modelo en CPU y en GPU.
+    val accelLabel =
+      when {
+        engine == "GGUF" -> Accelerator.CPU.label
+        useAccelerator -> accelerator!!
+        else ->
+          model.getStringConfigValue(
+            key = ConfigKeys.ACCELERATOR,
+            defaultValue = Accelerator.CPU.label,
+          )
+      }
     fun fail(msg: String) =
       BenchRow(model = model.name, engine = engine, ok = false, error = msg, sizeMb = sizeMb,
-        whenMs = System.currentTimeMillis(), cfg = cfgText)
+        whenMs = System.currentTimeMillis(), cfg = cfgText, accel = accelLabel)
 
     // Una pasada: devuelve la muestra o el motivo del fallo.
     suspend fun runOnce(): Pair<BenchSample?, String> {
@@ -180,6 +192,7 @@ object BenchRunner {
         ttftMs = avg.ttftMs, prefillTps = avg.prefillTps, decodeTps = avg.decodeTps,
         totalSec = avg.totalMs / 1000f, ramMb = avg.ramMb, sizeMb = sizeMb,
         whenMs = System.currentTimeMillis(), cfg = cfgText, reps = samples.size,
+        accel = accelLabel,
       )
     } finally {
       LlamaCppModelHelper.perfOverride = null

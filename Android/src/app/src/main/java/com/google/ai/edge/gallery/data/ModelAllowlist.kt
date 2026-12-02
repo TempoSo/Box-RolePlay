@@ -136,6 +136,12 @@ data class AllowedModel(
         if (isPixel10()) {
           accelerators.remove(Accelerator.GPU)
         }
+        // CPU primero: el primer acelerador de la lista es el que se usa por defecto. Todos los
+        // LiteRT arrancan en CPU (GPU/NPU se eligen a mano en «Editar» o en la configuración del
+        // modelo). No se añade CPU a los modelos que solo admiten NPU/TPU.
+        if (accelerators.contains(Accelerator.CPU)) {
+          accelerators = accelerators.sortedBy { if (it == Accelerator.CPU) 0 else 1 }
+        }
       }
       if (defaultConfig.visionAccelerator != null) {
         val accelerator = defaultConfig.visionAccelerator

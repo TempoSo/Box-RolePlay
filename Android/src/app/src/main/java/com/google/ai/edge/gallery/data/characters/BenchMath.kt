@@ -20,6 +20,8 @@ data class BenchRow(
   /** Configuración del motor con la que se midió (BenchCfg codificada; vacía en LiteRT). */
   val cfg: String = "",
   val reps: Int = 1,
+  /** Motor real de la medición: "CPU"/"GPU"/"NPU" en LiteRT y siempre "CPU" en GGUF. */
+  val accel: String = "",
 )
 
 /** Ajustes del motor GGUF solo para el benchmark (independientes de los de los chats). */

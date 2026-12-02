@@ -90,15 +90,29 @@ private const val IDLE_UNLOAD_MS = 10L * 60 * 1000
 
 private const val TEST_MODEL_ALLOW_LIST = ""
 
+/**
+ * Clave del «backend» ya cargado para un modelo: motor del texto + motor del codificador de imagen.
+ * Si el usuario cambia cualquiera de los dos en «Editar», la clave deja de coincidir y la próxima
+ * vez que se use el modelo se recarga con el motor nuevo.
+ */
+private fun backendKey(model: Model): String {
+  val main =
+    model.getStringConfigValue(key = ConfigKeys.ACCELERATOR, defaultValue = Accelerator.GPU.label)
+  val vision =
+    model.getStringConfigValue(
+      key = ConfigKeys.VISION_ACCELERATOR,
+      defaultValue = model.visionAccelerator.label,
+    )
+  return "$main/$vision"
+}
+
 data class ModelInitializationStatus(
   val status: ModelInitializationStatusType,
   var error: String = "",
   var initializedBackends: Set<String> = setOf(),
 ) {
   fun isFirstInitialization(model: Model): Boolean {
-    val backend =
-      model.getStringConfigValue(key = ConfigKeys.ACCELERATOR, defaultValue = Accelerator.GPU.label)
-    return !initializedBackends.contains(backend)
+    return !initializedBackends.contains(backendKey(model))
   }
 }
 
@@ -296,6 +310,12 @@ constructor(
     overrides.accelerator?.let { label ->
       if (model.accelerators.any { it.label == label }) {
         model.configValues = model.configValues + (ConfigKeys.ACCELERATOR.label to label)
+      }
+    }
+    // Motor del codificador de imagen: solo CPU/GPU (es lo que admite LiteRT para visión).
+    overrides.visionAccelerator?.let { label ->
+      if (label.equals(Accelerator.CPU.label, true) || label.equals(Accelerator.GPU.label, true)) {
+        model.configValues = model.configValues + (ConfigKeys.VISION_ACCELERATOR.label to label)
       }
     }
   }
@@ -613,11 +633,7 @@ constructor(
     val curStatus = uiState.value.modelInitializationStatus.toMutableMap()
     if (curStatus.containsKey(model.name)) {
       val initializedBackends = curStatus[model.name]?.initializedBackends ?: setOf()
-      val backend =
-        model.getStringConfigValue(
-          key = ConfigKeys.ACCELERATOR,
-          defaultValue = Accelerator.GPU.label,
-        )
+      val backend = backendKey(model)
       val newInitializedBackends =
         if (status.status == ModelInitializationStatusType.INITIALIZED) {
           initializedBackends + backend
@@ -1625,8 +1641,7 @@ constructor(
   ) {
     val curModelInstance = uiState.value.modelInitializationStatus.toMutableMap()
     val initializedBackends = curModelInstance[model.name]?.initializedBackends ?: setOf()
-    val backend =
-      model.getStringConfigValue(key = ConfigKeys.ACCELERATOR, defaultValue = Accelerator.GPU.label)
+    val backend = backendKey(model)
     val newInitializedBackends =
       if (status == ModelInitializationStatusType.INITIALIZED) {
         initializedBackends + backend

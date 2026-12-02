@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.BuiltInTaskId
+import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.AutoTune
 import com.google.ai.edge.gallery.data.characters.BenchCfg
 import com.google.ai.edge.gallery.data.characters.BenchMath
@@ -56,6 +57,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** Un trabajo de la cola del benchmark: un modelo con su configuración y su motor. */
+private data class BenchJob(
+  val model: Model,
+  /** Ajustes de motor GGUF; null en LiteRT. */
+  val cfg: BenchCfg?,
+  /** Texto que acompaña al modelo en el progreso (barrido o motor). */
+  val tag: String,
+  /** Acelerador forzado en LiteRT; null usa el predeterminado del modelo. */
+  val accelerator: String?,
+)
 
 /**
  * App «Benchmark»: una sola pantalla. Marcas modelos (GGUF y LiteRT), pulsas Ejecutar y se miden
@@ -83,6 +95,8 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
   var decodeTokens by remember { mutableIntStateOf(256) }
   var runs by remember { mutableIntStateOf(3) }
   var accelerator by remember { mutableStateOf("") }
+  // Mide cada LiteRT marcado con todos sus motores (CPU, GPU…), no solo con uno.
+  var compareAccel by remember { mutableStateOf(false) }
   var rows by remember { mutableStateOf(store.load()) }
   var running by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf("") }
@@ -103,7 +117,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       (litert.flatMap { m -> m.accelerators.map { it.label } }).distinct()
     }
   /** Acelerador elegido para un modelo concreto; Auto usa el predeterminado del modelo. */
-  fun acceleratorFor(model: com.google.ai.edge.gallery.data.Model): String? =
+  fun acceleratorFor(model: Model): String? =
     accelerator.takeIf { it.isNotBlank() && model.accelerators.any { a -> a.label == it } }
 
   // Pantalla encendida mientras se mide (una medición larga con la pantalla apagada falsea los números).
@@ -158,34 +172,37 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     val maxTokens = decodeTokens.coerceIn(16, 1024)
     val reps = runs.coerceIn(1, 10)
     val sweep = if (sweepParam.isBlank()) emptyList() else BenchMath.parseSweep(sweepText)
-    // Cola: cada modelo × cada configuración (solo GGUF; LiteRT no tiene estos ajustes y va una vez).
-    val jobs = mutableListOf<Triple<com.google.ai.edge.gallery.data.Model, BenchCfg?, String>>()
+    // Cola: cada modelo × cada configuración (solo GGUF; LiteRT no tiene estos ajustes). En LiteRT
+    // se añade una prueba por motor si está activada la comparación (CPU, GPU, NPU…).
+    val jobs = mutableListOf<BenchJob>()
     for (m in models.filter { it.name in selected }) {
       if (m.runtimeHelper is LlamaCppModelHelper) {
-        if (sweep.isEmpty()) jobs.add(Triple(m, cfg, ""))
-        else sweep.forEach { v -> cfg.with(sweepParam, v)?.let { jobs.add(Triple(m, it, "$sweepParam=$v")) } }
-      } else jobs.add(Triple(m, null, ""))
+        if (sweep.isEmpty()) jobs.add(BenchJob(m, cfg, "", null))
+        else sweep.forEach { v -> cfg.with(sweepParam, v)?.let { jobs.add(BenchJob(m, it, "$sweepParam=$v", null)) } }
+      } else if (compareAccel && m.accelerators.size > 1) {
+        m.accelerators.forEach { a -> jobs.add(BenchJob(m, null, a.label, a.label)) }
+      } else jobs.add(BenchJob(m, null, "", acceleratorFor(m)))
     }
     if (jobs.isEmpty()) return
     running = true
     appliedNote = null
     job = scope.launch {
       try {
-        jobs.forEachIndexed { i, (m, c, tag) ->
-          progress = "Prueba ${i + 1} de ${jobs.size}: ${m.displayName.ifBlank { m.name }}" + (if (tag.isNotEmpty()) " ($tag)" else "")
+        jobs.forEachIndexed { i, job ->
+          progress = "Prueba ${i + 1} de ${jobs.size}: ${job.model.displayName.ifBlank { job.model.name }}" + (if (job.tag.isNotEmpty()) " (${job.tag})" else "")
           val row =
             BenchRunner.measure(
               context,
               modelManagerViewModel,
               task,
-              m,
+              job.model,
               maxTokens,
-              c,
+              job.cfg,
               reps,
               warmup,
               { status = it },
               prefillTokens = prefillTokens,
-              accelerator = acceleratorFor(m),
+              accelerator = job.accelerator,
             )
           store.add(row)
           rows = store.load()
@@ -301,18 +318,31 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
           if (acceleratorOptions.isNotEmpty()) {
             Text("Acelerador (LiteRT)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              FilterChip(selected = accelerator.isBlank(), onClick = { accelerator = "" }, label = { Text("Auto") })
+              FilterChip(
+                selected = accelerator.isBlank() && !compareAccel,
+                onClick = { accelerator = ""; compareAccel = false },
+                label = { Text("Auto") },
+              )
+              FilterChip(
+                selected = compareAccel,
+                onClick = { compareAccel = !compareAccel; accelerator = "" },
+                label = { Text("Comparar motores") },
+              )
               acceleratorOptions.forEach { label ->
                 FilterChip(
-                  selected = accelerator == label,
-                  onClick = { accelerator = label },
+                  selected = accelerator == label && !compareAccel,
+                  onClick = { accelerator = label; compareAccel = false },
                   label = { Text(label) },
                 )
               }
             }
             Text(
-              if (anyGguf) "Los GGUF siempre corren en CPU: el acelerador solo afecta a los LiteRT marcados."
-              else "Auto usa el predeterminado de cada modelo.",
+              when {
+                anyGguf && compareAccel -> "Los GGUF siempre corren en CPU: la comparación solo afecta a los LiteRT marcados."
+                compareAccel -> "Cada modelo LiteRT se mide con todos sus motores (CPU, GPU…) para ver cuál va mejor aquí."
+                anyGguf -> "Los GGUF siempre corren en CPU: el acelerador solo afecta a los LiteRT marcados."
+                else -> "Auto usa el predeterminado de cada modelo."
+              },
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -483,7 +513,8 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
         Metric("%.1f".format(top.prefillTps), "lectura t/s")
       }
       Text(
-        "${top.engine} · 1.er token ${"%.1f".format(top.ttftMs / 1000f)} s · prompt ${if (top.promptExact) "" else "≈"}${top.promptTokens} tok · " +
+        top.engine + (if (top.accel.isNotBlank()) " · ${top.accel}" else "") +
+          " · 1.er token ${"%.1f".format(top.ttftMs / 1000f)} s · prompt ${if (top.promptExact) "" else "≈"}${top.promptTokens} tok · " +
           "${top.outTokens} tok generados · RAM ${"%.2f".format(top.ramMb / 1024f)} GB · carga ${"%.0f".format(top.loadSec)} s · " +
           "${top.reps} pasada(s) · total ${"%.0f".format(top.totalSec)} s",
         style = MaterialTheme.typography.bodySmall,
@@ -501,6 +532,26 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
           )
         }
         OutlinedButton(onClick = onApply) { Text("Aplicar la mejor a mis chats") }
+      } else if (all.map { it.accel }.distinct().size > 1) {
+        // El mismo modelo medido con varios motores: se comparan aquí, en una sola tarjeta.
+        Text("Motores medidos (por puntuación):", style = MaterialTheme.typography.labelMedium)
+        all.groupBy { it.accel }
+          .map { (_, v) -> v.maxBy { BenchMath.score(it, totalRamMb) } }
+          .sortedByDescending { BenchMath.score(it, totalRamMb) }
+          .forEach { r ->
+            val best = r.accel == top.accel
+            Text(
+              (if (best) "★ " else "• ") + "${r.accel} · ${"%.1f".format(r.decodeTps)} t/s gen · " +
+                "${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
+              style = MaterialTheme.typography.bodySmall,
+              color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        Text(
+          "Elige el ganador en Modelos → Editar → Motor.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     }
   }

@@ -21,6 +21,7 @@ class BenchStore(context: Context) {
           decodeTps = o.optDouble("dec").toFloat(), totalSec = o.optDouble("tot").toFloat(),
           ramMb = o.optInt("ram"), sizeMb = o.optInt("size"), whenMs = o.optLong("when"),
           cfg = o.optString("cfg"), reps = o.optInt("reps", 1),
+          accel = o.optString("acc"),
         )
       }
     }.getOrDefault(emptyList())
@@ -35,6 +36,7 @@ class BenchStore(context: Context) {
         put("ot", r.outTokens); put("ttft", r.ttftMs); put("pre", r.prefillTps.toDouble())
         put("dec", r.decodeTps.toDouble()); put("tot", r.totalSec.toDouble()); put("ram", r.ramMb)
         put("size", r.sizeMb); put("when", r.whenMs); put("cfg", r.cfg); put("reps", r.reps)
+        put("acc", r.accel)
       })
     }
     prefs.edit().putString("rows", arr.toString()).apply()

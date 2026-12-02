@@ -4,7 +4,8 @@ import android.content.Context
 
 /**
  * Ajustes por modelo que el usuario cambia desde «Modelos → Editar»: qué capacidades tiene (imagen,
- * audio, pensamiento, Mobile Actions) y con qué motor se ejecuta (CPU/GPU/NPU).
+ * audio, pensamiento, Mobile Actions), con qué motor se ejecuta (CPU/GPU/NPU) y con qué motor corre
+ * el codificador de imagen cuando el modelo lee fotos ([visionAccelerator]).
  *
  * La allowlist y los modelos importados se vuelven a leer en cada arranque, así que estos ajustes se
  * guardan aparte y se reaplican a las instancias nuevas ([ModelManagerViewModel.processTasks]).
@@ -19,6 +20,8 @@ class ModelOverridesStore(context: Context) {
     val supportThinking: Boolean? = null,
     val supportMobileActions: Boolean? = null,
     val accelerator: String? = null,
+    /** Motor del codificador de imagen (CPU/GPU); solo cuenta si el modelo lee fotos. */
+    val visionAccelerator: String? = null,
   ) {
     val isEmpty: Boolean
       get() =
@@ -26,7 +29,8 @@ class ModelOverridesStore(context: Context) {
           supportAudio == null &&
           supportThinking == null &&
           supportMobileActions == null &&
-          accelerator.isNullOrBlank()
+          accelerator.isNullOrBlank() &&
+          visionAccelerator.isNullOrBlank()
   }
 
   fun load(modelName: String): Overrides? {
@@ -38,6 +42,8 @@ class ModelOverridesStore(context: Context) {
         supportThinking = readBool(key + KEY_THINKING),
         supportMobileActions = readBool(key + KEY_MOBILE),
         accelerator = prefs.getString(key + KEY_ACCELERATOR, null)?.takeIf { it.isNotBlank() },
+        visionAccelerator =
+          prefs.getString(key + KEY_VISION_ACCELERATOR, null)?.takeIf { it.isNotBlank() },
       )
     return overrides.takeUnless { it.isEmpty }
   }
@@ -51,6 +57,8 @@ class ModelOverridesStore(context: Context) {
     editor.writeBool(key + KEY_MOBILE, overrides.supportMobileActions)
     if (overrides.accelerator.isNullOrBlank()) editor.remove(key + KEY_ACCELERATOR)
     else editor.putString(key + KEY_ACCELERATOR, overrides.accelerator)
+    if (overrides.visionAccelerator.isNullOrBlank()) editor.remove(key + KEY_VISION_ACCELERATOR)
+    else editor.putString(key + KEY_VISION_ACCELERATOR, overrides.visionAccelerator)
     editor.apply()
   }
 
@@ -58,9 +66,14 @@ class ModelOverridesStore(context: Context) {
   fun clear(modelName: String) {
     val key = key(modelName)
     val editor = prefs.edit()
-    listOf(KEY_IMAGE, KEY_AUDIO, KEY_THINKING, KEY_MOBILE, KEY_ACCELERATOR).forEach {
-      editor.remove(key + it)
-    }
+    listOf(
+      KEY_IMAGE,
+      KEY_AUDIO,
+      KEY_THINKING,
+      KEY_MOBILE,
+      KEY_ACCELERATOR,
+      KEY_VISION_ACCELERATOR,
+    ).forEach { editor.remove(key + it) }
     editor.apply()
   }
 
@@ -80,5 +93,6 @@ class ModelOverridesStore(context: Context) {
     const val KEY_THINKING = "thinking"
     const val KEY_MOBILE = "mobile_actions"
     const val KEY_ACCELERATOR = "accelerator"
+    const val KEY_VISION_ACCELERATOR = "vision_accelerator"
   }
 }

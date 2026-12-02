@@ -41,6 +41,22 @@
 
 ## 📝 Registro
 
+### 2026-12-01 — LiteRT oficiales también en CPU, benchmark que compara motores y motor de visión por modelo
+
+- **Rama**: `modelos-unificados`.
+- **Qué**:
+  - `ModelAllowlist.kt` (`AllowedModel.toModel()`): tras resolver la lista de aceleradores de la allowlist (`"gpu,npu,cpu"`) se **reordena con CPU delante**. Como el primer acelerador es el que se usa por defecto, ahora los LiteRT oficiales (Gemma 4 E2B/E4B, Gemma 3 1B, Qwen2.5 1.5B, DeepSeek-R1 1.5B) arrancan en **CPU** igual que los descargados/importados; GPU y NPU siguen disponibles y se eligen en «Modelos → Editar». Los modelos que solo admiten NPU/TPU no se tocan (`image`/`tiny_garden`/`mobile_actions`, que ya son `cpu`, tampoco cambian).
+  - `data/characters/BenchMath.kt`: `BenchRow` gana `accel` (motor real de la medición: `CPU`/`GPU`/`NPU` en LiteRT, siempre `CPU` en GGUF), con valor por defecto vacío para no romper mediciones antiguas ni los tests.
+  - `data/characters/BenchStore.kt`: guarda y relee `acc` junto al resto de la fila.
+  - `ui/apps/BenchRunner.kt`: registra el motor efectivo de cada pasada (`accelerator` forzado, o el predeterminado del modelo cuando va en «Auto»), también en las filas fallidas.
+  - `ui/apps/BenchmarkAppScreen.kt`: nuevo chip **«Comparar motores»** (junto a «Auto» y los chips de CPU/GPU/NPU) que mide cada modelo LiteRT marcado **una vez por motor** en la misma tanda; la cola pasa de `Triple` a la `BenchJob(model, cfg, tag, accelerator)` del propio archivo. En resultados, la tarjeta del modelo muestra el motor de la mejor medición y, si hay varios motores medidos, los lista ordenados («★ CPU · 12.3 t/s gen · …», «• GPU · …») y remite a «Modelos → Editar → Motor» para fijar el ganador.
+  - `data/characters/ModelOverridesStore.kt`: `Overrides` gana `visionAccelerator` (clave `vision_accelerator`, con `clear()` incluido).
+  - `ui/modelmanager/ModelEditDialog.kt`: bloque **«Motor de imagen (visión)»** con chips CPU/GPU, visible solo si el modelo lee imágenes y no es GGUF (en GGUF el proyector `mmproj` va dentro de llama.cpp, siempre en CPU).
+  - `ui/modelmanager/ModelManagerViewModel.kt`: `applyModelOverrides()` aplica `vision_accelerator` como valor de configuración del modelo; nueva `backendKey(model)` = «motor de texto/motor de visión», usada por `isFirstInitialization()`, `setInitializationStatus()` y `updateModelInitializationStatus()`, de modo que cambiar cualquiera de los dos motores fuerza la recarga del modelo en el siguiente uso.
+  - `ui/llmchat/LlmChatModelHelper.kt`: el acelerador de visión por defecto pasa de la constante `DEFAULT_VISION_ACCELERATOR` (GPU) al campo `Model.visionAccelerator` (que ya rellenaba la allowlist y no se leía en ningún sitio); el valor guardado en «Editar» sigue teniendo prioridad.
+- **Por qué**: el usuario pidió que **todos** los modelos LiteRT, incluidos los oficiales, arranquen en CPU, y poder medir CPU contra GPU con la app Benchmark antes de decidir cuál dejar por modelo; además, el motor de visión solo se podía cambiar editar la allowlist.
+- **Archivos exactos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/ModelAllowlist.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/BenchMath.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/BenchStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ModelOverridesStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BenchRunner.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BenchmarkAppScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt`, `analisis/CAMBIOS.md`. Sin cambios: submódulos, `analisis/PRUEBAS.md`.
+
 ### 2026-12-01 — Modelos descargados/importados: CPU como acelerador por defecto
 
 - **Rama**: `modelos-unificados`.
