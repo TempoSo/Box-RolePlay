@@ -1,0 +1,427 @@
+package com.google.ai.edge.gallery.ui.apps
+
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.asr.AsrDictationViewModel
+import com.google.ai.edge.gallery.asr.SttEngine
+import com.google.ai.edge.gallery.asr.SttModels
+import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
+import com.google.ai.edge.gallery.asr.WhisperTranscriber
+import com.google.ai.edge.gallery.data.BuiltInTaskId
+import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val TAB_LIVE = 0
+private const val TAB_FILE = 1
+private const val TAB_AUDIO = 2
+private const val TAB_MODELS = 3
+
+/**
+ * App «Voz a texto»: dictado en vivo con parciales, transcripción de archivos de audio y —solo si
+ * hay un modelo LiteRT-LM con audio— el chat de «Entender audio». Los ajustes y las descargas de
+ * modelos viven en la última pestaña, separados de la app «Texto a voz».
+ */
+@Composable
+fun SttAppScreen(
+  modelManagerViewModel: ModelManagerViewModel,
+  onBack: () -> Unit,
+  onOpenAudioChat: (String) -> Unit,
+) {
+  val uiState by modelManagerViewModel.uiState.collectAsState()
+  val whisperTask = modelManagerViewModel.getTaskById(BuiltInTaskId.WHISPER)
+  // Solo los modelos que entienden audio; con ninguno, la pestaña no aparece.
+  val audioModels =
+    modelManagerViewModel
+      .getTaskById(BuiltInTaskId.LLM_ASK_AUDIO)
+      ?.models
+      ?.filter { it.llmSupportAudio }
+      ?.map { it.name }
+      ?.distinct()
+      .orEmpty()
+
+  val tabs =
+    buildList {
+      add(TAB_LIVE to "En vivo")
+      add(TAB_FILE to "Archivo")
+      if (audioModels.isNotEmpty()) add(TAB_AUDIO to "Entender audio")
+      add(TAB_MODELS to "Modelos")
+    }
+  var tab by remember { mutableIntStateOf(TAB_LIVE) }
+  val selectedIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0)
+
+  BoxScaffold(
+    title = "Voz a texto",
+    subtitle = "Dictado y transcripción 100 % locales · sin conexión",
+    onBack = onBack,
+  ) {
+    Column(Modifier.fillMaxSize()) {
+      PrimaryTabRow(selectedTabIndex = selectedIndex) {
+        tabs.forEach { (id, label) ->
+          Tab(selected = tab == id, onClick = { tab = id }, text = { Text(label) })
+        }
+      }
+      when (tab) {
+        TAB_LIVE -> LiveDictationTab()
+        TAB_FILE -> FileTranscriptionTab(whisperTask = whisperTask, onOpenSettings = { tab = TAB_MODELS })
+        TAB_AUDIO -> AudioUnderstandingTab(audioModels = audioModels, onOpen = onOpenAudioChat)
+        else ->
+          Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+          ) {
+            SttSettingsSection(
+              whisperTask = whisperTask,
+              statuses = uiState.modelDownloadStatus,
+              onDownload = { model -> modelManagerViewModel.downloadModel(whisperTask, model) },
+            )
+          }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LiveDictationTab() {
+  val context = LocalContext.current
+  val streaming: AsrDictationViewModel = hiltViewModel()
+  val whisper: WhisperDictationViewModel = hiltViewModel()
+  val scope = rememberCoroutineScope()
+  val engine = SttModels.engine(context)
+  var escuchando by remember { mutableStateOf(false) }
+  var parcial by remember { mutableStateOf("") }
+  var texto by remember { mutableStateOf("") }
+  var estado by remember { mutableStateOf("") }
+
+  fun anadir(fragmento: String) {
+    if (fragmento.isNotBlank()) {
+      texto = if (texto.isBlank()) fragmento.trim() else "${texto.trim()} ${fragmento.trim()}"
+    }
+  }
+
+  fun arrancarStreaming() {
+    val ok =
+      streaming.iniciar(
+        onPartial = { parcial = it },
+        onUtterance = { t ->
+          parcial = ""
+          anadir(t)
+          // El motor cierra el turno y deja de grabar: se relanza para seguir dictando.
+          if (escuchando) scope.launch { delay(300); if (escuchando) arrancarStreaming() }
+        },
+        onError = { mensaje ->
+          estado = mensaje
+          escuchando = false
+        },
+        onStatus = { estado = it },
+      )
+    if (!ok) {
+      escuchando = false
+      estado =
+        "Falta el modelo de streaming o la librería sherpa-onnx. Revisa la pestaña «Modelos»."
+    }
+  }
+
+  fun arrancarWhisper() {
+    estado = "Escuchando… habla y calla para transcribir."
+    val ok =
+      whisper.iniciar(
+        onUtterance = { t ->
+          anadir(t)
+          if (escuchando) scope.launch { delay(300); if (escuchando) arrancarWhisper() }
+        },
+        onError = { mensaje ->
+          estado = mensaje
+          escuchando = false
+        },
+        onStatus = { estado = it },
+      )
+    if (!ok) {
+      escuchando = false
+      estado = "No hay ningún modelo Whisper instalado. Descárgalo en la pestaña «Modelos»."
+    }
+  }
+
+  fun arrancar() {
+    parcial = ""
+    estado = ""
+    escuchando = true
+    when {
+      engine == SttEngine.WHISPER && whisper.disponible() -> arrancarWhisper()
+      engine == SttEngine.STREAMING && streaming.disponible() -> arrancarStreaming()
+      else -> {
+        escuchando = false
+        estado = "No hay modelo de dictado listo. Descárgalo en la pestaña «Modelos»."
+      }
+    }
+  }
+
+  fun parar() {
+    escuchando = false
+    parcial = ""
+    estado = ""
+    streaming.detener()
+    whisper.detener()
+  }
+
+  val permisoLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+      if (concedido) arrancar()
+      else estado = "Sin permiso de micrófono no se puede dictar."
+    }
+
+  fun alPulsar() {
+    if (escuchando) {
+      parar()
+    } else if (tienePermisoMicrofono(context)) {
+      arrancar()
+    } else {
+      permisoLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+  }
+
+  Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      "Motor: ${SttModels.labelOf(engine)}. El texto se queda en el teléfono; se puede copiar al " +
+        "portapapeles o vaciar cuando quieras.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Card(Modifier.fillMaxWidth()) {
+      Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          if (texto.isBlank()) "Aquí aparecerá lo que digas." else texto,
+          style = MaterialTheme.typography.bodyLarge,
+        )
+        if (parcial.isNotBlank()) {
+          Text(
+            parcial,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+        if (estado.isNotBlank()) {
+          Text(
+            estado,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+    }
+    Button(onClick = { alPulsar() }, modifier = Modifier.fillMaxWidth()) {
+      Icon(if (escuchando) Icons.Rounded.MicOff else Icons.Rounded.Mic, null)
+      Text(if (escuchando) "Dejar de escuchar" else "Empezar a escuchar")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      OutlinedButton(
+        onClick = { copiarTexto(context, texto) },
+        enabled = texto.isNotBlank(),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(Icons.Rounded.ContentCopy, null)
+        Text("Copiar")
+      }
+      OutlinedButton(
+        onClick = {
+          texto = ""
+          parcial = ""
+        },
+        enabled = texto.isNotBlank() || parcial.isNotBlank(),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(Icons.Rounded.Delete, null)
+        Text("Vaciar")
+      }
+    }
+  }
+}
+
+@Composable
+private fun FileTranscriptionTab(
+  whisperTask: com.google.ai.edge.gallery.data.Task?,
+  onOpenSettings: () -> Unit,
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val transcriber = remember { WhisperTranscriber(context) }
+  var texto by remember { mutableStateOf("") }
+  var estado by remember { mutableStateOf("") }
+  var error by remember { mutableStateOf<String?>(null) }
+  var busy by remember { mutableStateOf(false) }
+  var progreso by remember { mutableFloatStateOf(0f) }
+
+  DisposableEffect(Unit) { onDispose { transcriber.close() } }
+
+  val picker =
+    rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      val model = SttModels.activeWhisper(context, whisperTask)
+      if (model == null) {
+        error = "No hay ningún Whisper instalado. Descárgalo en «Modelos» (también se puede descargar aquí)."
+        return@rememberLauncherForActivityResult
+      }
+      busy = true
+      error = null
+      texto = ""
+      progreso = 0f
+      estado = "Preparando el audio…"
+      scope.launch {
+        val resultado =
+          transcriber.transcribeUri(model, uri, SttModels.language(context)) { p -> progreso = p }
+        busy = false
+        estado = ""
+        resultado
+          .onSuccess { texto = it }
+          .onFailure { error = it.message ?: "No se pudo transcribir el audio." }
+      }
+    }
+
+  Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      "Elige un .wav, .mp3, .m4a u otro audio del teléfono y se transcribe con Whisper en el " +
+        "propio dispositivo. Los archivos largos se cortan en ventanas de 30 s.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val modelo = SttModels.activeWhisper(context, whisperTask)
+    Text(
+      if (modelo != null) "Modelo: ${modelo.name} · idioma: ${SttModels.language(context)}"
+      else "Sin modelo Whisper instalado.",
+      style = MaterialTheme.typography.bodyMedium,
+      color = if (modelo != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+    )
+    Button(
+      onClick = { picker.launch("audio/*") },
+      enabled = !busy,
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Icon(Icons.Rounded.FolderOpen, null)
+      Text(if (busy) "Transcribiendo…" else "Elegir audio")
+    }
+    if (busy) {
+      LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
+      if (estado.isNotBlank()) Text(estado, style = MaterialTheme.typography.bodySmall)
+    }
+    if (modelo == null) {
+      OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+        Text("Descargar un modelo Whisper")
+      }
+    }
+    error?.let {
+      Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    if (texto.isNotBlank()) {
+      SelectionContainer {
+        Text(texto, style = MaterialTheme.typography.bodyLarge)
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(
+          onClick = { copiarTexto(context, texto) },
+          modifier = Modifier.weight(1f),
+        ) {
+          Icon(Icons.Rounded.ContentCopy, null)
+          Text("Copiar")
+        }
+        OutlinedButton(
+          onClick = { texto = "" },
+          modifier = Modifier.weight(1f),
+        ) {
+          Icon(Icons.Rounded.Delete, null)
+          Text("Vaciar")
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AudioUnderstandingTab(audioModels: List<String>, onOpen: (String) -> Unit) {
+  Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Text(
+      "Entender audio responde preguntas sobre un audio con un modelo LiteRT-LM que acepte audio " +
+        "(por ejemplo Gemma 4). No transcribe palabra por palabra: interpreta lo que se dice.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text("Modelos con audio disponibles", style = MaterialTheme.typography.titleSmall)
+    audioModels.forEach { nombre ->
+      OutlinedButton(
+        onClick = { onOpen(nombre) },
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+      ) {
+        Text("Abrir con $nombre")
+      }
+    }
+    Text(
+      "El chat abre con el selector de audio: puedes grabar desde el micrófono o elegir un archivo.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+private fun tienePermisoMicrofono(context: Context): Boolean =
+  ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+    PackageManager.PERMISSION_GRANTED
+
+private fun copiarTexto(context: Context, texto: String) {
+  if (texto.isBlank()) return
+  val portapapeles = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+  portapapeles.setPrimaryClip(ClipData.newPlainText("Voz a texto", texto))
+}

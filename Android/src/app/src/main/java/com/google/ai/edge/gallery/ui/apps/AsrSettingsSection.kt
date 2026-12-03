@@ -1,4 +1,4 @@
-package com.google.ai.edge.gallery.ui.roleplay
+package com.google.ai.edge.gallery.ui.apps
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

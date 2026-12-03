@@ -109,6 +109,7 @@ private const val ROUTE_ROLEPLAY_EDIT = "roleplay_edit"
 private const val ROUTE_SETTINGS = "box_settings"
 private const val ROUTE_APPS = "box_apps"
 private const val ROUTE_APP_TTS = "box_app_tts"
+private const val ROUTE_APP_STT = "box_app_stt"
 private const val ROUTE_APP_VOICE_STUDIO = "box_app_voice_studio"
 private const val ROUTE_APP_STORE = "box_app_store"
 private const val ROUTE_APP_VISION = "box_app_vision"
@@ -241,8 +242,7 @@ fun GalleryNavHost(
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.TRANSCRIBE -> openTask(BuiltInTaskId.WHISPER)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.AUDIO_ASK -> openTask(BuiltInTaskId.LLM_ASK_AUDIO)
+          com.google.ai.edge.gallery.ui.apps.BoxAppIds.STT -> navController.navigate(ROUTE_APP_STT)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
@@ -367,8 +367,7 @@ fun GalleryNavHost(
           com.google.ai.edge.gallery.ui.apps.BoxAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.TRANSCRIBE -> openTask(BuiltInTaskId.WHISPER)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.AUDIO_ASK -> openTask(BuiltInTaskId.LLM_ASK_AUDIO)
+            com.google.ai.edge.gallery.ui.apps.BoxAppIds.STT -> navController.navigate(ROUTE_APP_STT)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
             com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
@@ -385,6 +384,19 @@ fun GalleryNavHost(
 
     composable(route = ROUTE_APP_TTS) {
       com.google.ai.edge.gallery.ui.apps.TtsAppScreen(onBack = { navController.navigateUp() })
+    }
+
+    composable(route = ROUTE_APP_STT) {
+      com.google.ai.edge.gallery.ui.apps.SttAppScreen(
+        modelManagerViewModel = modelManagerViewModel,
+        onBack = { navController.navigateUp() },
+        onOpenAudioChat = { modelName ->
+          lastNavigatedModelName = ""
+          navController.navigate(
+            "$ROUTE_MODEL/${BuiltInTaskId.LLM_ASK_AUDIO}/$modelName?autoResume=false"
+          )
+        },
+      )
     }
 
     composable(route = ROUTE_APP_VOICE_STUDIO) {

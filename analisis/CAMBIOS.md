@@ -41,6 +41,72 @@
 
 ## 📝 Registro
 
+### 2026-12-03 — App «Voz a texto» unificada (STT) y dictado Whisper por turnos
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Una sola app de voz a texto**: «Transcripción» (Whisper) y «Preguntar con audio» (LiteRT-LM) dejan
+    de ser dos accesos del inicio y se unen en «Voz a texto», con pestañas **En vivo** (dictado continuo
+    con parciales y botones Copiar/Vaciar), **Archivo** (`.wav/.mp3/.m4a` → Whisper con idioma
+    auto/es/en y ventanas de 30 s), **Entender audio** (solo si hay un modelo con `llmSupportAudio`,
+    abre el chat de audio del modelo) y **Modelos**.
+  - **El STT sale de los ajustes de TTS**: `AsrSettingsSection` y `AsrModelDownloadDialog` pasan de
+    `ui/roleplay` a `ui/apps`; `TtsSettingsPanel` ya no monta la sección de dictado. La app «Texto a
+    voz» vuelve a ser solo TTS.
+  - **Varios modelos de dictado**: se elige motor (streaming Kroko por defecto o Whisper por turnos),
+    idioma de Whisper y el Whisper activo. Los Whisper reutilizan la tarea `WHISPER` de `ModelManager`
+    (misma descarga reanudable, progreso y borrado), sin duplicar catálogo ni descargas.
+  - **Whisper por turnos en el chat**: nuevo `WhisperTurnDictation` (AudioRecord 16 kHz + `SpeechGate`)
+    que graba hasta el silencio de cola y transcribe el turno con `WhisperTranscriber` (modelo caliente
+    entre turnos). `HandsFreeButton` lo usa si el motor elegido es Whisper y hay modelo; si no, cae al
+    streaming y luego al dictado del sistema.
+  - **Entender audio condicionado**: la pestaña solo se construye si la tarea `llm_ask_audio` tiene
+    modelos con `llmSupportAudio`; al abrir navega a `$ROUTE_MODEL/llm_ask_audio/<modelo>?autoResume=false`.
+- **Archivos nuevos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SttModels.kt` — motor, idioma y Whisper
+    activo sobre los modelos de la tarea `WHISPER`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperAudio.kt` — ventanas de 30 s,
+    lectura de WAV PCM 8/16/32 bits y decodificación a 16 kHz mono.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTranscriber.kt` — transcripción
+    de archivos y turnos con el motor Whisper cacheado por ruta.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SpeechGate.kt` — corte de turno por RMS
+    (silencio de cola, espera máxima y tope de 30 s).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTurnDictation.kt` — grabación del
+    turno y transcripción al callar.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperDictationViewModel.kt` — puente
+    con la interfaz y modelo Whisper caliente entre turnos.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt` — app «Voz a texto»
+    con las cuatro pestañas.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt` — motor,
+    idioma, modelos Whisper (descarga) y biblioteca de streaming.
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/SttModelsTest.kt` (5 casos),
+    `SpeechGateTest.kt` (4 casos) y `WhisperAudioTest.kt` (6 casos).
+- **Archivos movidos** (cambio de paquete a `ui.apps`):
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrSettingsSection.kt`
+    (antes `ui/roleplay/AsrSettingsSection.kt`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrModelDownloadDialog.kt`
+    (antes `ui/roleplay/AsrModelDownloadDialog.kt`).
+- **Archivos modificados**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BoxApps.kt` — `STT` sustituye a
+    `TRANSCRIBE`/`AUDIO_ASK` y entrada «Voz a texto» con su descripción.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt` — ruta
+    `box_app_stt`, su `composable` y los dos `onOpenApp` apuntando a la app nueva.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt` — quita el
+    montaje de `AsrSettingsSection`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt` — el streaming
+    solo se considera disponible si el motor elegido es streaming.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt` — elige
+    Whisper por turnos, streaming o dictado del sistema.
+  - `analisis/PLAN_PRUEBAS.md` — bloque pendiente de la app «Voz a texto» y referencias actualizadas.
+- **Motivo**: concentrar todo el STT en una app propia (sin perderse entre ajustes de TTS), ofrecer varios
+  modelos con streaming rápido por defecto y Whisper como opción de precisión, y mantener dos accesos
+  separados solo dentro de esa app en vez de dos iconos en el inicio.
+- **Pruebas**: `:app:testDebugUnitTest` en verde (208 pruebas, incluidas las 15 nuevas de STT).
+  APK release arm64 sin `testOnly` (533.256.196 B, MD5 `6B37F91E58D1FEBDDF40AD25EB4AED86`):
+  https://gofile.io/d/xAj2Eybc
+- **Pendiente**: validación en el Xiaomi (descarga de Whisper, «Archivo» con audios reales, «En vivo» en
+  ambos motores y dictado Whisper en el chat) según `analisis/PLAN_PRUEBAS.md`.
+
 ### 2026-12-03 — Dictado local en streaming (fase 3) y arreglos de Whisper
 
 - **Rama**: `desarrollo`.

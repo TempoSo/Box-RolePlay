@@ -29,6 +29,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ai.edge.gallery.asr.AsrDictationViewModel
+import com.google.ai.edge.gallery.asr.SttEngine
+import com.google.ai.edge.gallery.asr.SttModels
+import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.ui.common.textandvoiceinput.HoldToDictateViewModel
 import kotlinx.coroutines.delay
@@ -38,9 +41,9 @@ import kotlinx.coroutines.delay
  * mensaje y, cuando el modelo termina y el TTS deja de hablar, vuelve a escuchar sin tocar nada.
  * Un segundo toque corta el bucle y la voz. Solo se usa en el chat de roleplay.
  *
- * Si hay un modelo de dictado local instalado (Ajustes → Voz → Dictado local), usa sherpa-onnx en
- * streaming: los parciales se ven en el campo y el turno se envía al callar. Si no, cae al
- * reconocimiento del sistema, que necesita conexión.
+ * Si hay un modelo de dictado local instalado (app «Voz a texto»), usa sherpa-onnx en streaming o
+ * Whisper por turnos según el motor elegido: los parciales se ven en el campo y el turno se envía al
+ * callar. Si no, cae al reconocimiento del sistema, que necesita conexión.
  */
 @Composable
 fun HandsFreeButton(
@@ -53,12 +56,35 @@ fun HandsFreeButton(
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
   val dictadoLocal: AsrDictationViewModel = hiltViewModel()
+  val dictadoWhisper: WhisperDictationViewModel = hiltViewModel()
   var activo by remember { mutableStateOf(false) }
   var esperando by remember { mutableStateOf(false) }
   var reiniciando by remember { mutableStateOf(false) }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
 
   fun usaModeloLocal(): Boolean = dictadoLocal.disponible()
+
+  fun usaWhisper(): Boolean =
+    SttModels.engine(context) == SttEngine.WHISPER && dictadoWhisper.disponible()
+
+  fun iniciarWhisper(): Boolean =
+    dictadoWhisper.iniciar(
+      onUtterance = { texto ->
+        esperando = true
+        onTranscript(texto)
+      },
+      onError = { mensaje ->
+        Log.e("AGHandsFree", mensaje)
+        activo = false
+        esperando = false
+        dictadoWhisper.detener()
+      },
+      onStatus = { mensaje ->
+        if (mensaje.isNotBlank()) {
+          Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+        }
+      },
+    )
 
   fun iniciarLocal(): Boolean =
     dictadoLocal.iniciar(
@@ -104,6 +130,10 @@ fun HandsFreeButton(
 
   fun iniciar() {
     esperando = false
+    if (usaWhisper() && iniciarWhisper()) {
+      activo = true
+      return
+    }
     if (usaModeloLocal() && iniciarLocal()) {
       activo = true
       return
@@ -116,6 +146,7 @@ fun HandsFreeButton(
     activo = false
     esperando = false
     dictadoLocal.detener()
+    dictadoWhisper.detener()
     dictate.stopHandsFree()
     TtsManager.stop()
   }

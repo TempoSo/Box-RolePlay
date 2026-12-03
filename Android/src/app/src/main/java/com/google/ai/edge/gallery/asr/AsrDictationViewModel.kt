@@ -22,9 +22,10 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
   private var engine: SherpaStreamingDictation? = null
   private var modelId: String? = null
 
-  /** Hay modelo completo, está activado y la librería de sherpa está en la app. */
+  /** Hay modelo completo, está activado, se eligió streaming y la librería de sherpa está en la app. */
   fun disponible(): Boolean =
-    AsrModels.enabled(context) &&
+    SttModels.engine(context) == SttEngine.STREAMING &&
+      AsrModels.enabled(context) &&
       SherpaStreamingDictation.isLibraryAvailable() &&
       AsrModels.active(context)?.complete == true
 

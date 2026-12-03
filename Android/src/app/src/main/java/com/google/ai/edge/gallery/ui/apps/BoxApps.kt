@@ -73,8 +73,7 @@ object BoxAppIds {
     const val STORE = "store"
     const val VISION = "vision"
     const val IMAGE_GEN = "image_gen"
-    const val TRANSCRIBE = "transcribe"
-    const val AUDIO_ASK = "audio_ask"
+    const val STT = "stt"
     const val PROMPT_LAB = "prompt_lab"
     const val BENCHMARK = "benchmark"
     const val MODELS = "models"
@@ -91,8 +90,7 @@ object BoxAppRegistry {
         BoxApp(BoxAppIds.VOICE_STUDIO, "Voice Studio", "Estudio de voz: graba, edita, efectos, A/B/C/D, tomas y biblioteca (solo audio)", Icons.Rounded.Mic, Color(0xFFA78BFA), Color(0xFF5B21B6)),
         BoxApp(BoxAppIds.VISION, "Visión", "Describe y pregunta sobre imágenes", Icons.Rounded.RemoveRedEye, Color(0xFFF97316), Color(0xFF9A3412)),
         BoxApp(BoxAppIds.IMAGE_GEN, "Generador de imágenes", "Crea imágenes en tu teléfono", Icons.Rounded.Image, Color(0xFFEC4899), Color(0xFF9D174D)),
-        BoxApp(BoxAppIds.TRANSCRIBE, "Transcripción", "Voz a texto sin conexión (Whisper)", Icons.Rounded.Subtitles, Color(0xFF8B5CF6), Color(0xFF4C1D95)),
-        BoxApp(BoxAppIds.AUDIO_ASK, "Preguntar con audio", "Habla o sube audio al modelo", Icons.Rounded.Mic, Color(0xFF22C55E), Color(0xFF166534)),
+        BoxApp(BoxAppIds.STT, "Voz a texto", "Dictado en vivo, archivos de audio y modelos de voz (Whisper y Kroko)", Icons.Rounded.Subtitles, Color(0xFF8B5CF6), Color(0xFF4C1D95)),
         BoxApp(BoxAppIds.PROMPT_LAB, "Laboratorio de prompts", "Prueba prompts de una sola vez", Icons.Rounded.Science, Color(0xFFEAB308), Color(0xFF854D0E)),
         BoxApp(BoxAppIds.BENCHMARK, "Benchmark de modelos", "Mide la velocidad de tus modelos", Icons.Rounded.Speed, Color(0xFFEF4444), Color(0xFF7F1D1D)),
         BoxApp(BoxAppIds.MODELS, "Modelos", "Catálogo de recomendados, descargas, importar y borrar", Icons.Rounded.Memory, Color(0xFF06B6D4), Color(0xFF155E75)),
