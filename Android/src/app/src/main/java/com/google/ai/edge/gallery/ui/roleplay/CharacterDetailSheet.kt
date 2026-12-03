@@ -297,6 +297,10 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
             }
 
             if (open) {
+                Text(
+                    "No incluye el historial del chat ni los recuerdos: esos crecen con cada turno.",
+                    style = MaterialTheme.typography.labelSmall,
+                )
                 report.parts.filter { it.chars > 0 }.sortedByDescending { it.tokens }.forEach { p ->
                     Row(verticalAlignment = Alignment.Top) {
                         Text(p.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
