@@ -24,7 +24,7 @@ class WhisperEngine {
         contextHandle != 0L
     }
 
-    suspend fun transcribe(audioData: FloatArray, language: String = "en"): String =
+    suspend fun transcribe(audioData: FloatArray, language: String = "auto"): String =
         withContext(Dispatchers.Default) {
             if (contextHandle == 0L) return@withContext ""
             transcribeNative(contextHandle, audioData, language)

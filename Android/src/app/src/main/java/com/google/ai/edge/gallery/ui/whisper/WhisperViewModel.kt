@@ -5,6 +5,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.data.MAX_AUDIO_CLIP_DURATION_SEC
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.whisper.WhisperEngine
 import com.google.ai.edge.gallery.whisper.toFloat32
@@ -34,7 +35,11 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
     private val pcmBuffer = mutableListOf<Short>()
     private var audioRecord: AudioRecord? = null
 
-    fun startRecording() {
+    /**
+     * Empieza a grabar. Si se alcanza el límite de [MAX_AUDIO_CLIP_DURATION_SEC] segundos, se
+     * detiene y transcribe solo con [model] (la ventana nativa de Whisper son 30 s).
+     */
+    fun startRecording(model: Model? = null) {
         if (_uiState.value.isRecording) return
         _uiState.value = _uiState.value.copy(
             isRecording = true,
@@ -59,6 +64,8 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
             )
             audioRecord = recorder
             val chunk = ShortArray(bufferSize / 2)
+            val maxSamples = WhisperEngine.SAMPLE_RATE * MAX_AUDIO_CLIP_DURATION_SEC
+            var total = 0
             recorder.startRecording()
 
             while (_uiState.value.isRecording) {
@@ -67,43 +74,69 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
                     synchronized(pcmBuffer) {
                         for (i in 0 until read) pcmBuffer.add(chunk[i])
                     }
+                    total += read
+                }
+                if (total >= maxSamples) {
+                    // Tope de 30 s: se deja de grabar y se transcribe lo capturado.
+                    _uiState.value = _uiState.value.copy(
+                        isRecording = false,
+                        errorMessage = "Máximo de $MAX_AUDIO_CLIP_DURATION_SEC s alcanzado.",
+                    )
+                    break
                 }
             }
             recorder.stop()
             recorder.release()
             audioRecord = null
+
+            if (total >= maxSamples && model != null) {
+                _uiState.value = _uiState.value.copy(isTranscribing = true)
+                transcribir(model)
+            }
         }
     }
 
     fun stopRecordingAndTranscribe(model: Model) {
+        if (!_uiState.value.isRecording) return
         _uiState.value = _uiState.value.copy(isRecording = false, isTranscribing = true)
 
         viewModelScope.launch(Dispatchers.Default) {
             recordJob?.join()
+            transcribir(model)
+        }
+    }
 
-            val samples: FloatArray
-            synchronized(pcmBuffer) {
-                samples = pcmBuffer.toShortArray().toFloat32()
-                pcmBuffer.clear()
-            }
+    /** Transcribe lo grabado. Debe llamarse cuando la grabación ya terminó. */
+    private suspend fun transcribir(model: Model) {
+        val samples: FloatArray
+        synchronized(pcmBuffer) {
+            samples = pcmBuffer.toShortArray().toFloat32()
+            pcmBuffer.clear()
+        }
 
-            if (samples.isEmpty()) {
-                _uiState.value = _uiState.value.copy(isTranscribing = false, errorMessage = "No audio recorded")
-                return@launch
-            }
-
-            val engine = model.instance as? WhisperEngine ?: run {
-                _uiState.value = _uiState.value.copy(isTranscribing = false, errorMessage = "Model not loaded")
-                return@launch
-            }
-
-            val result = engine.transcribe(samples)
+        if (samples.isEmpty()) {
             _uiState.value = _uiState.value.copy(
                 isTranscribing = false,
-                transcript = result.ifEmpty { _uiState.value.transcript },
-                errorMessage = if (result.isEmpty()) "Could not transcribe audio" else null,
+                errorMessage = "No se grabó audio",
             )
+            return
         }
+
+        val engine = model.instance as? WhisperEngine ?: run {
+            _uiState.value = _uiState.value.copy(
+                isTranscribing = false,
+                errorMessage = "El modelo no está cargado",
+            )
+            return
+        }
+
+        // «auto» deja que Whisper detecte el idioma; sirve igual para español e inglés.
+        val result = engine.transcribe(samples, language = "auto")
+        _uiState.value = _uiState.value.copy(
+            isTranscribing = false,
+            transcript = result.ifEmpty { _uiState.value.transcript },
+            errorMessage = if (result.isEmpty()) "No se pudo transcribir el audio" else null,
+        )
     }
 
     fun clearTranscript() {

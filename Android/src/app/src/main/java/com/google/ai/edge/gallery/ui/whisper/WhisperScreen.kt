@@ -126,7 +126,7 @@ fun WhisperScreen(
                         if (!hasPermission) {
                             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         } else {
-                            viewModel.startRecording()
+                            viewModel.startRecording(selectedModel)
                         }
                     },
                     modifier = Modifier.size(80.dp),

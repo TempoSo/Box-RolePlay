@@ -2,6 +2,8 @@ package com.google.ai.edge.gallery.ui.common.chat
 
 import android.Manifest
 import android.content.Context
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
@@ -12,6 +14,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.ai.edge.gallery.asr.AsrDictationViewModel
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.ui.common.textandvoiceinput.HoldToDictateViewModel
 import kotlinx.coroutines.delay
@@ -31,8 +38,9 @@ import kotlinx.coroutines.delay
  * mensaje y, cuando el modelo termina y el TTS deja de hablar, vuelve a escuchar sin tocar nada.
  * Un segundo toque corta el bucle y la voz. Solo se usa en el chat de roleplay.
  *
- * Por ahora el reconocimiento es el del sistema ( igual que «mantén para hablar» ). Es suficiente
- * para probar el bucle; el siguiente paso será sustituirlo por SenseVoice local del AAR.
+ * Si hay un modelo de dictado local instalado (Ajustes → Voz → Dictado local), usa sherpa-onnx en
+ * streaming: los parciales se ven en el campo y el turno se envía al callar. Si no, cae al
+ * reconocimiento del sistema, que necesita conexión.
  */
 @Composable
 fun HandsFreeButton(
@@ -40,16 +48,42 @@ fun HandsFreeButton(
   inProgress: Boolean,
   onTranscript: (String) -> Unit,
   modifier: Modifier = Modifier,
+  onPartial: (String) -> Unit = {},
 ) {
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
+  val dictadoLocal: AsrDictationViewModel = hiltViewModel()
   var activo by remember { mutableStateOf(false) }
   var esperando by remember { mutableStateOf(false) }
   var reiniciando by remember { mutableStateOf(false) }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
 
-  fun iniciar() {
-    esperando = false
+  fun usaModeloLocal(): Boolean = dictadoLocal.disponible()
+
+  fun iniciarLocal(): Boolean =
+    dictadoLocal.iniciar(
+      onPartial = { texto -> onPartial(texto) },
+      onUtterance = { texto ->
+        // El micrófono se cierra mientras el personaje piensa y habla: si no, se oiría a sí mismo.
+        dictadoLocal.pausar()
+        esperando = true
+        onTranscript(texto)
+      },
+      onError = { mensaje ->
+        Log.e("AGHandsFree", mensaje)
+        activo = false
+        esperando = false
+        dictadoLocal.detener()
+        onPartial("")
+      },
+      onStatus = { mensaje ->
+        if (mensaje.isNotBlank()) {
+          Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+        }
+      },
+    )
+
+  fun iniciarSistema() {
     dictate.startHandsFree(
       onDone = { texto ->
         if (texto.isBlank()) {
@@ -66,12 +100,22 @@ fun HandsFreeButton(
         dictate.stopHandsFree()
       },
     )
+  }
+
+  fun iniciar() {
+    esperando = false
+    if (usaModeloLocal() && iniciarLocal()) {
+      activo = true
+      return
+    }
+    iniciarSistema()
     activo = true
   }
 
   fun parar() {
     activo = false
     esperando = false
+    dictadoLocal.detener()
     dictate.stopHandsFree()
     TtsManager.stop()
   }
@@ -97,12 +141,22 @@ fun HandsFreeButton(
       try {
         // Pequeña pausa para no relanzar el reconocedor justo al cerrarse el anterior.
         delay(350)
-        dictate.restartListening()
-        esperando = false
+        iniciar()
       } finally {
         reiniciando = false
       }
     }
+  }
+
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer =
+      LifecycleEventObserver { _, evento ->
+        // Si la app pasa a segundo plano, se corta el micrófono y la voz.
+        if (evento == Lifecycle.Event.ON_STOP && activo) parar()
+      }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
   IconButton(

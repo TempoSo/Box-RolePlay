@@ -1,11 +1,26 @@
 # Plan de pruebas — Box RolePlay (rama `fase1-rendimiento`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-12-01 (gestión de modelos: desinstalar/parciales/residuos + scroll de Editar) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-03 (dictado local en streaming + tope de 30 s en Whisper) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
 **Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.0.12 (26)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
 **Modelo principal:** gemma-4-E4B-it-qat-q4_0-heretic-Q4_0_PURE.gguf · mmproj BF16 · contexto 2048
+
+---
+
+## 🚧 Pendiente — Dictado local en streaming (APK 2026-12-03)
+
+- [ ] **Descarga**: Ajustes → Voz → Dictado local → «Descargar modelo de dictado (español)» baja Kroko ES (~149 MB) y Silero (~2 MB) con barra de progreso; cortar y reintentar reanuda.
+- [ ] **Parciales**: con el interruptor activo, el micrófono del chat usa el dictado local y el texto aparece en el campo mientras hablas (no el del sistema).
+- [ ] **Auto-envío**: al callar (~1 s) o cuando el decodificador marca endpoint, el turno se envía solo y el micrófono se cierra; vuelve a escuchar cuando el personaje termina y el TTS calla.
+- [ ] **Sin conexión**: en modo avión, con el modelo ya descargado, dictar y enviar funciona igual.
+- [ ] **Modelo caliente**: la segunda frase responde mucho antes que la primera (el encoder se carga una vez por chat).
+- [ ] **Rendimiento**: el log `AGNexoAsr` muestra «Modelo ASR cargado en N ms» y la app aguanta con el GGUF cargado (sin cierres por memoria).
+- [ ] **Respaldo**: sin modelo o con el interruptor apagado, cae al dictado del sistema y el chat sigue funcionando.
+- [ ] **Borrar modelo**: al borrarlo desde Ajustes desaparece de la lista y el chat vuelve al dictado del sistema.
+- [ ] **Ruido corto**: una tos o un golpe no envían mensaje; una frase normal sí.
+- [ ] **Whisper**: en la app de transcripción, grabar más de 30 s corta solo, transcribe y avisa; español e inglés sin tocar el idioma.
 
 ---
 

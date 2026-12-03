@@ -41,6 +41,64 @@
 
 ## 📝 Registro
 
+### 2026-12-03 — Dictado local en streaming (fase 3) y arreglos de Whisper
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Dictado local 100 % offline en el chat**: nuevo paquete `asr/` que graba del micrófono a 16 kHz y
+    reconoce **mientras hablas** con sherpa-onnx (Zipformer en streaming) sobre CPU. Los parciales
+    aparecen en el campo de texto y, cuando callas, el turno **se envía solo**: no hace falta pulsar
+    nada ni tener conexión (el dictado del sistema falla sin señal).
+  - **Modelo**: Kroko español en streaming (`csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06`)
+    + detector de voz **Silero** (~2 MB) para cerrar el turno con el silencio real. Se descarga desde
+    Hugging Face con `HfClient` (reanudable) a `filesDir/asr/models/<id>` y se activa en Ajustes.
+  - **Interfaz**: nueva sección «Dictado local» dentro de Voz (Ajustes → Voz), con interruptor para
+    usarlo en el chat, lista de modelos, borrado y descarga. `HandsFreeButton` usa el dictado local si
+    hay modelo y cae al reconocimiento del sistema si no; al enviar el turno cierra el micrófono y vuelve
+    a escuchar cuando el modelo termina y el TTS calla (política que ya existía).
+  - **Whisper como respaldo**: se graba con tope de 30 s (ventana nativa) y se transcribe con
+    `language = "auto"` en vez de `"en"`, para español e inglés sin tocar código.
+  - **Nota de voz en GGUF**: se cubre con el dictado local (transcribe y lo inyecta como texto normal),
+    así que **no** se añade botón aparte ni se manda audio al modelo; el envío de audio de LiteRT-LM se
+    mantiene solo para los Gemma 4 (`llmSupportAudio`).
+- **Archivos nuevos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrModels.kt` — biblioteca de modelos
+    (carpeta, activo, interruptor, alta/baja, nombres seguros).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrPresets.kt` — catálogo (Kroko ES + Silero).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/UtteranceTracker.kt` — lógica pura de
+    cierre de turno (endpoint o silencio de cola; descarta ruidos < 250 ms).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaStreamingDictation.kt` — motor:
+    `AudioRecord` → `OnlineRecognizer` (reflexión, como Kokoro) + Silero en ventanas de 512; parciales,
+    auto-parada al cerrar el turno y modelo caliente entre turnos.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt` — puente con
+    la interfaz; callbacks al hilo principal y recarga si cambia el modelo activo.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/AsrSettingsSection.kt` — sección
+    de ajustes.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/AsrModelDownloadDialog.kt` —
+    descarga con progreso, cancelación y reanudación.
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/UtteranceTrackerTest.kt` (7 casos) y
+    `AsrModelsTest.kt` (3 casos).
+- **Archivos modificados**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt` — pasa
+    `onPartial` para enseñar el texto mientras se habla.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt` — elige
+    dictado local o del sistema, corta el micrófono al enviar y avisa por Toast mientras carga.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt` — monta la
+    sección de dictado (solo en Ajustes, no en la app «Texto a voz»).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/whisper/WhisperViewModel.kt` — tope de 30 s
+    y transcripción automática al alcanzarlo.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/whisper/WhisperScreen.kt` — pasa el modelo
+    a `startRecording` para poder transcribir solo al llegar al tope.
+  - `Android/src/whisper/src/main/java/com/google/ai/edge/gallery/whisper/WhisperEngine.kt` — idioma por
+    defecto `"auto"`.
+  - `Android/src/.gitignore` — ignora `.kotlin/` (caché de Gradle).
+  - `analisis/PLAN_PRUEBAS.md` — bloque pendiente «Dictado local en streaming» con las pruebas en
+    dispositivo (descarga, parciales, auto-envío, sin conexión, memoria, respaldo y Whisper).
+- **Motivo**: el dictado del sistema necesita conexión y corta la conversación; con el motor local el
+  roleplay por voz funciona sin red, envía al callar y deja el modelo cargado para responder rápido.
+- **Pruebas**: `:app:testDebugUnitTest` en verde; `:app:compileDebugKotlin` sin errores. Pendiente de
+  validar en el Xiaomi (descarga, carga inicial, parciales, auto-envío, RTF).
+
 ### 2026-12-02 — Ficha del personaje: diagnóstico de contexto (fase 4)
 
 - **Rama**: `desarrollo`.

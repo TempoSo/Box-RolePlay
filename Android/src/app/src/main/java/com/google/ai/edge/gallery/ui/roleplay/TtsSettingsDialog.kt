@@ -175,7 +175,10 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     color = if (libOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
 
-                Text("Modelo", style = MaterialTheme.typography.titleSmall)
+                // El dictado no tiene que ver con la app «Texto a voz»: solo se muestra en los ajustes.
+                if (textArea == null) AsrSettingsSection()
+
+                Text("Modelo de voz", style = MaterialTheme.typography.titleSmall)
                 if (models.isEmpty()) {
                     Text("No hay ningún modelo instalado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }

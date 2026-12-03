@@ -1,0 +1,122 @@
+package com.google.ai.edge.gallery.ui.roleplay
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.asr.AsrModelInfo
+import com.google.ai.edge.gallery.asr.AsrModels
+import com.google.ai.edge.gallery.asr.SherpaStreamingDictation
+
+/**
+ * Sección de dictado local dentro de «Voz»: modelos instalados (Kroko español), descarga y
+ * activación. El reconocimiento del sistema sigue disponible como respaldo cuando no hay modelo.
+ */
+@Composable
+fun AsrSettingsSection() {
+  val context = LocalContext.current
+  var refresh by remember { mutableIntStateOf(0) }
+  var enabled by remember { mutableStateOf(AsrModels.enabled(context)) }
+  var showDownload by remember { mutableStateOf(false) }
+  var toDelete by remember { mutableStateOf<AsrModelInfo?>(null) }
+
+  val models = remember(refresh) { AsrModels.list(context) }
+  val activeId = remember(refresh) { AsrModels.active(context)?.id }
+  val libOk = remember { SherpaStreamingDictation.isLibraryAvailable() }
+
+  if (showDownload) {
+    AsrModelDownloadDialog(
+      onDismiss = { showDownload = false },
+      onDone = {
+        refresh++
+        enabled = AsrModels.enabled(context)
+      },
+    )
+  }
+  toDelete?.let { m ->
+    AlertDialog(
+      onDismissRequest = { toDelete = null },
+      title = { Text("Borrar modelo de dictado") },
+      text = { Text("¿Borrar «${m.label}» (${m.sizeMb} MB)? Se puede volver a descargar.") },
+      confirmButton = {
+        TextButton(onClick = { AsrModels.delete(context, m.id); toDelete = null; refresh++ }) {
+          Text("Borrar")
+        }
+      },
+      dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+    )
+  }
+
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text("Dictado local (reconocimiento de voz)", style = MaterialTheme.typography.titleSmall)
+    Text(
+      if (libOk) {
+        "Habla y el texto aparece en el chat. El turno se envía solo al callarte. Funciona sin conexión."
+      } else {
+        "Falta la librería sherpa-onnx en la app: copia el .aar a Android/src/app/libs/ y recompila."
+      },
+      style = MaterialTheme.typography.bodySmall,
+      color = if (libOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Switch(
+        checked = enabled,
+        enabled = libOk && models.any { it.complete },
+        onCheckedChange = { enabled = it; AsrModels.setEnabled(context, it) },
+      )
+      Spacer(Modifier.width(8.dp))
+      Text("Usar el dictado local en el chat", style = MaterialTheme.typography.bodyMedium)
+    }
+    if (models.isEmpty()) {
+      Text(
+        "No hay ningún modelo de dictado instalado.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    models.forEach { m ->
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(
+          selected = m.id == activeId,
+          enabled = m.complete,
+          onClick = { AsrModels.setActive(context, m.id); refresh++ },
+        )
+        Column(Modifier.weight(1f)) {
+          Text(m.label, style = MaterialTheme.typography.bodyMedium)
+          Text(
+            if (m.complete) {
+              "${m.sizeMb} MB" + if (m.hasVad) " · con detector de voz" else " · sin detector de voz"
+            } else {
+              "Incompleto, faltan: ${m.missing.joinToString(", ")}"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (m.complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+          )
+        }
+        TextButton(onClick = { toDelete = m }) { Text("Borrar") }
+      }
+    }
+    OutlinedButton(onClick = { showDownload = true }, enabled = libOk) {
+      Text("Descargar modelo de dictado (español)")
+    }
+  }
+}
