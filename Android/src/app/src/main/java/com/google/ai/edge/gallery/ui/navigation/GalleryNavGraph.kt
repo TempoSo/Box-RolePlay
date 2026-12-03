@@ -629,17 +629,39 @@ fun GalleryNavHost(
       val llmChatTask = modelManagerViewModel.getTaskById(BuiltInTaskId.LLM_CHAT)
       val roleplayUiState by modelManagerViewModel.uiState.collectAsState()
       // Solo los modelos ya descargados o importados se pueden usar para chatear.
-      val downloadedModels =
+      val downloadedModelObjects =
         llmChatTask?.models
           ?.filter {
             roleplayUiState.modelDownloadStatus[it.name]?.status ==
               com.google.ai.edge.gallery.data.ModelDownloadStatusType.SUCCEEDED
           }
-          ?.map { it.name }
-          ?.distinct() ?: emptyList()
+          ?: emptyList()
+      val downloadedModels = downloadedModelObjects.map { it.name }.distinct()
+      // Contexto real de cada modelo: en GGUF manda el ajuste de Rendimiento si está fijado;
+      // en LiteRT, su "Max tokens". Así la ficha mide con el mismo número que verá el chat.
+      val perfContext =
+        com.google.ai.edge.gallery.data.characters.EnginePerfStore(
+            androidx.compose.ui.platform.LocalContext.current
+          )
+          .load()
+          .contextLength
+      val modelContextTokens =
+        downloadedModelObjects.associate {
+          val isGguf =
+            com.google.ai.edge.gallery.engine.InferenceEngineType.fromModelPath(it.downloadFileName) ==
+              com.google.ai.edge.gallery.engine.InferenceEngineType.LLAMA_CPP
+          it.name to
+            (if (isGguf && perfContext > 0) perfContext
+            else
+              it.getIntConfigValue(
+                key = com.google.ai.edge.gallery.data.ConfigKeys.MAX_TOKENS,
+                defaultValue = com.google.ai.edge.gallery.data.DEFAULT_MAX_TOKEN,
+              ))
+        }
       com.google.ai.edge.gallery.ui.roleplay.RoleplayScreen(
         navigateUp = { navController.navigateUp() },
         availableModels = downloadedModels,
+        modelContextTokens = modelContextTokens,
         onOpenChat = { modelName, conversationId ->
           lastNavigatedModelName = ""
           navController.navigate(

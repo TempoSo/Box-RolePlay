@@ -41,6 +41,44 @@
 
 ## 📝 Registro
 
+### 2026-12-02 — Ficha del personaje: diagnóstico de contexto (fase 4)
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **`CharacterBudget`**: nuevo objeto de lógica pura que mide un personaje con la **misma**
+    estimación de tokens que el indicador de contexto del chat
+    (`ContextWindowPlanner.estimateTokens`: ~3 caracteres por token + coste fijo por bloque). Separa lo
+    que **entra en el prompt fijo** (prompt de sistema construido por `CharacterPromptBuilder.build`,
+    instrucciones posteriores al historial y **un** saludo) de lo que solo vive en la tarjeta
+    (saludos alternativos, lorebook y notas del creador), para no asustar con 30 KB que nunca se
+    envían. Calcula el porcentaje sobre el contexto real del modelo activo, los tokens libres y una
+    lista de avisos ordenados por gravedad (crítico > aviso > informativo).
+  - **Ficha del personaje**: nueva tarjeta «Contexto del personaje» con `~X %`, barra de uso,
+    «~N de M tokens» con el modelo, tokens que quedan para la conversación, el aviso más importante
+    y un botón **Revisar** que despliega el desglose por campo (caracteres y tokens, marcando lo que
+    queda fuera del prompt), el número de entradas de lorebook que caben por turno y el recuento de
+    saludos (medido el elegido o, si aún es aleatorio, el más largo). Se recalcula al cambiar de
+    saludo en la propia hoja.
+  - **Contexto real del modelo**: se resuelve con la misma prioridad que al cargar el motor —
+    `contextLength` del motor guardado del personaje, luego el ajuste de **Rendimiento** para GGUF
+    (si está fijado), y si no el **Max tokens** del modelo. La lista de personajes recibe ahora un
+    `Map<String, Int>` con el contexto de cada modelo descargado, para que la ficha no tenga que
+    adivinar el motor.
+- **Por qué**: en la prueba en el Xiaomi no había forma de saber si un personaje gordo dejaba sin
+  sitio a la conversación hasta que el chat empezaba a recortar; el diagnóstico lo enseña antes de
+  abrir el chat y señala el campo culpable.
+- **Archivos exactos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterBudget.kt` (nuevo).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/CharacterDetailSheet.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`.
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CharacterBudgetTest.kt` (nuevo).
+- **Verificado**: `:app:testDebugUnitTest` en verde (8 casos nuevos de `CharacterBudgetTest`,
+  incluidos tarjeta pequeña sin avisos, diálogo de ejemplo como campo más pesado, saludo elegido vs
+  peor caso, saludos alternativos fuera del prompt, lorebook de 29 entradas, sin modelo, prompt que
+  no cabe y separador de miles). La tarjeta real `Yes, My Liege.json` no está en el repositorio, así
+  que el caso de lorebook se reproduce con 29 entradas sintéticas equivalentes.
+
 ### 2026-12-02 — `main` fusionado en `desarrollo` y contexto del proyecto al día
 
 - **Rama**: `desarrollo`.

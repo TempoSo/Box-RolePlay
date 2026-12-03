@@ -92,6 +92,8 @@ fun RoleplayScreen(
     onMenuClicked: (() -> Unit)? = null,
     /** Nombres de los modelos descargados que se pueden usar para chatear. */
     availableModels: List<String>,
+    /** Contexto (tokens) de cada modelo descargado, para medir la ficha del personaje. */
+    modelContextTokens: Map<String, Int> = emptyMap(),
     onOpenChat: (modelName: String, conversationId: String) -> Unit,
     onEditCharacter: (id: String) -> Unit,
     viewModel: RoleplayViewModel = hiltViewModel(),
@@ -224,11 +226,22 @@ fun RoleplayScreen(
             defaultModel = defaultModel,
             available = availableModels,
         )
+        // Contexto para el diagnóstico de la ficha: motor guardado del personaje > lo que ya
+        // resolvió la navegación (Rendimiento para GGUF, "Max tokens" para LiteRT).
+        val contextTokens = enginePreset?.contextLength?.takeIf { it > 0 }
+            ?: chatModel?.let { modelContextTokens[it] }
+            ?: 0
+        val loreMaxEntries = remember {
+            com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(context).loreMaxEntries()
+        }
         CharacterDetailSheet(
             character = c,
             detail = detail,
             userName = activePersonaName,
             memoriesCount = mems.size,
+            contextTokens = contextTokens,
+            modelName = chatModel,
+            loreMaxEntries = loreMaxEntries,
             onDismiss = { detailFor = null },
             onEdit = { detailFor = null; onEditCharacter(c.id) },
             onShare = {
