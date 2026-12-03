@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
+import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.RuntimeType
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.common.modelitem.StatusIcon
@@ -58,10 +59,23 @@ import com.google.ai.edge.gallery.ui.theme.labelSmallNarrow
 @Composable
 fun ModelPicker(
   task: Task,
+  currentModel: Model,
   modelManagerViewModel: ModelManagerViewModel,
   onModelSelected: (Model) -> Unit,
 ) {
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
+
+  // Solo los modelos que ya están en el móvil (descargados o importados). Antes se listaba el
+  // catálogo entero del chat y, al tocar uno sin descargar, la pantalla se quedaba en «Download».
+  // Desde el chat no se descarga nada: eso vive en Apps → Modelos.
+  val installed =
+    task.models.filter {
+      modelManagerUiState.modelDownloadStatus[it.name]?.status == ModelDownloadStatusType.SUCCEEDED
+    }
+  // El modelo en uso se enseña siempre, aunque su estado aún no haya llegado, para no dejar la
+  // hoja vacía ni marcar como activo uno que no lo es.
+  val models =
+    if (installed.any { it.name == currentModel.name }) installed else installed + currentModel
 
   Column(modifier = Modifier.padding(bottom = 8.dp)) {
     // Title
@@ -85,8 +99,10 @@ fun ModelPicker(
     }
 
     // Model list.
-    for (model in task.models) {
-      val selected = model.name == modelManagerUiState.selectedModel.name
+    for (model in models) {
+      // La marca es la del modelo que se está usando en este chat, no la del último modelo global
+      // elegido en otra pantalla (antes podían no coincidir y la ✓ salía en otra fila).
+      val selected = model.name == currentModel.name
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,6 +151,13 @@ fun ModelPicker(
         }
       }
     }
+
+    Text(
+      "Solo aparecen los modelos ya descargados o importados. Para añadir más, abre Apps → Modelos.",
+      modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 
 }

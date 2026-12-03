@@ -575,8 +575,11 @@ fun GlobalModelManager(
         showResiduesDialog = false
         scope.launch {
           val freed = withContext(Dispatchers.IO) { viewModel.cleanResidues(residues) }
-          snackbarHostState.showSnackbar("Se liberaron ${DownloadLinkFormat.size(freed)}")
+          // Primero se recalcula la lista y luego se enseña el aviso: `showSnackbar` suspende hasta
+          // que el aviso desaparece, y antes la tarjeta seguía ahí varios segundos hasta cambiar de
+          // pestaña y volver.
           residues = withContext(Dispatchers.IO) { viewModel.scanResidues() }
+          snackbarHostState.showSnackbar("Se liberaron ${DownloadLinkFormat.size(freed)}")
         }
       },
     )

@@ -76,6 +76,7 @@ import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -324,6 +325,14 @@ fun VisionScreen(
         val clipboard = LocalClipboardManager.current
         var copied by remember { mutableStateOf(false) }
         LaunchedEffect(answer?.content) { copied = false }
+        // «Copiado» vuelve a «Copiar» a los pocos segundos, para que se vea que se puede volver a
+        // pulsar (y para no dejarlo pegado si el portapapeles falló).
+        LaunchedEffect(copied) {
+          if (copied) {
+            delay(2200)
+            copied = false
+          }
+        }
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val shown =

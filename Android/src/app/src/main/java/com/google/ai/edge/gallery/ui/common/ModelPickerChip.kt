@@ -152,11 +152,13 @@ fun ModelPickerChip(
     ModalBottomSheet(onDismissRequest = { showModelPicker = false }, sheetState = sheetState) {
       ModelPicker(
         task = task,
+        currentModel = initialModel,
         modelManagerViewModel = modelManagerViewModel,
         onModelSelected = { selectedModel ->
           showModelPicker = false
-          val prevSelectedModel = modelManagerUiState.selectedModel
-          onModelSelected(prevSelectedModel, selectedModel)
+          // El modelo anterior es el que muestra este chat (`initialModel`), no el último
+          // `selectedModel` global, que puede venir de otra pantalla y no coincidir.
+          onModelSelected(initialModel, selectedModel)
         },
       )
     }

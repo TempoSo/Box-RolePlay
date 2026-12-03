@@ -41,6 +41,40 @@
 
 ## 📝 Registro
 
+### 2026-12-02 — El chat solo ofrece modelos instalados, los residuos se limpian al instante y «Copiado» vuelve a «Copiar»
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Selector de modelos del chat**: la hoja «… models» (Chat libre, Roleplay y chat con
+    personajes) listaba el catálogo entero de la tarea y, al elegir uno sin descargar, la pantalla
+    se quedaba en el panel de «Download». Ahora solo muestra los modelos **ya descargados o
+    importados**, con el modelo en uso siempre incluido y un aviso al pie («Para añadir más, abre
+    Apps → Modelos»). La marca ✓ pasa a señalar el modelo que está usando ese chat (`currentModel`)
+    y no el último `selectedModel` global, que podía venir de otra pantalla y salir en otra fila.
+    El modelo anterior que se limpia al cambiar también es el del chat, no el global.
+  - **Limpiar residuos al instante**: al confirmar, se limpiaban los archivos y luego se llamaba a
+    `showSnackbar`, que suspende hasta que el aviso desaparece; la re-escritura de `residues` venía
+    después, así que la tarjeta seguía en pantalla varios segundos hasta cambiar de pestaña y volver.
+    Ahora se vuelve a escanear primero y el aviso se enseña después.
+  - **Visión, botón de copiar**: «Copiado» se quedaba fijo hasta que cambiaba la respuesta. Ahora
+    vuelve a «Copiar» a los 2,2 s, para poder copiar otra vez o repetir si el portapapeles falló.
+- **Archivos exactos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPicker.kt`
+    (filtro a modelos instalados, `currentModel`, marca del modelo en uso y aviso al pie).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPickerChip.kt`
+    (pasa el modelo del chat como actual y como anterior al cambiar).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`
+    (re-escaneo de residuos antes del aviso).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VisionScreen.kt`
+    (el estado «Copiado» se reinicia con `delay`).
+- **Por qué**: tres roces vistos en el Xiaomi. El chat ofrecía modelos que no están en el móvil y
+  llevaba a una pantalla de descarga que no pinta nada ahí; «Limpiar residuos» parecía no hacer nada
+  hasta cambiar de pestaña; y el botón de copiar de Visión se quedaba en «Copiado» para siempre.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde. APK release
+  arm64 en `APK/Nexo-arm64-release.apk` (532.830.180 B, MD5 `f7991748e64bc5b1f8d1b9d84c469c27`, sin
+  `android:testOnly`, verificado con `aapt2 dump xmltree`). Pendiente de prueba manual en el Xiaomi.
+  Sin cambios en submódulos ni en `analisis/PRUEBAS.md`.
+
 ### 2026-12-02 — `modelos-unificados` fusionada en `desarrollo`
 
 - **Rama**: `desarrollo` (fast-forward desde `modelos-unificados`; sin conflictos, 12 commits).
