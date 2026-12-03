@@ -17,7 +17,7 @@
 
 - **Qué es:** fork de [Box](https://github.com/jegly/Box) de jegly (que deriva de Google AI Edge Gallery) reorientado a **roleplay con IA 100 % local** (personajes, escenas multipersonaje, memoria a largo plazo, TTS por personaje).
 - **Base del fork: Box 1.0.1.** El README upstream que venía en el repo era el de la 3.5.7: sus funciones posteriores (Box Assist, Nano Hub, upscale, música, Bonsai/FLUX, MCP…) **NO están en este código**.
-- **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase. Excepción viva: `modelos-unificados` (2026-12-01) aparta la app «Modelos» unificada hasta probarla en el Xiaomi; se fusiona en `desarrollo` al validarla.
+- **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase. La antigua `modelos-unificados` ya se fusionó en `desarrollo` y se borró (2026-12-02).
 - **Nombre de la app:** "Nexo" (antes "Box RolePlay"); se instala con el paquete `com.temposo.nexo`. El código Java sigue bajo `com.box.gallery` / `com.google.ai.edge.gallery` (no se renombran paquetes fuente), pero la identidad visible y el `applicationId` son propios.
 - **Convenciones:** commits y documentación en **español**, sin tildes en muchos commits históricos. Los submódulos (`llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`) son obligatorios al clonar.
 - **Historia previa:** el trabajo roleplay empezó con parches "roleplay fase 2→8" (personas, contexto, muestreo, motor, memoria, lorebook, biblioteca, voz base, especulativa) y continuó con la estructura actual de fases 1–6 y A–E2 (ver git log).
@@ -40,6 +40,14 @@
 ---
 
 ## 📝 Registro
+
+### 2026-12-02 — `main` fusionado en `desarrollo` y contexto del proyecto al día
+
+- **Rama**: `desarrollo`.
+- **Qué**: se fusiona `main` (commits `98727ab` y `d52d4cf`) en `desarrollo` para que la rama de trabajo no diverja. Los dos commits de `main` solo tocaban `AGENTS.md` y `analisis/CAMBIOS.md` con el nombre antiguo («Box RolePlay») y la nota de una sola rama; se conserva la versión de `desarrollo` (nombre «Nexo», `com.temposo.nexo`, historial completo). Se retira del contexto la «excepción viva» de `modelos-unificados`, que ya se fusionó y se borró.
+- **Por qué**: `main` tenía dos commits propios desde el último merge y `--ff-only` fallaba; fusionarlos ahora evita conflictos repetidos en cada fase.
+- **Archivos**: `AGENTS.md`, `analisis/CAMBIOS.md`.
+- **Verificado**: resolución de conflictos sin marcadores (`git checkout --ours` en ambos archivos, por ser `desarrollo` la versión más nueva); `git status` limpio tras el merge.
 
 ### 2026-12-02 — El chat solo ofrece modelos instalados, los residuos se limpian al instante y «Copiado» vuelve a «Copiar»
 
