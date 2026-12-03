@@ -73,6 +73,7 @@
   - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`.
   - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`.
   - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CharacterBudgetTest.kt` (nuevo).
+  - `analisis/PLAN_FASES.md` (paso 1 de la fase 4 marcado como hecho).
 - **Verificado**: `:app:testDebugUnitTest` en verde (8 casos nuevos de `CharacterBudgetTest`,
   incluidos tarjeta pequeña sin avisos, diálogo de ejemplo como campo más pesado, saludo elegido vs
   peor caso, saludos alternativos fuera del prompt, lorebook de 29 entradas, sin modelo, prompt que

@@ -112,12 +112,15 @@
 
 ### Pasos propuestos
 
-1. **Diagnóstico determinista** (sin IA, primero):
+1. **Diagnóstico determinista** (sin IA, primero) — **hecho el 2026-12-02**:
    - Objeto puro `CharacterBudget`: cuenta caracteres/tokens aproximados por campo, estima el prompt
      fijo y compara con el contexto del modelo activo. Devuelve avisos ordenados por gravedad
      («los saludos alternativos ocupan el 60 % del contexto»).
    - Tarjeta/aviso en la ficha del personaje: «Este personaje usa ~X % de tu contexto» con desglose
      por campo y botón «Revisar».
+   - Implementado en `data/characters/CharacterBudget.kt` y `ui/roleplay/CharacterDetailSheet.kt`;
+     el contexto llega desde `GalleryNavGraph.kt` → `RoleplayScreens.kt` (motor guardado → Rendimiento
+     para GGUF → `Max tokens` del modelo). Ver `CAMBIOS.md` (2026-12-02).
 2. **Reparación guiada** (determinista, con vista previa y confirmación):
    - Quitar HTML y `<br>` sobrantes, normalizar espacios y saltos, quitar `\r`.
    - Separar `mes_example` por `<START>` en bloques y avisar de bloques gigantes.
