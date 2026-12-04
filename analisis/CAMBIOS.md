@@ -10,6 +10,7 @@
 - [`BUGS.md`](BUGS.md) — inventario vivo de bugs **abiertos y dudosos** (síntomas, stacks, repros, fixes propuestos y archivos afectados).
 - [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md) — histórico de los bugs cerrados con el mismo detalle y el commit/verificación que los cerró. Se consulta solo si se quiere auditar.
 - [`MEMORIA.md`](MEMORIA.md) — análisis de diseño: memoria de Layla vs la de Box, con modificaciones propuestas.
+- [`TRASPASO_LINUX.md`](TRASPASO_LINUX.md) — cómo restaurar el proyecto y compilarlo en otra máquina (Linux): entorno, comandos, APK y keystore.
 
 ---
 
@@ -40,6 +41,13 @@
 ---
 
 ## 📝 Registro
+
+### 2026-12-04 — Documento de traspaso a Linux
+
+- **Qué:** nuevo [`TRASPASO_LINUX.md`](TRASPASO_LINUX.md) con todo lo necesario para retomar el proyecto en otra máquina: qué está en git y qué no, versiones exactas del entorno (JDK 21, Gradle 9.9.0, AGP 9.5.1, Kotlin 2.4.21, SDK 37/36, NDK 27.2.12479018, CMake 3.22.1), pasos de clonado con submódulos y `local.properties`, comando del APK release arm64, datos del último APK (MD5 `442FE6420FC404F0D408714641B597CA`, enlace GoFile) y aviso de copiar `~/.android/debug.keystore` para no romper las actualizaciones.
+- **Por qué:** el equipo de Windows se cambia a Linux y no debe quedar nada importante solo en este disco. Se comprobó `git fsck --full --strict` sin errores, árbol limpio y `desarrollo` empujado en `1226d71`.
+- **Archivos:** `analisis/TRASPASO_LINUX.md` (nuevo), `analisis/CAMBIOS.md`.
+- **Aparte:** las fuentes sueltas `nexo-integracion/` (no versionadas) se copiaron a `referencia/nexo-integracion/` del repo `NeuroMixNexo` (DJ aislado), porque contenían `DjRuntime.java`, `DjHostAdapter.java` y `DjCatalog.java`, que no existen en `Nexo/Android/src/engine`.
 
 ### 2026-12-03 — APK de prueba de Parakeet (fase 5, tanda C)
 

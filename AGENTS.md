@@ -19,6 +19,7 @@ Proyecto: **Nexo** (antes Box RolePlay) — fork de [Box](https://github.com/jeg
 | [`analisis/BUGS_CERRADOS.md`](analisis/BUGS_CERRADOS.md) | Histórico de los bugs cerrados con su texto íntegro y el commit/verificación que los cerró; se consulta solo si se quiere auditar |
 | [`analisis/MEMORIA.md`](analisis/MEMORIA.md) | Análisis de diseño: memoria de Layla vs Box y modificaciones propuestas |
 | [`analisis/PRUEBAS.md`](analisis/PRUEBAS.md) | Checklist original completa por fase |
+| [`analisis/TRASPASO_LINUX.md`](analisis/TRASPASO_LINUX.md) | Entorno, comandos y datos para restaurar/compilar el proyecto en otra máquina |
 
 ## Compilación
 
