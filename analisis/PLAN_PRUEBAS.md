@@ -9,6 +9,16 @@
 
 ---
 
+## 🚧 Pendiente — Pulido de «Voz a texto» (fase 5, APK 2026-12-03)
+
+- [ ] **Archivo sin Whisper**: sin modelo instalado, «Elegir audio» aparece desactivado con el texto «Instala un Whisper para elegir audio»; el botón de descarga sigue llevando a «Modelos».
+- [ ] **Dictado continuo (streaming)**: en «En vivo» los turnos se encadenan sin cerrar el micrófono. Decir dos frases seguidas con una pausa corta y comprobar que no se pierde la primera palabra de la segunda.
+- [ ] **Silencio no corta la sesión (Whisper)**: empezar a escuchar y no hablar durante ~8 s; aparece «No se oyó nada; sigo escuchando…» y el dictado **sigue activo**. Repetir con una tos corta.
+- [ ] **Estado de carga**: el primer arranque del streaming muestra «Cargando voz local.»; el primer turno de Whisper avisa de que la primera vez tarda por cargar el modelo.
+- [ ] **Texto editable**: en «En vivo» y en «Archivo» se puede corregir el texto antes de «Copiar»; «Vaciar» sigue limpiando todo.
+- [ ] **Aclaración de modelos**: la cabecera de «Modelos» dice qué usa «En vivo», qué usa el chat, qué usa «Archivo» y que «Entender audio» necesita LiteRT-LM.
+- [ ] **Chat sin cambios**: en el chat el micrófono se sigue cerrando al enviar (no debe capturar la respuesta del personaje).
+
 ## 🚧 Pendiente — App «Voz a texto» unificada (APK 2026-12-03)
 
 - [ ] **Acceso**: en Inicio hay una sola app «Voz a texto»; ya no aparecen «Transcripción» ni «Preguntar con audio».

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -30,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -56,7 +56,6 @@ import com.google.ai.edge.gallery.asr.WhisperTranscriber
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val TAB_LIVE = 0
@@ -132,12 +131,19 @@ private fun LiveDictationTab() {
   val context = LocalContext.current
   val streaming: AsrDictationViewModel = hiltViewModel()
   val whisper: WhisperDictationViewModel = hiltViewModel()
-  val scope = rememberCoroutineScope()
   val engine = SttModels.engine(context)
   var escuchando by remember { mutableStateOf(false) }
   var parcial by remember { mutableStateOf("") }
   var texto by remember { mutableStateOf("") }
   var estado by remember { mutableStateOf("") }
+
+  // Al salir de la pestaña se corta el micrófono: en modo continuo no debe quedar grabando.
+  DisposableEffect(Unit) {
+    onDispose {
+      streaming.detener()
+      whisper.detener()
+    }
+  }
 
   fun anadir(fragmento: String) {
     if (fragmento.isNotBlank()) {
@@ -152,14 +158,14 @@ private fun LiveDictationTab() {
         onUtterance = { t ->
           parcial = ""
           anadir(t)
-          // El motor cierra el turno y deja de grabar: se relanza para seguir dictando.
-          if (escuchando) scope.launch { delay(300); if (escuchando) arrancarStreaming() }
+          // Modo continuo: el motor sigue escuchando sin soltar el micrófono entre turnos.
         },
         onError = { mensaje ->
           estado = mensaje
           escuchando = false
         },
         onStatus = { estado = it },
+        continuo = true,
       )
     if (!ok) {
       escuchando = false
@@ -174,7 +180,8 @@ private fun LiveDictationTab() {
       whisper.iniciar(
         onUtterance = { t ->
           anadir(t)
-          if (escuchando) scope.launch { delay(300); if (escuchando) arrancarWhisper() }
+          // El turno ya está transcrito: se vuelve a grabar sin espera añadida.
+          if (escuchando) arrancarWhisper()
         },
         onError = { mensaje ->
           estado = mensaje
@@ -190,7 +197,7 @@ private fun LiveDictationTab() {
 
   fun arrancar() {
     parcial = ""
-    estado = ""
+    estado = "Preparando el motor de voz…"
     escuchando = true
     when {
       engine == SttEngine.WHISPER && whisper.disponible() -> arrancarWhisper()
@@ -238,9 +245,14 @@ private fun LiveDictationTab() {
     )
     Card(Modifier.fillMaxWidth()) {
       Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-          if (texto.isBlank()) "Aquí aparecerá lo que digas." else texto,
-          style = MaterialTheme.typography.bodyLarge,
+        OutlinedTextField(
+          value = texto,
+          onValueChange = { texto = it },
+          modifier = Modifier.fillMaxWidth(),
+          label = { Text("Texto dictado (puedes corregirlo)") },
+          placeholder = { Text("Aquí aparecerá lo que digas.") },
+          minLines = 3,
+          maxLines = 10,
         )
         if (parcial.isNotBlank()) {
           Text(
@@ -345,11 +357,17 @@ private fun FileTranscriptionTab(
     )
     Button(
       onClick = { picker.launch("audio/*") },
-      enabled = !busy,
+      enabled = !busy && modelo != null,
       modifier = Modifier.fillMaxWidth(),
     ) {
       Icon(Icons.Rounded.FolderOpen, null)
-      Text(if (busy) "Transcribiendo…" else "Elegir audio")
+      Text(
+        when {
+          busy -> "Transcribiendo…"
+          modelo == null -> "Instala un Whisper para elegir audio"
+          else -> "Elegir audio"
+        }
+      )
     }
     if (busy) {
       LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
@@ -364,9 +382,14 @@ private fun FileTranscriptionTab(
       Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
     if (texto.isNotBlank()) {
-      SelectionContainer {
-        Text(texto, style = MaterialTheme.typography.bodyLarge)
-      }
+      OutlinedTextField(
+        value = texto,
+        onValueChange = { texto = it },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Transcripción (puedes corregirla)") },
+        minLines = 3,
+        maxLines = 12,
+      )
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
           onClick = { copiarTexto(context, texto) },

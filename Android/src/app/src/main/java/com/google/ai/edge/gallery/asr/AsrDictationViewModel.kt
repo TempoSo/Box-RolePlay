@@ -38,6 +38,7 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
     onUtterance: (String) -> Unit,
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
+    continuo: Boolean = false,
   ): Boolean {
     if (!disponible()) return false
     val model = AsrModels.active(context) ?: return false
@@ -71,6 +72,7 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
           main.post { onStatus(message) }
         }
       }
+    motor.continuo = continuo
     motor.start(nuevo)
     return true
   }

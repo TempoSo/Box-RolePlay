@@ -52,6 +52,12 @@ fun SttSettingsSection(
     remember(refresh, whisperModels) { SttModels.activeWhisper(context, whisperTask)?.name }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(
+      "«En vivo» y el dictado del chat usan el motor que elijas aquí. «Archivo» usa siempre " +
+        "Whisper. «Entender audio» no usa estos modelos: necesita uno de LiteRT-LM con audio.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Text("Motor del dictado", style = MaterialTheme.typography.titleSmall)
     Text(
       "El streaming reconoce mientras hablas y envía el turno al callarte. Whisper graba el turno " +

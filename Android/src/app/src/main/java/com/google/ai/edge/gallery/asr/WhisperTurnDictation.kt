@@ -90,7 +90,8 @@ class WhisperTurnDictation(
     // 35 s de margen: SpeechGate cierra a los 30 s como mucho.
     val buffer = FloatArray(SAMPLE_RATE * 35)
     var fill = 0
-    val gate = SpeechGate()
+    var gate = SpeechGate()
+    var listo = false
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -111,10 +112,21 @@ class WhisperTurnDictation(
         }
         val rms = sqrt(suma / n).toFloat()
         when (gate.onChunk(chunkMs = n * 1_000 / SAMPLE_RATE, rms = rms)) {
-          SpeechGate.Decision.END_TURN -> break
+          SpeechGate.Decision.END_TURN ->
+            if (gate.hasEnoughSpeech()) {
+              listo = true
+              break
+            } else {
+              // Un golpe, una tos o una palabra suelta: se descarta y se sigue escuchando.
+              onStatus("Se oyó muy poco; sigo escuchando…")
+              fill = 0
+              gate = SpeechGate()
+            }
           SpeechGate.Decision.NO_SPEECH -> {
-            terminar(Result.failure(IllegalStateException("No se oyó nada. Acércate al micrófono.")))
-            return
+            // Silencio largo: antes se cerraba el dictado; ahora se reintenta el turno.
+            onStatus("No se oyó nada; sigo escuchando…")
+            fill = 0
+            gate = SpeechGate()
           }
           SpeechGate.Decision.LISTENING -> Unit
         }
@@ -131,12 +143,8 @@ class WhisperTurnDictation(
     }
 
     // stop() durante la grabación: el turno se descarta sin transcribir.
-    if (!running) {
+    if (!running || !listo) {
       running = false
-      return
-    }
-    if (!gate.hasEnoughSpeech()) {
-      terminar(Result.failure(IllegalStateException("No se oyó voz suficiente. Prueba otra vez.")))
       return
     }
 

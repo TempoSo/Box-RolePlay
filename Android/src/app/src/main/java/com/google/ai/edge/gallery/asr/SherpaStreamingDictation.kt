@@ -91,6 +91,13 @@ class SherpaStreamingDictation(
   val isRunning: Boolean
     get() = running
 
+  /**
+   * Si es true, al cerrar un turno el motor sigue escuchando sin soltar el micrófono. Es el modo de
+   * la app «Voz a texto», donde no hay TTS que capturar y no queremos perder palabras entre turnos.
+   * En el chat se deja en false para no grabar la respuesta del personaje.
+   */
+  @Volatile var continuo: Boolean = false
+
   /** Empieza a escuchar. Si ya estaba activo no hace nada. */
   fun start(newListener: Listener) {
     synchronized(lock) {
@@ -227,12 +234,13 @@ class SherpaStreamingDictation(
           ultimoParcial = ""
           aviso.onPartial("")
           aviso.onUtterance(decision.finalText)
-          // El turno ya está cerrado: se deja de grabar para que el micrófono no capture la respuesta.
+          // Se cierra el turno. En modo continuo se sigue escuchando con el micrófono abierto;
+          // si no, se deja de grabar para que el micrófono no capture la respuesta.
           invocar("reset", recognizer!!, stream!!)
           if (vad != null) invocar("reset", vad!!)
           vadFill = 0
           tracker.reset()
-          break
+          if (!continuo) break
         }
         if (endpoint) {
           invocar("reset", recognizer!!, stream!!)

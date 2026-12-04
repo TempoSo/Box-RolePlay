@@ -41,6 +41,49 @@
 
 ## 📝 Registro
 
+### 2026-12-03 — Pulido de «Voz a texto» (fase 5): dictado continuo, silencio y edición
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Dictado continuo en «En vivo» (streaming)**: al cerrar un turno ya no se cierra el
+    micrófono; el motor resetea el reconocedor y sigue leyendo del mismo `AudioRecord`. Antes se
+    paraba, se esperaban 300 ms y se reabría, y en ese hueco se perdía el inicio del turno
+    siguiente. El chat conserva el corte para no grabar la respuesta del personaje. Al cambiar de
+    pestaña se corta el micrófono, porque en modo continuo ya no se pararía solo.
+  - **El silencio ya no corta la sesión (Whisper)**: si `SpeechGate` no oye nada en 8 s, o solo
+    un golpe/tos, el turno se descarta y se sigue escuchando con el aviso «No se oyó nada; sigo
+    escuchando…». Antes terminaba con error y dejaba el dictado parado.
+  - **«Archivo» sin Whisper**: el botón «Elegir audio» queda desactivado y pasa a decir «Instala un
+    Whisper para elegir audio»; ya no deja elegir un archivo para fallar después.
+  - **Estados de carga**: «En vivo» muestra «Preparando el motor de voz…» al arrancar, el streaming
+    ya avisaba «Cargando voz local.» y el primer turno de Whisper avisa de que carga el modelo
+    («Cargando el modelo Whisper (la primera vez tarda)…») en vez de decir solo «Transcribiendo».
+  - **Texto editable**: los resultados de «En vivo» y «Archivo» pasan de `Text` a
+    `OutlinedTextField`, así que se pueden corregir antes de copiar.
+  - **Modelos claros**: la cabecera de «Modelos» explica que «En vivo» y el chat usan el motor
+    elegido, «Archivo» usa siempre Whisper y «Entender audio» necesita LiteRT-LM con audio.
+- **Archivos modificados**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaStreamingDictation.kt` —
+    propiedad `continuo`: al cerrar turno resetea y sigue escuchando en vez de `break`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt` — nuevo
+    parámetro `continuo` (por defecto `false`) que se pasa al motor antes de `start`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTurnDictation.kt` —
+    reintento ante `NO_SPEECH` y turnos demasiado cortos (`listo` + reinicio de `SpeechGate`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperDictationViewModel.kt` —
+    aviso de carga del modelo en la primera transcripción.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt` — dictado
+    continuo, relanzado inmediato en Whisper, campos editables, bloqueo del selector sin modelo y
+    estados de carga.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt` — nota
+    que asigna cada pestaña a su modelo.
+  - `analisis/PLAN_PRUEBAS.md` — bloque de pruebas de la fase 5.
+- **Motivo**: cerrar los huecos detectados al comparar con el dictado de Layla: pérdida de audio
+  entre turnos, sesión que moría con el primer silencio, selector de archivo sin modelo, falta de
+  estado de carga y texto no editable. Se descartó el solape de 1–2 s en las ventanas de 30 s de
+  «Archivo»: obliga a deduplicar texto; la alternativa (cortar en la pausa más silenciosa) queda
+  para una tanda posterior.
+- **Pruebas**: `:app:testDebugUnitTest` en verde (402 pruebas, 64 suites, 0 fallos).
+
 ### 2026-12-03 — Corrección del recuento de pruebas del commit de voz
 
 - **Rama**: `desarrollo`.
