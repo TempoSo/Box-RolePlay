@@ -41,6 +41,20 @@
 
 ## 📝 Registro
 
+### 2026-12-03 — Corrección del recuento de pruebas del commit de voz
+
+- **Rama**: `desarrollo`.
+- **Qué**: el recuento de pruebas anotado en la entrada «App «Voz a texto» unificada»
+  decía 208; la ejecución verificada sobre `f99e2aa` da **402 pruebas** (64 suites, 0 fallos),
+  incluidas las 15 de STT. Se corrige el número y se anota la verificación.
+- **Archivos**: `analisis/CAMBIOS.md`.
+- **Motivo**: el dato de 208 estaba desactualizado y el registro debe reflejar la ejecución real.
+- **Contexto**: se comprobó además que el árbol estaba limpio en `f99e2aa`, que el trabajo del DJ
+  quedó fuera del repo (patch `TODO-EL-DJ.patch`, 45 archivos: 7 modificados +21/−0 y 38 nuevos)
+  y que la app «Voz a texto» sigue intacta.
+- **APK**: relanzada desde el árbol limpio (sin la app DJ), arm64 y sin `testOnly`
+  (533.075.940 B, MD5 `7F157EBC6C7814E64C4C93288F222A39`): https://gofile.io/d/enynZpD2
+
 ### 2026-12-03 — App «Voz a texto» unificada (STT) y dictado Whisper por turnos
 
 - **Rama**: `desarrollo`.
@@ -101,7 +115,8 @@
 - **Motivo**: concentrar todo el STT en una app propia (sin perderse entre ajustes de TTS), ofrecer varios
   modelos con streaming rápido por defecto y Whisper como opción de precisión, y mantener dos accesos
   separados solo dentro de esa app en vez de dos iconos en el inicio.
-- **Pruebas**: `:app:testDebugUnitTest` en verde (208 pruebas, incluidas las 15 nuevas de STT).
+- **Pruebas**: `:app:testDebugUnitTest` en verde (402 pruebas, incluidas las 15 nuevas de STT;
+  recuento verificado el 2026-12-03 sobre `f99e2aa`, antes constaba 208 por error).
   APK release arm64 sin `testOnly` (533.256.196 B, MD5 `6B37F91E58D1FEBDDF40AD25EB4AED86`):
   https://gofile.io/d/xAj2Eybc
 - **Pendiente**: validación en el Xiaomi (descarga de Whisper, «Archivo» con audios reales, «En vivo» en
