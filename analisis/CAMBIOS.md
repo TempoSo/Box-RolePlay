@@ -83,6 +83,8 @@
   «Archivo»: obliga a deduplicar texto; la alternativa (cortar en la pausa más silenciosa) queda
   para una tanda posterior.
 - **Pruebas**: `:app:testDebugUnitTest` en verde (402 pruebas, 64 suites, 0 fallos).
+- **APK**: release arm64 sin `testOnly` (533.075.940 B, MD5 `F8374C8BA531FEBDAD5756D2EC1D5D2F`):
+  https://gofile.io/d/gYC11job
 
 ### 2026-12-03 — Corrección del recuento de pruebas del commit de voz
 
