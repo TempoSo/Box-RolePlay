@@ -27,7 +27,7 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
     SttModels.engine(context) == SttEngine.STREAMING &&
       AsrModels.enabled(context) &&
       SherpaStreamingDictation.isLibraryAvailable() &&
-      AsrModels.active(context)?.complete == true
+      AsrModels.active(context, AsrModelKind.STREAMING)?.complete == true
 
   /**
    * Empieza a escuchar con el modelo local. Devuelve false si no se puede (sin modelo o sin
@@ -41,7 +41,7 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
     continuo: Boolean = false,
   ): Boolean {
     if (!disponible()) return false
-    val model = AsrModels.active(context) ?: return false
+    val model = AsrModels.active(context, AsrModelKind.STREAMING) ?: return false
     if (engine != null && modelId != model.id) {
       // El modelo activo cambió en Ajustes: se descarga el anterior.
       engine?.release()

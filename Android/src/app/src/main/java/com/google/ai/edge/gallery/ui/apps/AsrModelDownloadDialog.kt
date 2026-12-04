@@ -34,8 +34,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Descarga de un modelo de dictado local desde Hugging Face. Se baja a una carpeta temporal, se
- * instala como modelo propio y queda activo. Reutiliza [HfClient], que reanuda descargas cortadas.
+ * Descarga de un modelo de dictado local desde Hugging Face. Se baja a una carpeta temporal propia
+ * del modelo, se instala como modelo aparte y queda activo. Reutiliza [HfClient], que reanuda
+ * descargas cortadas.
+ *
+ * Cada preset tiene su subcarpeta de descarga: si se empieza Kroko y luego se cambia a Parakeet, los
+ * archivos a medias de uno no se reanudan sobre el otro (los dos usan nombres como encoder.onnx).
  */
 @Composable
 fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
@@ -56,7 +60,8 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
     scope.launch {
       val total = preset.totalBytes.coerceAtLeast(1)
       var base = 0L
-      val stage = AsrModels.stagingDir(context)
+      val stage =
+        File(AsrModels.stagingDir(context), AsrModels.slug(preset.label)).apply { mkdirs() }
       val res = withContext(Dispatchers.IO) {
         runCatching {
           for (f in preset.files) {
@@ -70,7 +75,7 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             )
             base += f.bytes
           }
-          val model = AsrModels.create(context, preset.label)
+          val model = AsrModels.create(context, preset.label, preset.kind)
           for (f in preset.files) {
             val src = File(stage, f.localName)
             val dst = File(model.dir, f.localName)
@@ -79,7 +84,7 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               src.delete()
             }
           }
-          AsrModels.setActive(context, model.id)
+          AsrModels.setActive(context, model.id, preset.kind)
         }
       }
       busy = false
@@ -106,24 +111,26 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-          Modifier.fillMaxWidth().clickable(enabled = !busy) { picked = AsrPresets.KROKO_ES }
-            .padding(vertical = 2.dp)
-        ) {
-          RadioButton(
-            selected = picked == AsrPresets.KROKO_ES,
-            onClick = { picked = AsrPresets.KROKO_ES },
-            enabled = !busy,
-          )
-          Column(Modifier.weight(1f)) {
-            Text(AsrPresets.KROKO_ES.label, style = MaterialTheme.typography.bodyMedium)
-            Text(AsrPresets.KROKO_ES.note, style = MaterialTheme.typography.bodySmall)
-            if (AsrPresets.KROKO_ES.label in installed) {
-              Text(
-                "Ya instalado",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-              )
+        AsrPresets.all.forEach { preset ->
+          Row(
+            Modifier.fillMaxWidth().clickable(enabled = !busy) { picked = preset }
+              .padding(vertical = 2.dp)
+          ) {
+            RadioButton(
+              selected = picked == preset,
+              onClick = { picked = preset },
+              enabled = !busy,
+            )
+            Column(Modifier.weight(1f)) {
+              Text(preset.label, style = MaterialTheme.typography.bodyMedium)
+              Text(preset.note, style = MaterialTheme.typography.bodySmall)
+              if (preset.label in installed) {
+                Text(
+                  "Ya instalado",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
           }
         }
@@ -132,7 +139,7 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
         Text(
-          AsrPresets.KROKO_ES.licenseNote,
+          picked.licenseNote,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

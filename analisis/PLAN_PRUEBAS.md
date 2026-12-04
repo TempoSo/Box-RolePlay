@@ -1,7 +1,7 @@
 # Plan de pruebas — Box RolePlay (rama `fase1-rendimiento`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-12-03 (app «Voz a texto» unificada + dictado local en streaming) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-03 (Parakeet TDT 0.6B v3 como tercer motor) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
 **Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.0.12 (26)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
@@ -9,9 +9,35 @@
 
 ---
 
+## 🚧 Pendiente — Parakeet TDT 0.6B v3 (fase 5, tanda C, APK 2026-12-03)
+
+- [ ] **Descarga**: «Voz a texto» → Modelos → sección de dictado local → «Descargar modelo de
+      dictado» → elegir «Parakeet TDT 0.6B v3 (25 idiomas)». Baja ~670 MB con progreso y se puede
+      cortar y reanudar. Al terminar queda instalado y activo.
+- [ ] **Independencia de Kroko**: con Kroko y Parakeet instalados, cada uno tiene su propio
+      círculo de activo; activar uno no desactiva el otro (son familias distintas) y borrar uno no
+      afecta al otro.
+- [ ] **En vivo**: elegir Parakeet en el selector de motor, volver a «En vivo» y pulsar «Empezar a
+      escuchar». El primer turno tarda más («Cargando Parakeet…»); al callar aparece el texto y
+      vuelve a escuchar solo. Los turnos siguientes son más rápidos.
+- [ ] **Español y otro idioma**: dictar una frase en español y otra en inglés sin cambiar nada; el
+      modelo detecta el idioma. Comprobar que no se cuela texto en otro idioma.
+- [ ] **Voz baja**: hablar muy bajo o con el móvil lejos y comprobar que acierta (se normaliza la
+      ganancia antes de transcribir).
+- [ ] **Archivo**: con Parakeet elegido, transcribir un audio de más de 40 s; la barra avanza por
+      trozos y el texto no se corta a mitad de palabra en las pausas.
+- [ ] **Chat manos libres**: con Parakeet elegido, usar el micrófono del chat; envía el turno al
+      callar y no captura la respuesta del personaje (el modelo sigue cargado entre turnos).
+- [ ] **Memoria**: con un GGUF grande cargado y Parakeet activo, dictar varios turnos sin cierres
+      por memoria; al salir de «Voz a texto» los ~640 MiB se liberan (la app sigue fluida).
+- [ ] **Sin modelo**: con Parakeet elegido pero sin descargar, «En vivo» avisa de que falta el
+      modelo y el chat cae al sistema en vez de fallar.
+
+---
+
 ## 🚧 Pendiente — Pulido de «Voz a texto» (fase 5, APK 2026-12-03)
 
-- [ ] **Archivo sin Whisper**: sin modelo instalado, «Elegir audio» aparece desactivado con el texto «Instala un Whisper para elegir audio»; el botón de descarga sigue llevando a «Modelos».
+- [ ] **Archivo sin Whisper**: sin modelo instalado, «Elegir audio» aparece desactivado con el texto «Instala un modelo para elegir audio»; el botón de descarga sigue llevando a «Modelos».
 - [ ] **Dictado continuo (streaming)**: en «En vivo» los turnos se encadenan sin cerrar el micrófono. Decir dos frases seguidas con una pausa corta y comprobar que no se pierde la primera palabra de la segunda.
 - [ ] **Silencio no corta la sesión (Whisper)**: empezar a escuchar y no hablar durante ~8 s; aparece «No se oyó nada; sigo escuchando…» y el dictado **sigue activo**. Repetir con una tos corta.
 - [ ] **Estado de carga**: el primer arranque del streaming muestra «Cargando voz local.»; el primer turno de Whisper avisa de que la primera vez tarda por cargar el modelo.

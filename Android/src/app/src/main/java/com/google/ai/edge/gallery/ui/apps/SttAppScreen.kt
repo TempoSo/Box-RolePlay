@@ -49,6 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.asr.AsrDictationViewModel
+import com.google.ai.edge.gallery.asr.AsrModelKind
+import com.google.ai.edge.gallery.asr.AsrModels
+import com.google.ai.edge.gallery.asr.SherpaOfflineDictationViewModel
+import com.google.ai.edge.gallery.asr.SherpaOfflineTranscriber
 import com.google.ai.edge.gallery.asr.SttEngine
 import com.google.ai.edge.gallery.asr.SttModels
 import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
@@ -131,6 +135,7 @@ private fun LiveDictationTab() {
   val context = LocalContext.current
   val streaming: AsrDictationViewModel = hiltViewModel()
   val whisper: WhisperDictationViewModel = hiltViewModel()
+  val offline: SherpaOfflineDictationViewModel = hiltViewModel()
   val engine = SttModels.engine(context)
   var escuchando by remember { mutableStateOf(false) }
   var parcial by remember { mutableStateOf("") }
@@ -142,6 +147,7 @@ private fun LiveDictationTab() {
     onDispose {
       streaming.detener()
       whisper.detener()
+      offline.detener()
     }
   }
 
@@ -195,12 +201,34 @@ private fun LiveDictationTab() {
     }
   }
 
+  fun arrancarParakeet() {
+    estado = "Escuchando… habla y calla para transcribir."
+    val ok =
+      offline.iniciar(
+        onUtterance = { t ->
+          anadir(t)
+          // El turno ya está transcrito: se vuelve a grabar sin espera añadida.
+          if (escuchando) arrancarParakeet()
+        },
+        onError = { mensaje ->
+          estado = mensaje
+          escuchando = false
+        },
+        onStatus = { estado = it },
+      )
+    if (!ok) {
+      escuchando = false
+      estado = "No hay ningún modelo Parakeet instalado. Descárgalo en la pestaña «Modelos»."
+    }
+  }
+
   fun arrancar() {
     parcial = ""
     estado = "Preparando el motor de voz…"
     escuchando = true
     when {
       engine == SttEngine.WHISPER && whisper.disponible() -> arrancarWhisper()
+      engine == SttEngine.PARAKEET && offline.disponible() -> arrancarParakeet()
       engine == SttEngine.STREAMING && streaming.disponible() -> arrancarStreaming()
       else -> {
         escuchando = false
@@ -215,6 +243,7 @@ private fun LiveDictationTab() {
     estado = ""
     streaming.detener()
     whisper.detener()
+    offline.detener()
   }
 
   val permisoLauncher =
@@ -306,20 +335,32 @@ private fun FileTranscriptionTab(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val transcriber = remember { WhisperTranscriber(context) }
+  val parakeet = remember { SherpaOfflineTranscriber(context) }
+  val usaParakeet = SttModels.engine(context) == SttEngine.PARAKEET
   var texto by remember { mutableStateOf("") }
   var estado by remember { mutableStateOf("") }
   var error by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   var progreso by remember { mutableFloatStateOf(0f) }
 
-  DisposableEffect(Unit) { onDispose { transcriber.close() } }
+  val modeloWhisper = SttModels.activeWhisper(context, whisperTask)
+  val modeloParakeet = AsrModels.active(context, AsrModelKind.OFFLINE)
+  val listo = if (usaParakeet) modeloParakeet?.complete == true else modeloWhisper != null
+  val nombreMotor = if (usaParakeet) "Parakeet" else "Whisper"
+
+  DisposableEffect(Unit) {
+    onDispose {
+      transcriber.close()
+      parakeet.close()
+    }
+  }
 
   val picker =
     rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
       if (uri == null) return@rememberLauncherForActivityResult
-      val model = SttModels.activeWhisper(context, whisperTask)
-      if (model == null) {
-        error = "No hay ningún Whisper instalado. Descárgalo en «Modelos» (también se puede descargar aquí)."
+      if (!listo) {
+        error =
+          "No hay ningún modelo $nombreMotor instalado. Descárgalo en «Modelos» (también se puede descargar aquí)."
         return@rememberLauncherForActivityResult
       }
       busy = true
@@ -329,7 +370,21 @@ private fun FileTranscriptionTab(
       estado = "Preparando el audio…"
       scope.launch {
         val resultado =
-          transcriber.transcribeUri(model, uri, SttModels.language(context)) { p -> progreso = p }
+          if (usaParakeet) {
+            val modelo = AsrModels.active(context, AsrModelKind.OFFLINE)
+            if (modelo == null) {
+              Result.failure(IllegalStateException("No hay ningún Parakeet instalado."))
+            } else {
+              parakeet.transcribeUri(modelo, uri) { p -> progreso = p }
+            }
+          } else {
+            val modelo = SttModels.activeWhisper(context, whisperTask)
+            if (modelo == null) {
+              Result.failure(IllegalStateException("No hay ningún Whisper instalado."))
+            } else {
+              transcriber.transcribeUri(modelo, uri, SttModels.language(context)) { p -> progreso = p }
+            }
+          }
         busy = false
         estado = ""
         resultado
@@ -343,28 +398,38 @@ private fun FileTranscriptionTab(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
-      "Elige un .wav, .mp3, .m4a u otro audio del teléfono y se transcribe con Whisper en el " +
-        "propio dispositivo. Los archivos largos se cortan en ventanas de 30 s.",
+      "Elige un .wav, .mp3, .m4a u otro audio del teléfono y se transcribe con $nombreMotor en el " +
+        "propio dispositivo. " +
+        if (usaParakeet) {
+          "Los archivos largos se cortan en las pausas cada 15-20 s, que es lo que mejor lleva Parakeet."
+        } else {
+          "Los archivos largos se cortan en ventanas de 30 s."
+        },
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val modelo = SttModels.activeWhisper(context, whisperTask)
     Text(
-      if (modelo != null) "Modelo: ${modelo.name} · idioma: ${SttModels.language(context)}"
-      else "Sin modelo Whisper instalado.",
+      when {
+        usaParakeet && modeloParakeet != null ->
+          "Modelo: ${modeloParakeet.label} · detecta el idioma solo"
+        !usaParakeet && modeloWhisper != null ->
+          "Modelo: ${modeloWhisper.name} · idioma: ${SttModels.language(context)}"
+        usaParakeet -> "Sin modelo Parakeet instalado."
+        else -> "Sin modelo Whisper instalado."
+      },
       style = MaterialTheme.typography.bodyMedium,
-      color = if (modelo != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+      color = if (listo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
     )
     Button(
       onClick = { picker.launch("audio/*") },
-      enabled = !busy && modelo != null,
+      enabled = !busy && listo,
       modifier = Modifier.fillMaxWidth(),
     ) {
       Icon(Icons.Rounded.FolderOpen, null)
       Text(
         when {
           busy -> "Transcribiendo…"
-          modelo == null -> "Instala un Whisper para elegir audio"
+          !listo -> "Instala un modelo para elegir audio"
           else -> "Elegir audio"
         }
       )
@@ -373,9 +438,9 @@ private fun FileTranscriptionTab(
       LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
       if (estado.isNotBlank()) Text(estado, style = MaterialTheme.typography.bodySmall)
     }
-    if (modelo == null) {
+    if (!listo) {
       OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-        Text("Descargar un modelo Whisper")
+        Text("Descargar un modelo de $nombreMotor")
       }
     }
     error?.let {

@@ -8,12 +8,16 @@ data class AsrRemoteFile(
   val bytes: Long,
 )
 
-/** Modelo de dictado descargable, con su procedencia y tamaño para mostrar progreso. */
+/**
+ * Modelo de dictado descargable, con su procedencia y tamaño para mostrar progreso. [kind] decide
+ * qué motor lo carga: streaming (OnlineRecognizer) o por turnos (OfflineRecognizer).
+ */
 data class AsrPreset(
   val label: String,
   val note: String,
   val licenseNote: String,
   val files: List<AsrRemoteFile>,
+  val kind: AsrModelKind = AsrModelKind.STREAMING,
 ) {
   val totalBytes: Long = files.sumOf { it.bytes }
 }
@@ -22,13 +26,16 @@ data class AsrPreset(
  * Catálogo de modelos de dictado local. La descarga va a Hugging Face con [HfClient] y no necesita
  * token porque los repositorios son públicos.
  *
- * El modelo elegido es el Zipformer en streaming de Kroko para español: pesa ~148 MB, funciona en CPU
- * y devuelve palabras (no fonemas) mientras se habla. Se acompaña del detector de voz Silero (~2 MB)
- * para cerrar el turno con el silencio real y no solo con los «blancos» del decodificador.
+ * - Kroko español es un Zipformer en streaming: ~149 MB, CPU y devuelve palabras mientras se habla.
+ *   Se acompaña del detector de voz Silero (~2 MB) para cerrar el turno con el silencio real.
+ * - Parakeet TDT 0.6B v3 es un transducer de NVIDIA en int8: ~670 MB, 25 idiomas europeos
+ *   (español incluido) y sin streaming, así que transcribe el turno al callar. Es el modelo más
+ *   preciso del catálogo y el que mejor cubre varios idiomas con una sola descarga.
  */
 object AsrPresets {
   private const val KROKO_ES_REPO = "csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06"
   private const val SILERO_REPO = "deepghs/silero-vad-onnx"
+  private const val PARAKEET_V3_REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
 
   val KROKO_ES =
     AsrPreset(
@@ -46,5 +53,22 @@ object AsrPresets {
         ),
     )
 
-  val all: List<AsrPreset> = listOf(KROKO_ES)
+  val PARAKEET_V3 =
+    AsrPreset(
+      label = "Parakeet TDT 0.6B v3 (25 idiomas)",
+      note = "~670 MB · transcribe el turno al callar; español entre 25 idiomas. CPU.",
+      licenseNote =
+        "Licencia CC-BY-4.0: pesos de NVIDIA parakeet-tdt-0.6b-v3, exportados a ONNX por el " +
+          "proyecto sherpa-onnx. Atribución obligatoria si distribuyes la app.",
+      files =
+        listOf(
+          AsrRemoteFile(PARAKEET_V3_REPO, "encoder.int8.onnx", "encoder.onnx", 652_282_294),
+          AsrRemoteFile(PARAKEET_V3_REPO, "decoder.int8.onnx", "decoder.onnx", 11_845_274),
+          AsrRemoteFile(PARAKEET_V3_REPO, "joiner.int8.onnx", "joiner.onnx", 6_355_277),
+          AsrRemoteFile(PARAKEET_V3_REPO, "tokens.txt", "tokens.txt", 93_939),
+        ),
+      kind = AsrModelKind.OFFLINE,
+    )
+
+  val all: List<AsrPreset> = listOf(KROKO_ES, PARAKEET_V3)
 }

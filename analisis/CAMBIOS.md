@@ -41,6 +41,91 @@
 
 ## 📝 Registro
 
+### 2026-12-03 — APK de prueba de Parakeet (fase 5, tanda C)
+
+- **Rama**: `desarrollo`.
+- **Qué**: APK release arm64 con Parakeet TDT 0.6B v3 como tercer motor de dictado.
+  - Ruta local: `Android/src/app/build/intermediates/apk/release/app-release.apk`.
+  - Tamaño: 533.108.708 B · MD5 `442FE6420FC404F0D408714641B597CA`.
+  - `com.temposo.nexo` 1.1.0, sin `testOnly` (verificado con `aapt2 dump xmltree`), sin restos del
+    DJ (`neuromix`/`DjAppScreen` = 0) y sin permiso `READ_MEDIA_AUDIO`.
+  - Los `.dex` contienen `nemo_transducer`, `SherpaOffline` y «Parakeet TDT 0.6B v3».
+  - Enlace: https://gofile.io/d/FHgoPsxt
+- **Tests**: `:app:testDebugUnitTest` → 66 suites, **420 pruebas, 0 fallos**.
+- **Motivo**: probar en el Xiaomi 2311DRK48G la descarga de ~670 MB, el dictado por turnos en
+  español/inglés, «Archivo» con audios largos y el consumo de memoria con el GGUF cargado.
+
+### 2026-12-03 — Parakeet TDT 0.6B v3 como tercer motor de dictado (fase 5, tanda C)
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Nuevo motor «Parakeet TDT 0.6B v3»** en «Voz a texto»: sherpa-onnx `OfflineRecognizer`
+    (transducer NeMo, int8, CPU). Cubre 25 idiomas europeos (español incluido), así que no hace
+    falta un Whisper aparte para dictar en varios idiomas. Es por turnos: graba hasta que
+    `SpeechGate` detecta el silencio de cola y entonces transcribe, sin parciales.
+  - **Modelos separados por familia**: `AsrModelKind` (`STREAMING`/`OFFLINE`) dentro de
+    `AsrModelInfo` y guardado en `kind.txt`; hay un modelo activo por familia
+    (`active_streaming`/`active_offline`, con migración de la clave antigua `active`). Antes de
+    existir Parakeet todos los modelos eran streaming y siguen leyéndose así si no tienen
+    `kind.txt`.
+  - **Descarga**: el catálogo `AsrPresets` incluye Parakeet int8 (`encoder`/`decoder`/`joiner` +
+    `tokens`, ~670 MB decimales / 640 MiB) con nota de licencia CC-BY-4.0 y atribución a NVIDIA y
+    sherpa-onnx. La descarga temporal va en una subcarpeta por preset (`asr/staging/<preset>`) para
+    que Kroko y Parakeet no mezclen sus `encoder.onnx`. El diálogo deja elegir entre Kroko y
+    Parakeet y muestra la licencia del elegido.
+  - **Audio largo**: `OfflineAudio.splitAtSilence` corta el archivo en la pausa más silenciosa
+    cercana a los 15 s (nunca en ventanas fijas, sin pasar de 20 s), tal como recomienda el export;
+    si no hay pausa usa el punto más flojo y pega los restos de menos de 0,5 s. También normaliza el
+    pico a 0,9 con tope ×8, porque Parakeet falla con grabaciones muy bajas
+    (`k2-fsa/sherpa-onnx#4024`). El dictado en vivo aplica la misma normalización al turno.
+  - **Integración**: Parakeet es una opción más del selector de motor; funciona en «En vivo»,
+    «Archivo» y el botón manos libres del chat. Al cambiar de pestaña o cerrar el ViewModel se
+    corta el micrófono y se liberan los ~640 MiB del modelo. En el chat, tras enviar el turno se
+    cierra el micrófono pero el modelo sigue caliente para el siguiente.
+  - **Tests**: 18 pruebas nuevas (troceado por silencios, normalización de ganancia, catálogo de
+    presets y familia/missing de `AsrModels`). Total: **66 suites, 420 pruebas, 0 fallos**.
+- **Archivos nuevos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOffline.kt` — carga del
+    `OfflineRecognizer` por reflexión (constructores sin argumentos + setters,
+    `model_type = "nemo_transducer"`, `greedy_search`, `FeatureConfig(16000, 80, 0f)`) y
+    decodificación de un bloque de audio.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/OfflineAudio.kt` — lógica pura:
+    troceado en pausas y normalización de ganancia.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineDictation.kt` —
+    micrófono + `SpeechGate` para el dictado por turnos (máximo 20 s), con el modelo caliente.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineTranscriber.kt` —
+    transcripción de archivos por trozos, con progreso y modelo cacheado.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineDictationViewModel.kt`
+    — puente al hilo principal para Compose.
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/OfflineAudioTest.kt` — 10 pruebas.
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/AsrPresetsTest.kt` — 6 pruebas.
+- **Archivos modificados**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrModels.kt` — `AsrModelKind`,
+    `kindOf`, `info(kind)`, `active(context, kind)`, `setActive(..., kind)`, `create(..., kind)` y
+    borrado de las tres claves de activo; lectura tolerante de `label.txt`/`kind.txt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrPresets.kt` — preset
+    `PARAKEET_V3`, campo `kind`, textos de licencia y `all` con los dos presets.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SttModels.kt` — `SttEngine.PARAKEET`,
+    `parakeetReady`, `labelOf` y comentarios; `streamingReady` usa la familia streaming.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt` — pide
+    el modelo streaming explícitamente.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt` — motor
+    Parakeet en «En vivo» (relanza turno) y en «Archivo» (troceado en pausas, progreso y modelo
+    activo), textos y liberación al salir.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt` —
+    Parakeet en el selector de motor y aclaración de que el idioma solo aplica a Whisper.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrSettingsSection.kt` —
+    activo por familia, etiqueta «por turnos (Parakeet)» y aviso si falta la librería.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrModelDownloadDialog.kt` —
+    elección de preset, staging por preset, licencia dinámica y activación con la familia correcta.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt` —
+    dictado manos libres con Parakeet (turno por turnos, modelo caliente).
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/AsrModelsTest.kt` — `kindOf` y
+    `missingFiles` con carpetas temporales.
+- **Motivo**: el usuario pidió un tercer motor más preciso y multilingüe que Kroko y que no obligue
+  a descargar un Whisper; Parakeet v3 es el que mejor encaja en el AAR ya incluido. Plan B si en el
+  móvil no convence: Qwen3-ASR (también soportado por el AAR y con español).
+
 ### 2026-12-03 — Pulido de «Voz a texto» (fase 5): dictado continuo, silencio y edición
 
 - **Rama**: `desarrollo`.

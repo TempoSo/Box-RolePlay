@@ -29,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ai.edge.gallery.asr.AsrDictationViewModel
+import com.google.ai.edge.gallery.asr.SherpaOfflineDictationViewModel
 import com.google.ai.edge.gallery.asr.SttEngine
 import com.google.ai.edge.gallery.asr.SttModels
 import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
@@ -41,9 +42,10 @@ import kotlinx.coroutines.delay
  * mensaje y, cuando el modelo termina y el TTS deja de hablar, vuelve a escuchar sin tocar nada.
  * Un segundo toque corta el bucle y la voz. Solo se usa en el chat de roleplay.
  *
- * Si hay un modelo de dictado local instalado (app «Voz a texto»), usa sherpa-onnx en streaming o
- * Whisper por turnos según el motor elegido: los parciales se ven en el campo y el turno se envía al
- * callar. Si no, cae al reconocimiento del sistema, que necesita conexión.
+ * Si hay un modelo de dictado local instalado (app «Voz a texto»), usa sherpa-onnx en streaming,
+ * Whisper por turnos o Parakeet según el motor elegido: en streaming los parciales se ven en el
+ * campo y en los modelos por turnos el texto llega al callar. Si no, cae al reconocimiento del
+ * sistema, que necesita conexión.
  */
 @Composable
 fun HandsFreeButton(
@@ -57,6 +59,7 @@ fun HandsFreeButton(
   val dictate: HoldToDictateViewModel = hiltViewModel()
   val dictadoLocal: AsrDictationViewModel = hiltViewModel()
   val dictadoWhisper: WhisperDictationViewModel = hiltViewModel()
+  val dictadoParakeet: SherpaOfflineDictationViewModel = hiltViewModel()
   var activo by remember { mutableStateOf(false) }
   var esperando by remember { mutableStateOf(false) }
   var reiniciando by remember { mutableStateOf(false) }
@@ -66,6 +69,30 @@ fun HandsFreeButton(
 
   fun usaWhisper(): Boolean =
     SttModels.engine(context) == SttEngine.WHISPER && dictadoWhisper.disponible()
+
+  fun usaParakeet(): Boolean =
+    SttModels.engine(context) == SttEngine.PARAKEET && dictadoParakeet.disponible()
+
+  fun iniciarParakeet(): Boolean =
+    dictadoParakeet.iniciar(
+      onUtterance = { texto ->
+        // El micrófono se cierra mientras el personaje piensa y habla; el modelo sigue cargado.
+        dictadoParakeet.detener()
+        esperando = true
+        onTranscript(texto)
+      },
+      onError = { mensaje ->
+        Log.e("AGHandsFree", mensaje)
+        activo = false
+        esperando = false
+        dictadoParakeet.detener()
+      },
+      onStatus = { mensaje ->
+        if (mensaje.isNotBlank()) {
+          Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+        }
+      },
+    )
 
   fun iniciarWhisper(): Boolean =
     dictadoWhisper.iniciar(
@@ -134,6 +161,10 @@ fun HandsFreeButton(
       activo = true
       return
     }
+    if (usaParakeet() && iniciarParakeet()) {
+      activo = true
+      return
+    }
     if (usaModeloLocal() && iniciarLocal()) {
       activo = true
       return
@@ -147,6 +178,7 @@ fun HandsFreeButton(
     esperando = false
     dictadoLocal.detener()
     dictadoWhisper.detener()
+    dictadoParakeet.detener()
     dictate.stopHandsFree()
     TtsManager.stop()
   }

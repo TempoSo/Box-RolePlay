@@ -1,0 +1,284 @@
+package com.google.ai.edge.gallery.asr
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Process
+import android.util.Log
+import kotlin.math.sqrt
+
+/**
+ * Dictado por turnos con Parakeet (sherpa-onnx `OfflineRecognizer`): graba hasta que [SpeechGate]
+ * detecta el silencio de cola y entonces transcribe el turno completo. No hay parciales porque el
+ * modelo no reconoce en streaming; a cambio cubre 25 idiomas con un solo modelo y suele acertar más
+ * que el Zipformer con ruido o acentos.
+ *
+ * El modelo se carga una sola vez y sigue caliente entre turnos; solo se libera al salir de la
+ * pantalla. El micrófono y el reconocedor viven en un hilo propio, igual que en [WhisperTurnDictation].
+ */
+class SherpaOfflineDictation(
+  context: Context,
+  private val model: AsrModelInfo,
+  private val threads: Int = SherpaOffline.defaultThreads(),
+) {
+  private val appContext = context.applicationContext
+
+  interface Listener {
+    fun onAmplitude(level: Int)
+
+    fun onUtterance(text: String)
+
+    fun onError(message: String)
+
+    /** Aviso breve para la interfaz (cargando el modelo, transcribiendo…). */
+    fun onStatus(message: String) {}
+  }
+
+  private val lock = Any()
+
+  /** Serializa carga, decodificación y liberación del reconocedor (no es seguro entre hilos). */
+  private val ioLock = Any()
+  @Volatile private var recognizer: Any? = null
+  @Volatile private var running = false
+  @Volatile private var worker: Thread? = null
+
+  /** Generación del hilo de escucha: evita que un hilo viejo siga grabando tras reiniciar. */
+  @Volatile private var generation = 0
+
+  /** true mientras hay un turno grabándose o transcribiéndose. */
+  val isRunning: Boolean
+    get() = running
+
+  /** Empieza un turno. Si ya había uno activo no hace nada. */
+  fun start(newListener: Listener) {
+    synchronized(lock) {
+      if (running) return
+      running = true
+      generation++
+      val myGen = generation
+      val aviso = newListener
+      worker =
+        Thread({ grabar(myGen, aviso) }, "nexo-parakeet").apply {
+          priority = Thread.NORM_PRIORITY
+          start()
+        }
+    }
+  }
+
+  /** Cancela el turno en curso (sin transcribir) pero mantiene el modelo cargado. */
+  fun stop() {
+    val t =
+      synchronized(lock) {
+        running = false
+        generation++
+        worker
+      }
+    if (t != null && t !== Thread.currentThread()) runCatching { t.join(1_500) }
+  }
+
+  /** Corta y libera el modelo. La instancia no se puede reutilizar sin volver a cargarlo. */
+  fun release() {
+    stop()
+    val t = worker
+    worker = null
+    if (t != null && t.isAlive && t !== Thread.currentThread()) {
+      // El hilo todavía puede estar cargando o decodificando: se libera al terminar y sin bloquear
+      // la interfaz (el reconocedor nativo no se puede soltar en mitad de un decode).
+      Thread(
+          {
+            runCatching { t.join(30_000) }
+            synchronized(ioLock) {
+              recognizer?.let { SherpaOffline.release(it) }
+              recognizer = null
+            }
+          },
+          "nexo-parakeet-release",
+        )
+        .apply { isDaemon = true }
+        .start()
+      return
+    }
+    val rec = synchronized(ioLock) { recognizer.also { recognizer = null } }
+    rec?.let { SherpaOffline.release(it) }
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun grabar(myGen: Int, aviso: Listener) {
+    if (!tienePermiso()) {
+      terminar(myGen, aviso, Result.failure(IllegalStateException("Falta el permiso de micrófono.")))
+      return
+    }
+    if (recognizer == null) aviso.onStatus("Cargando Parakeet (la primera vez tarda)…")
+    try {
+      cargar()
+    } catch (e: Throwable) {
+      Log.e(TAG, "No se pudo cargar Parakeet", e)
+      terminar(
+        myGen,
+        aviso,
+        Result.failure(IllegalStateException("No se pudo cargar Parakeet: ${msg(e)}")),
+      )
+      return
+    }
+    if (myGen != generation) return
+    aviso.onStatus("Escuchando… habla y calla para transcribir.")
+
+    val minBuf =
+      AudioRecord.getMinBufferSize(
+        SAMPLE_RATE,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+      )
+    val record =
+      try {
+        AudioRecord(
+          MediaRecorder.AudioSource.VOICE_RECOGNITION,
+          SAMPLE_RATE,
+          AudioFormat.CHANNEL_IN_MONO,
+          AudioFormat.ENCODING_PCM_16BIT,
+          maxOf(minBuf, CHUNK_SAMPLES * 2 * 3),
+        )
+      } catch (e: Throwable) {
+        terminar(
+          myGen,
+          aviso,
+          Result.failure(IllegalStateException("No se pudo abrir el micrófono: ${msg(e)}")),
+        )
+        return
+      }
+    if (record.state != AudioRecord.STATE_INITIALIZED) {
+      runCatching { record.release() }
+      terminar(
+        myGen,
+        aviso,
+        Result.failure(IllegalStateException("El micrófono no está disponible.")),
+      )
+      return
+    }
+
+    val shorts = ShortArray(CHUNK_SAMPLES)
+    // 22 s de margen: SpeechGate cierra a los 20 s como mucho (el trozo ideal de Parakeet).
+    val buffer = FloatArray(SAMPLE_RATE * 22)
+    var fill = 0
+    var gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
+    var listo = false
+
+    try {
+      Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+      record.startRecording()
+      while (running && myGen == generation) {
+        val n = record.read(shorts, 0, shorts.size)
+        if (n < 0) {
+          terminar(
+            myGen,
+            aviso,
+            Result.failure(IllegalStateException("No se pudo leer del micrófono ($n).")),
+          )
+          return
+        }
+        if (n == 0) continue
+
+        var suma = 0.0
+        for (i in 0 until n) {
+          val v = shorts[i] / 32_768f
+          suma += v.toDouble() * v
+          if (fill < buffer.size) buffer[fill++] = v
+        }
+        val rms = sqrt(suma / n).toFloat()
+        aviso.onAmplitude(nivel(rms))
+        when (gate.onChunk(chunkMs = n * 1_000 / SAMPLE_RATE, rms = rms)) {
+          SpeechGate.Decision.END_TURN ->
+            if (gate.hasEnoughSpeech()) {
+              listo = true
+              break
+            } else {
+              // Un golpe, una tos o una palabra suelta: se descarta y se sigue escuchando.
+              aviso.onStatus("Se oyó muy poco; sigo escuchando…")
+              fill = 0
+              gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
+            }
+          SpeechGate.Decision.NO_SPEECH -> {
+            aviso.onStatus("No se oyó nada; sigo escuchando…")
+            fill = 0
+            gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
+          }
+          SpeechGate.Decision.LISTENING -> Unit
+        }
+      }
+    } catch (e: Throwable) {
+      if (running) {
+        Log.e(TAG, "Fallo grabando el turno de Parakeet", e)
+        terminar(myGen, aviso, Result.failure(e))
+      }
+      return
+    } finally {
+      runCatching { record.stop() }
+      runCatching { record.release() }
+    }
+
+    // stop() durante la grabación: el turno se descarta sin transcribir.
+    if (!running || myGen != generation || !listo) {
+      if (myGen == generation) running = false
+      return
+    }
+
+    aviso.onStatus("Transcribiendo el turno con Parakeet…")
+    val rec = recognizer
+    val resultado =
+      try {
+        if (rec == null) {
+          Result.failure(IllegalStateException("Parakeet no está cargado."))
+        } else {
+          // Parakeet es sensible a las grabaciones bajas: se normaliza el pico antes de decodificar.
+          val audio = OfflineAudio.normalizeGain(buffer.copyOf(fill))
+          val texto = synchronized(ioLock) { SherpaOffline.transcribe(rec, audio) }
+          if (texto.isBlank()) {
+            Result.failure(IllegalStateException("No se entendió nada en el turno."))
+          } else {
+            Result.success(texto)
+          }
+        }
+      } catch (e: Throwable) {
+        Log.e(TAG, "Fallo al transcribir con Parakeet", e)
+        Result.failure(e)
+      }
+    // Si el usuario canceló mientras se transcribía, el turno ya no interesa.
+    if (running && myGen == generation) terminar(myGen, aviso, resultado)
+  }
+
+  private fun terminar(myGen: Int, aviso: Listener, resultado: Result<String>) {
+    synchronized(lock) {
+      if (myGen != generation) return
+      running = false
+      worker = null
+    }
+    resultado
+      .onSuccess { texto -> if (texto.isNotBlank()) aviso.onUtterance(texto) }
+      .onFailure { aviso.onError(it.message ?: "No se pudo transcribir el turno.") }
+  }
+
+  private fun cargar() {
+    synchronized(ioLock) {
+      if (recognizer == null) recognizer = SherpaOffline.load(model.dir, threads)
+    }
+  }
+
+  private fun nivel(rms: Float): Int = ((rms * 8f).coerceIn(0f, 1f) * 65_535f).toInt()
+
+  private fun tienePermiso(): Boolean =
+    android.content.pm.PackageManager.PERMISSION_GRANTED ==
+      appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+
+  private fun msg(e: Throwable): String =
+    e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+
+  private companion object {
+    const val TAG = "AGNexoAsr"
+    const val SAMPLE_RATE = 16_000
+    const val CHUNK_SAMPLES = 1_600 // 100 ms
+    const val MAX_TURN_MS = 20_000
+  }
+}

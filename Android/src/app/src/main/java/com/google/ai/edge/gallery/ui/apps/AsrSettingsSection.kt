@@ -24,12 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.asr.AsrModelInfo
+import com.google.ai.edge.gallery.asr.AsrModelKind
 import com.google.ai.edge.gallery.asr.AsrModels
+import com.google.ai.edge.gallery.asr.SherpaOffline
 import com.google.ai.edge.gallery.asr.SherpaStreamingDictation
 
 /**
- * Sección de dictado local dentro de «Voz»: modelos instalados (Kroko español), descarga y
- * activación. El reconocimiento del sistema sigue disponible como respaldo cuando no hay modelo.
+ * Sección de dictado local dentro de «Voz»: modelos instalados (Kroko en streaming y Parakeet por
+ * turnos), descarga y activación. Hay un modelo activo por familia, porque cada motor solo puede
+ * cargar la suya. El reconocimiento del sistema sigue disponible como respaldo sin modelo.
  */
 @Composable
 fun AsrSettingsSection() {
@@ -40,8 +43,11 @@ fun AsrSettingsSection() {
   var toDelete by remember { mutableStateOf<AsrModelInfo?>(null) }
 
   val models = remember(refresh) { AsrModels.list(context) }
-  val activeId = remember(refresh) { AsrModels.active(context)?.id }
-  val libOk = remember { SherpaStreamingDictation.isLibraryAvailable() }
+  val activoStreaming = remember(refresh) { AsrModels.active(context, AsrModelKind.STREAMING)?.id }
+  val activoOffline = remember(refresh) { AsrModels.active(context, AsrModelKind.OFFLINE)?.id }
+  val libOk = remember {
+    SherpaStreamingDictation.isLibraryAvailable() || SherpaOffline.isLibraryAvailable()
+  }
 
   if (showDownload) {
     AsrModelDownloadDialog(
@@ -94,17 +100,24 @@ fun AsrSettingsSection() {
       )
     }
     models.forEach { m ->
+      val activo = if (m.kind == AsrModelKind.OFFLINE) activoOffline else activoStreaming
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(
-          selected = m.id == activeId,
+          selected = m.id == activo,
           enabled = m.complete,
-          onClick = { AsrModels.setActive(context, m.id); refresh++ },
+          onClick = { AsrModels.setActive(context, m.id, m.kind); refresh++ },
         )
         Column(Modifier.weight(1f)) {
           Text(m.label, style = MaterialTheme.typography.bodyMedium)
           Text(
             if (m.complete) {
-              "${m.sizeMb} MB" + if (m.hasVad) " · con detector de voz" else " · sin detector de voz"
+              "${m.sizeMb} MB · " +
+                when (m.kind) {
+                  AsrModelKind.OFFLINE -> "por turnos (Parakeet)"
+                  AsrModelKind.STREAMING ->
+                    if (m.hasVad) "streaming · con detector de voz"
+                    else "streaming · sin detector de voz"
+                }
             } else {
               "Incompleto, faltan: ${m.missing.joinToString(", ")}"
             },
@@ -116,7 +129,7 @@ fun AsrSettingsSection() {
       }
     }
     OutlinedButton(onClick = { showDownload = true }, enabled = libOk) {
-      Text("Descargar modelo de dictado (español)")
+      Text("Descargar modelo de dictado")
     }
   }
 }

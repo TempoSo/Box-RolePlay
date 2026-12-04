@@ -53,15 +53,15 @@ fun SttSettingsSection(
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "«En vivo» y el dictado del chat usan el motor que elijas aquí. «Archivo» usa siempre " +
-        "Whisper. «Entender audio» no usa estos modelos: necesita uno de LiteRT-LM con audio.",
+      "«En vivo», el dictado del chat y «Archivo» usan el motor que elijas aquí. «Entender audio» " +
+        "no usa estos modelos: necesita uno de LiteRT-LM con audio.",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text("Motor del dictado", style = MaterialTheme.typography.titleSmall)
     Text(
-      "El streaming reconoce mientras hablas y envía el turno al callarte. Whisper graba el turno " +
-        "y lo transcribe al final: tarda algo más, pero suele acertar más con ruido.",
+      "El streaming reconoce mientras hablas y envía el turno al callarte. Whisper y Parakeet graban " +
+        "el turno y lo transcriben al final: tardan algo más, pero suelen acertar más con ruido.",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -77,8 +77,12 @@ fun SttSettingsSection(
         Column(Modifier.weight(1f)) {
           Text(SttModels.labelOf(opcion), style = MaterialTheme.typography.bodyMedium)
           Text(
-            if (opcion == SttEngine.STREAMING) "Parciales en el campo y respuesta inmediata."
-            else "Más preciso; sin parciales, transcribe al callar.",
+            when (opcion) {
+              SttEngine.STREAMING -> "Parciales en el campo y respuesta inmediata. Modelo Kroko."
+              SttEngine.WHISPER -> "Más preciso; sin parciales, transcribe al callar. Modelo aparte."
+              SttEngine.PARAKEET ->
+                "25 idiomas (español incluido); transcribe el turno al callar, sin parciales."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -87,6 +91,11 @@ fun SttSettingsSection(
     }
 
     Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
+    Text(
+      "Solo se aplica a Whisper. Parakeet detecta el idioma solo entre los 25 que entiende.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       SttModels.LANGUAGES.forEach { idioma ->
         FilterChip(
@@ -151,8 +160,8 @@ fun SttSettingsSection(
     }
     if (whisperModels.none { it.installed }) {
       Text(
-        "Sin un Whisper instalado, el dictado por turnos y la transcripción de archivos no " +
-          "funcionan. Los modelos son multilingües salvo los «English».",
+        "Sin un Whisper instalado, el motor Whisper no funciona. Los modelos son multilingües salvo " +
+          "los «English».",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
