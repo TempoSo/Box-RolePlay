@@ -143,6 +143,12 @@ Si no se copia, el APK nuevo tendrá otra firma y Android exigirá desinstalar p
 
 ## 9. Diferencias Windows → Linux a tener en cuenta
 
+- **Clonar, no copiar la carpeta.** El árbol de trabajo de Windows tiene finales de línea
+  CRLF (`core.autocrlf=true`) y `gradlew` quedaría con CRLF, que en Linux rompe el script
+  («bad interpreter»). Además arrastraría `build/`, `.gradle/`, `.cxx/` y ~900 MB de `.git`
+  con paquetes huérfanos. El clon trae `gradlew` en LF y modo 755.
+- Si por algún motivo se copia la carpeta igualmente:
+  `sed -i 's/\r$//' Android/src/gradlew && chmod +x Android/src/gradlew`.
 - Rutas con `\` en scripts de PowerShell (`probar-*.ps1`, `respaldo.ps1`): no se usan para
   compilar; los comandos reales son los de §3 y §4.
 - `local.properties` y los directorios `build/`, `.gradle/`, `.cxx/` se regeneran solos.
