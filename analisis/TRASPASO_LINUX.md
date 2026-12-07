@@ -1,13 +1,13 @@
 # Traspaso a Linux
 
 Guía para retomar **Nexo** en otra máquina (Linux) sin depender de la PC con Windows.
-Última revisión: **2026-12-04**, rama `desarrollo`, commit `1226d71`.
+Última revisión: **2026-12-07**, rama `desarrollo`, commit `0297e54`.
 
 ## 1. Qué está guardado y dónde
 
 | Qué | Dónde | ¿En git? |
 |---|---|---|
-| Código de Nexo | `github.com/TempoSo/Box-RolePlay`, rama `desarrollo` (`1226d71`) | Sí |
+| Código de Nexo | `github.com/TempoSo/Box-RolePlay`, rama `desarrollo` (`0297e54`) | Sí |
 | Submódulos nativos (`llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`) | GitHub, fijados por SHA en el árbol | Sí (punteros) |
 | `sherpa-onnx.aar` 1.12.30 (47,2 MB) | `Android/src/app/libs/sherpa-onnx.aar` | Sí |
 | Documentación (`CAMBIOS.md`, `BUGS*.md`, `PLAN_PRUEBAS.md`, este archivo…) | `analisis/` | Sí |
@@ -57,12 +57,17 @@ cd Android/src
 ```
 
 Si el SDK no está en `~/Android/Sdk`, ajústalo. Los paquetes necesarios se instalan con
-`cmdline-tools`/`sdkmanager`:
+`cmdline-tools`/`sdkmanager`. En Linux, la plataforma 37 se publica como **`android-37.0`** y
+solo aparece en el canal 3; `platforms;android-37` no existe en el canal estable:
 
 ```bash
-sdkmanager "platforms;android-37" "platforms;android-36" \
-           "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
+sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 ```
+
+El NDK ocupa ~2 GB y su primera descarga puede fallar por TLS (`bad_record_mac`); si pasa, se
+reintenta y termina. La app compila con `compileSdk=37` usando `platforms;android-37.0` y
+`build-tools;37.0.0`.
 
 El AAR de sherpa-onnx **ya viene en el clon** (`Android/src/app/libs/sherpa-onnx.aar`,
 47,2 MB). Solo si alguien lo borra: se regenera con `-PsherpaVersion=<versión>` según
@@ -128,7 +133,7 @@ Si no se copia, el APK nuevo tendrá otra firma y Android exigirá desinstalar p
 
 | Comprobación | Valor esperado |
 |---|---|
-| `git log -1 --oneline` | `1226d71 Voz: Parakeet TDT 0.6B v3 como tercer motor de dictado` |
+| `git log -1 --oneline` | `0297e54 Docs: avisar de clonar en Linux en vez de copiar la carpeta (CRLF en gradlew)` |
 | `git submodule status` | 3 submódulos con `408225bb…`, `c97702e1…`, `fc674574…` |
 | `git ls-files Android/src/app/libs` | `LEEME.txt` y `sherpa-onnx.aar` |
 | `:app:testDebugUnitTest` | **66 suites, 420 pruebas, 0 fallos** |

@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.ui.apps
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -68,9 +69,12 @@ import androidx.core.content.ContextCompat
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.data.characters.WavReader
 import com.google.ai.edge.gallery.tts.Voice
+import com.google.ai.edge.gallery.tts.ReferenceDenoiser
+import com.google.ai.edge.gallery.tts.chooseReferenceDenoiser
 import com.google.ai.edge.gallery.tts.VoiceAudioDecoder
 import com.google.ai.edge.gallery.tts.VoiceCleaner
 import com.google.ai.edge.gallery.tts.VoiceDenoiser
+import com.google.ai.edge.gallery.tts.VoiceDpdfNet
 import com.google.ai.edge.gallery.tts.VoiceFx
 import com.google.ai.edge.gallery.tts.VoiceLab
 import com.google.ai.edge.gallery.tts.VoiceLabConfig
@@ -107,12 +111,13 @@ private data class StudioAnalysis(
   val fxWav: ByteArray,
   val fxNotes: List<String>,
   val gatePct: Float,
-  /** Referencia para Pocket: con RNNoise si está activo y con pausas naturales. Es la que se guarda. */
+  /** Referencia para Pocket: DPDFNet o RNNoise (según ajuste) y pausas naturales. Es la que se guarda. */
   val reference: StudioVariant,
-  /** Indica si la referencia guardada pasó por RNNoise, para explicarlo en el paso 4. */
-  val referenceFromRnnoise: Boolean,
+  /** Con qué se limpió la referencia guardada, para explicarlo en el paso 4. */
+  val referenceDenoiser: ReferenceDenoiser,
   val basic: StudioVariant,
   val enhanced: StudioVariant?,
+  val dpdfnet: StudioVariant?,
   val before: VoiceLab.Metrics,
   val after: VoiceLab.Metrics,
   val pitchHz: Float?,
@@ -120,6 +125,7 @@ private data class StudioAnalysis(
   fun variant(key: String): StudioVariant =
     when (key) {
       "rnnoise" -> enhanced ?: reference
+      "dpdfnet" -> dpdfnet ?: reference
       "basic" -> basic
       else -> reference
     }
@@ -136,8 +142,9 @@ private data class Take(
 private fun parseTags(text: String): List<String> =
   text.split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
-/** Analiza una vez el tramo elegido y produce tres variantes limpias para la comparación. */
+/** Analiza una vez el tramo elegido y produce las variantes limpias para la comparación. */
 private fun buildAnalysis(
+  context: Context,
   sample: StudioSample,
   fromSec: Float,
   toSec: Float,
@@ -156,21 +163,32 @@ private fun buildAnalysis(
       notes,
     )
   }
-  // Pocket TTS clona el suelo de ruido y el nivel de la referencia, así que RNNoise se aplica antes
-  // de limpiar también a la variante que se guarda, no solo a la de comparación.
-  val denoised = if (config.rnnoise) VoiceDenoiser.denoise(fx.samples, sample.pcm.sampleRate) else null
-  val cleanDenoised = denoised?.takeIf { it.applied }
+  // Pocket TTS clona el suelo de ruido y el nivel de la referencia. Se calculan las dos limpiezas
+  // disponibles para poder escucharlas; el ajuste decide cuál se guarda.
+  val rnnoise = if (config.rnnoise) VoiceDenoiser.denoise(fx.samples, sample.pcm.sampleRate) else null
+  val cleanRnnoise = rnnoise?.takeIf { it.applied }
+  val dpdfnet =
+    if (VoiceDpdfNet.isReady(context)) VoiceDpdfNet.denoise(context, fx.samples, sample.pcm.sampleRate) else null
+  val cleanDpdfnet = dpdfnet?.takeIf { it.applied }
+  val referenceDenoiser = chooseReferenceDenoiser(cleanRnnoise != null, cleanDpdfnet != null, config.dpdfnetReference)
+  val referenceInput =
+    when (referenceDenoiser) {
+      ReferenceDenoiser.DPDFNET -> cleanDpdfnet!!.samples
+      // RNNoise recorta las altas; se recuperan de la toma original solo donde hay voz.
+      ReferenceDenoiser.RNNOISE -> VoiceCleaner.restoreHighs(cleanRnnoise!!.samples, fx.samples, sample.pcm.sampleRate)
+      ReferenceDenoiser.NONE -> fx.samples
+    }
   val referenceNotes =
     fx.notes +
-      (if (cleanDenoised != null)
-        listOf("Referencia con RNNoise y altas recuperadas de la toma original (solo donde hay voz).")
-      else emptyList())
+      when (referenceDenoiser) {
+        ReferenceDenoiser.DPDFNET -> listOf("Referencia con DPDFNet: conserva mejor los agudos que RNNoise.")
+        ReferenceDenoiser.RNNOISE -> listOf("Referencia con RNNoise y altas recuperadas de la toma original (solo donde hay voz).")
+        ReferenceDenoiser.NONE -> emptyList()
+      }
   // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
   val reference =
     VoiceCleaner.clean(
-      if (cleanDenoised != null)
-        VoiceCleaner.restoreHighs(cleanDenoised.samples, fx.samples, sample.pcm.sampleRate)
-      else fx.samples,
+      referenceInput,
       sample.pcm.sampleRate,
       config.maxSeconds,
       VoiceCleaner.PauseMode.NATURAL,
@@ -186,13 +204,23 @@ private fun buildAnalysis(
   val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds)
   val basicVariant = variant("basic", "Limpia", basic, fx.notes + basic.report.notes)
   val enhancedVariant =
-    if (cleanDenoised != null) {
-      val result = VoiceCleaner.clean(cleanDenoised.samples, sample.pcm.sampleRate, config.maxSeconds)
+    if (cleanRnnoise != null) {
+      val result = VoiceCleaner.clean(cleanRnnoise.samples, sample.pcm.sampleRate, config.maxSeconds)
       variant(
         "rnnoise",
         "Con RNNoise",
         result,
-        fx.notes + result.report.notes + VoiceDenoiser.describe(cleanDenoised.speechProbability),
+        fx.notes + result.report.notes + VoiceDenoiser.describe(cleanRnnoise.speechProbability),
+      )
+    } else null
+  val dpdfnetVariant =
+    if (cleanDpdfnet != null) {
+      val result = VoiceCleaner.clean(cleanDpdfnet.samples, sample.pcm.sampleRate, config.maxSeconds)
+      variant(
+        "dpdfnet",
+        "Con DPDFNet",
+        result,
+        fx.notes + result.report.notes + listOf("DPDFNet 48 kHz en CPU; no se realzan las altas para no duplicar el brillo."),
       )
     } else null
   return StudioAnalysis(
@@ -200,9 +228,10 @@ private fun buildAnalysis(
     fx.notes,
     fx.gateReducedPct,
     referenceVariant,
-    cleanDenoised != null,
+    referenceDenoiser,
     basicVariant,
     enhancedVariant,
+    dpdfnetVariant,
     VoiceLab.metrics(selected, sample.pcm.sampleRate),
     VoiceLab.metrics(fx.samples, sample.pcm.sampleRate),
     VoiceLab.pitch(fx.samples, sample.pcm.sampleRate),
@@ -342,14 +371,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   fun runAnalysis(sample: StudioSample, a: Float, b: Float, takeId: String? = null) {
     busy = true
     scope.launch {
-      val result = runCatching { withContext(Dispatchers.Default) { buildAnalysis(sample, a, b, config) } }
+      val result = runCatching { withContext(Dispatchers.Default) { buildAnalysis(context, sample, a, b, config) } }
       busy = false
       result
         .onFailure { Toast.makeText(context, "No se pudo analizar la muestra.", Toast.LENGTH_LONG).show() }
         .onSuccess { value ->
           if (takeId == null) {
             analysis = value
-            variantKey = if (value.enhanced != null) "rnnoise" else "basic"
+            // La referencia es la toma completa que se guarda y la que clona Pocket TTS.
+            variantKey = "reference"
           } else {
             val i = takes.indexOfFirst { it.id == takeId }
             if (i >= 0) takes[i] = takes[i].copy(analysis = value)
@@ -363,7 +393,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       takes.toList().forEach { take ->
         if (take.analysis == null) {
-          runCatching { withContext(Dispatchers.Default) { buildAnalysis(take.sample, 0f, take.sample.seconds, config) } }
+          runCatching { withContext(Dispatchers.Default) { buildAnalysis(context, take.sample, 0f, take.sample.seconds, config) } }
             .onSuccess { value ->
               val i = takes.indexOfFirst { it.id == take.id }
               if (i >= 0) takes[i] = takes[i].copy(analysis = value)
@@ -390,7 +420,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       clearCursor()
       undo.clear()
       analysis = null
-      variantKey = "basic"
+      variantKey = "reference"
       voiceName = name.substringBeforeLast('.').ifBlank { "Voz de estudio" }
       tab = 0
       val id = UUID.randomUUID().toString()
@@ -543,7 +573,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     clearCursor()
     undo.clear()
     analysis = take.analysis
-    variantKey = if (take.analysis?.enhanced != null) "rnnoise" else "basic"
+    variantKey = "reference"
     voiceName = take.sample.name
     tab = 0
   }
@@ -691,6 +721,19 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 }
                 HorizontalDivider()
                 SwitchRow("Reducir ruido con RNNoise", "Se aplica a la referencia que se guarda y a la variante de comparación.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
+                SwitchRow(
+                  "Usar DPDFNet en la referencia",
+                  "Alternativa a RNNoise: conserva mejor los agudos. Abajo se comparan siempre las dos; esto decide cuál se guarda.",
+                  config.dpdfnetReference,
+                  enabled = VoiceDpdfNet.isLibraryAvailable(),
+                ) { changeConfig(config.copy(dpdfnetReference = it)) }
+                if (!VoiceDpdfNet.isLibraryAvailable()) {
+                  Text(
+                    "Este APK no incluye el motor DPDFNet de sherpa-onnx: se usará RNNoise.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                  )
+                }
                 SwitchRow("Normalizar al guardar", "Refuerza el pico; el limpiador ya ajusta el nivel, así que no hace falta.", config.normalize) { changeConfig(config.copy(normalize = it)) }
                 SwitchRow("Analizar al grabar", "Puntúa cada toma en cuanto termina.", config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
                 SwitchRow("Conservar tomas originales", "Guarda cada grabación en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
@@ -715,6 +758,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text("Limpia") })
                 result.enhanced?.let {
                   FilterChip(selected = variantKey == "rnnoise", onClick = { variantKey = "rnnoise" }, label = { Text("RNNoise") })
+                }
+                result.dpdfnet?.let {
+                  FilterChip(selected = variantKey == "dpdfnet", onClick = { variantKey = "dpdfnet" }, label = { Text("DPDFNet") })
                 }
               }
               Text(
@@ -768,6 +814,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     Text(if (playing == "rnnoise") "Detener" else "E · RNNoise")
                   }
                 }
+                result.dpdfnet?.let {
+                  OutlinedButton(onClick = { playBytes("dpdfnet", it.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
+                    Text(if (playing == "dpdfnet") "Detener" else "F · DPDFNet")
+                  }
+                }
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { showReport = true }) { Text("Informe técnico") }
@@ -781,10 +832,14 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
               Text("4 · Guardar", style = MaterialTheme.typography.titleSmall)
               Text(
-                if (analysis?.referenceFromRnnoise == true)
-                  "Se guarda la variante «Referencia»: con RNNoise y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
-                else
-                  "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise para que salga limpia.",
+                when (analysis?.referenceDenoiser) {
+                  ReferenceDenoiser.DPDFNET ->
+                    "Se guarda la variante «Referencia»: con DPDFNet y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
+                  ReferenceDenoiser.RNNOISE ->
+                    "Se guarda la variante «Referencia»: con RNNoise y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
+                  else ->
+                    "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise o DPDFNet para que salga limpia."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -1058,7 +1113,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               "1. Abre «Tomas» y lee el guion por defecto (o edítalo); el contador te dice si durará 5-12 s. Graba en silencio y sin saturar.",
               "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
               "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
-              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C limpia / D con RNNoise con auriculares.",
+              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares.",
               "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
               "6. Guarda con nombre, etiquetas y notas; márcala como predeterminada o expórtala a WAV.",
               "7. En «Texto a voz», usa esa voz guardada y escribe el texto allí (además del refuerzo local).",
@@ -1069,7 +1124,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               "Importa WAV, MP3, M4A, OGG o FLAC: los comprimidos se convierten a WAV PCM16 mono 24 kHz con los códecs del sistema (sin librerías nuevas).",
               "Grabación hasta 30 s; Pocket TTS solo aprovecha 12 s de referencia.",
               "La variante «Referencia» conserva el ritmo hablado y es la que se guarda por defecto; «Limpia» acorta las pausas solo para comparar.",
-              "Es procesamiento local con DSP clásico y RNNoise opcional: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
+              "Es procesamiento local con DSP clásico, RNNoise o DPDFNet opcionales: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
+              "DPDFNet (10,5 MB) va incluido en el APK y funciona sin red; RNNoise y él limpian la misma muestra para poder compararlos.",
               "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
               "El guion de «Tomas» es solo referencia para leer: no genera voz. Voice Studio no hace clonación ni conversión de timbre.",
               "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta (el guion sí se guarda).",
@@ -1162,13 +1218,19 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+  title: String,
+  detail: String,
+  checked: Boolean,
+  enabled: Boolean = true,
+  onChange: (Boolean) -> Unit,
+) {
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) {
       Text(title, style = MaterialTheme.typography.titleSmall)
       Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     }
-    Switch(checked = checked, onCheckedChange = onChange)
+    Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
   }
 }
 

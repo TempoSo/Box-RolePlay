@@ -1,9 +1,9 @@
-# Plan de pruebas — Box RolePlay (rama `fase1-rendimiento`)
+# Plan de pruebas — Box RolePlay (rama `desarrollo`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-12-03 (Parakeet TDT 0.6B v3 como tercer motor) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-07 (revisión de documentación; último cambio de código probado: 2026-12-03, Parakeet TDT 0.6B v3 como tercer motor) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
-**Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.0.12 (26)
+**Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.1.0 (100)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
 **Modelo principal:** gemma-4-E4B-it-qat-q4_0-heretic-Q4_0_PURE.gguf · mmproj BF16 · contexto 2048
 
@@ -53,7 +53,14 @@
 - [ ] **En vivo (Whisper)**: elegir «Whisper por turnos» en «Modelos», volver a «En vivo», hablar y callar; tarda un poco y aparece el texto completo del turno.
 - [ ] **Archivo**: elegir un `.wav/.mp3/.m4a` del teléfono; muestra progreso por ventanas de 30 s y el texto se puede copiar. Sin modelo, el botón lleva a «Modelos».
 - [ ] **Descargas**: en «Modelos» se descarga un Whisper con progreso y reanudación; al terminar queda seleccionable y se puede usar en «Archivo» y en el dictado del chat.
-- [ ] **Entender audio**: con Gemma 4, «Abrir con…» lleva al chat de audio del modelo; sin modelo de audio la pestaña no existe.
+- [ ] **Entender audio (sin modelos)**: con el catálogo de audio pero ningún modelo descargado, la
+      pestaña muestra «No tienes ningún modelo con audio instalado», «Buscar modelos con audio» y la
+      lista de compatibles con «Descargar»; ningún botón abre la pantalla antigua de descarga.
+- [ ] **Entender audio (lista)**: cada modelo compatible muestra tamaño y estado; los instalados
+      tienen «Abrir» y abren el chat de audio, los no instalados tienen «Descargar» y llevan a
+      Modelos → Catálogo. Al volver tras descargar, la fila pasa a «Abrir» sin reiniciar.
+- [ ] **Entender audio (instalado)**: con Gemma 4 instalado, «Abrir» lleva al chat de audio del
+      modelo; sin ningún modelo de audio en el catálogo, la pestaña no existe.
 - [ ] **Dictado del chat en streaming**: sigue igual que antes (parciales y auto-envío) y funciona sin conexión.
 - [ ] **Dictado del chat con Whisper**: con «Whisper por turnos» elegido, el micrófono del chat graba el turno y envía al transcribirlo; sin Whisper instalado cae al streaming o al sistema.
 - [ ] **Ajustes de voz**: «Texto a voz» ya no muestra la sección de dictado; los modelos de dictado solo están en «Voz a texto → Modelos».
@@ -74,6 +81,24 @@
 - [ ] **Whisper**: en la app de transcripción, grabar más de 30 s corta solo, transcribe y avisa; español e inglés sin tocar el idioma.
 
 ---
+
+## 🚧 Pendiente — Voice Studio: DPDFNet y referencia por defecto (código 2026-12-07)
+
+- [ ] **Vista por defecto**: grabar o importar una toma, analizar y comprobar que el chip
+      seleccionado es **«Referencia»** (no RNNoise ni Limpia) y que el informe y la duración son
+      los de la toma completa con pausas naturales.
+- [ ] **Variante DPDFNet**: en «3 · Comparación» deben aparecer el chip «DPDFNet» y el botón
+      «F · DPDFNet». Escuchar C Referencia, E RNNoise y F DPDFNet con auriculares: DPDFNet debe
+      conservar más agudos y un suelo bajo, sin el oscurecimiento de RNNoise.
+- [ ] **Referencia con DPDFNet**: activar «Usar DPDFNet en la referencia» en la mesa de efectos,
+      volver a analizar y guardar la voz. El paso 4 debe decir que se guarda con DPDFNet.
+- [ ] **Extremo a extremo**: con esa voz, generar el mismo texto en «Texto a voz» y comparar el
+      WAV exportado con el demo web (`pocket-tts-web.wav`) y con la referencia guardada; anotar
+      pico, RMS, suelo y bandas 4,8–7,5 kHz.
+- [ ] **Sin librería**: si el AAR no trae DPDFNet, el interruptor aparece deshabilitado con el
+      aviso y RNNoise sigue funcionando; el análisis no debe romperse.
+- [ ] **Rendimiento**: DPDFNet no debe añadir más que unos segundos al análisis ni disparar la
+      memoria con un GGUF grande cargado.
 
 ## 🚧 Pendiente — App Modelos unificada (rama `modelos-unificados`, APK 2026-12-01)
 

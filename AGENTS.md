@@ -7,7 +7,7 @@ Proyecto: **Nexo** (antes Box RolePlay) — fork de [Box](https://github.com/jeg
 1. **Registro de cambios:** tras cualquier cambio de código o documentación, añade una entrada **arriba** en [`analisis/CAMBIOS.md`](analisis/CAMBIOS.md) con: fecha, qué se cambió, **rutas exactas de los archivos** y motivo. No borres entradas antiguas.
 2. **Idioma:** commits, comentarios nuevos y documentación en **español**.
 3. **No tocar sin preguntar:** `analisis/PRUEBAS.md` (checklist del humano) y los submódulos (`Android/src/llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`).
-4. **Realidad primero:** antes de documentar una función, verifica que existe en el código. La base es Box 1.0.1 — las funciones de Box 3.x (Box Assist, Nano Hub, upscale, MCP, etc.) **no están aquí** aunque aparezcan en históricos upstream.
+4. **Realidad primero:** antes de documentar una función, verifica que existe en el código. La base es Box 1.0.12 (`8d6503a8`) — las funciones de Box 3.x (Box Assist, Nano Hub, upscale, MCP, etc.) **no están aquí** aunque aparezcan en históricos upstream.
 
 ## Documentos vivos (leer al empezar una sesión)
 
@@ -24,8 +24,8 @@ Proyecto: **Nexo** (antes Box RolePlay) — fork de [Box](https://github.com/jeg
 ## Compilación
 
 ```bash
-git clone --recurse-submodules -b main https://github.com/TempoSo/Box-RolePlay.git
-cd Box-RolePlay/Android && ./gradlew :app:assembleDebug
+git clone --recurse-submodules -b desarrollo https://github.com/TempoSo/Box-RolePlay.git
+cd Box-RolePlay/Android/src && ./gradlew :app:assembleDebug
 ```
 
 Si falla por sherpa-onnx: el AAR va en `Android/src/app/libs/sherpa-onnx.aar` (ver `Android/src/app/libs/LEEME.txt`).

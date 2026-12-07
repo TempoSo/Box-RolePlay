@@ -25,7 +25,7 @@
 
 Los modelos corren en el dispositivo (LiteRT y llama.cpp con GGUF): puedes interpretar personajes, montar escenas con varios personajes y mantener memoria a largo plazo sin cuentas, sin suscripciones y sin conexión.
 
-> **Estado actual:** rama principal `main`, con la tienda, el chat, la memoria por turno y Kokoro en español ya integrados. El checklist de dispositivo está en [`analisis/PRUEBAS.md`](analisis/PRUEBAS.md) y el plan priorizado en [`analisis/PLAN_PRUEBAS.md`](analisis/PLAN_PRUEBAS.md). Kokoro en español está validado en móvil; la recuperación de memoria y los botones nuevos del chat siguen pendientes de validación física.
+> **Estado actual:** `desarrollo` es la rama de trabajo; `main` solo recibe lo validado en dispositivo. Ya están integrados la tienda, el chat con acciones por mensaje, la memoria por turno con recuperación y grafo, Kokoro en español, Voice Studio, la app Modelos unificada y el dictado local (Kroko, Whisper y Parakeet). Lo que queda por validar en el Xiaomi está en [`analisis/PLAN_PRUEBAS.md`](analisis/PLAN_PRUEBAS.md) (fase de voz a texto y app Modelos) y el único bug abierto en [`analisis/BUGS.md`](analisis/BUGS.md) (BUG-046). El checklist original completo sigue en [`analisis/PRUEBAS.md`](analisis/PRUEBAS.md).
 
 ---
 
@@ -101,7 +101,7 @@ Todo lo demás —personajes, escenas, memoria, TTS, descargas de Hugging Face, 
 - [x] Fases 6 y A–E2 — pulido, inicio nuevo, ficha de personaje, apps, escenas, cajón lateral y memoria en dos niveles
 - [x] Tienda con paginación y aleatorio; acciones de chat; memoria por turno con scoring y trazabilidad
 - [x] Kokoro en español con fonemización propia (validado en dispositivo)
-- [ ] **Voice Studio**: importar mp3/m4a, remuestreo, recorte con forma de onda y comparación A/B antes de clonar
+- [x] **Voice Studio**: importar MP3/M4A/OGG/FLAC, remuestreo, recorte con forma de onda, cadena de FX y comparación A/B antes de clonar
 - [ ] Ajustes de recuperación de memoria en la UI (hoy existen con valores por defecto)
 - [ ] Memoria semántica (embeddings locales) y absorción en segundo plano
 
@@ -111,7 +111,7 @@ Todo lo demás —personajes, escenas, memoria, TTS, descargas de Hugging Face, 
 
 ```bash
 git clone --recurse-submodules https://github.com/TempoSo/Box-RolePlay.git
-cd Box-RolePlay/Android
+cd Box-RolePlay/Android/src
 ./gradlew :app:assembleDebug
 ```
 
@@ -119,7 +119,7 @@ cd Box-RolePlay/Android
 >
 > Si falla por sherpa-onnx, el AAR va en `Android/src/app/libs/sherpa-onnx.aar` (ver `Android/src/app/libs/LEEME.txt`).
 
-También puedes abrir `Android/` en Android Studio y ejecutar en un dispositivo físico (recomendado; el emulador no tiene aceleración NPU/GPU fiable).
+También puedes abrir `Android/src/` en Android Studio y ejecutar en un dispositivo físico (recomendado; el emulador no tiene aceleración NPU/GPU fiable).
 
 ### Requisitos
 

@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -58,8 +59,13 @@ import com.google.ai.edge.gallery.asr.SttModels
 import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
 import com.google.ai.edge.gallery.asr.WhisperTranscriber
 import com.google.ai.edge.gallery.data.BuiltInTaskId
+import com.google.ai.edge.gallery.data.Model
+import com.google.ai.edge.gallery.data.ModelDownloadStatus
+import com.google.ai.edge.gallery.data.ModelDownloadStatusType
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import java.io.File
 import kotlinx.coroutines.launch
 
 private const val TAB_LIVE = 0
@@ -77,6 +83,7 @@ fun SttAppScreen(
   modelManagerViewModel: ModelManagerViewModel,
   onBack: () -> Unit,
   onOpenAudioChat: (String) -> Unit,
+  onOpenModels: () -> Unit,
 ) {
   val uiState by modelManagerViewModel.uiState.collectAsState()
   val whisperTask = modelManagerViewModel.getTaskById(BuiltInTaskId.WHISPER)
@@ -86,8 +93,7 @@ fun SttAppScreen(
       .getTaskById(BuiltInTaskId.LLM_ASK_AUDIO)
       ?.models
       ?.filter { it.llmSupportAudio }
-      ?.map { it.name }
-      ?.distinct()
+      ?.distinctBy { it.name }
       .orEmpty()
 
   val tabs =
@@ -114,7 +120,13 @@ fun SttAppScreen(
       when (tab) {
         TAB_LIVE -> LiveDictationTab()
         TAB_FILE -> FileTranscriptionTab(whisperTask = whisperTask, onOpenSettings = { tab = TAB_MODELS })
-        TAB_AUDIO -> AudioUnderstandingTab(audioModels = audioModels, onOpen = onOpenAudioChat)
+        TAB_AUDIO ->
+          AudioUnderstandingTab(
+            audioModels = audioModels,
+            statuses = uiState.modelDownloadStatus,
+            onOpen = onOpenAudioChat,
+            onDownload = onOpenModels,
+          )
         else ->
           Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -476,7 +488,17 @@ private fun FileTranscriptionTab(
 }
 
 @Composable
-private fun AudioUnderstandingTab(audioModels: List<String>, onOpen: (String) -> Unit) {
+private fun AudioUnderstandingTab(
+  audioModels: List<Model>,
+  statuses: Map<String, ModelDownloadStatus>,
+  onOpen: (String) -> Unit,
+  onDownload: () -> Unit,
+) {
+  val context = LocalContext.current
+  fun instalado(model: Model): Boolean =
+    statuses[model.name]?.status == ModelDownloadStatusType.SUCCEEDED &&
+      File(model.getPath(context)).exists()
+  val instalados = audioModels.filter { instalado(it) }
   Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -487,20 +509,63 @@ private fun AudioUnderstandingTab(audioModels: List<String>, onOpen: (String) ->
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Text("Modelos con audio disponibles", style = MaterialTheme.typography.titleSmall)
-    audioModels.forEach { nombre ->
-      OutlinedButton(
-        onClick = { onOpen(nombre) },
-        modifier = Modifier.fillMaxWidth().height(52.dp),
-      ) {
-        Text("Abrir con $nombre")
+    if (instalados.isEmpty()) {
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("No tienes ningún modelo con audio instalado", style = MaterialTheme.typography.titleSmall)
+          Text(
+            "Instala un modelo compatible para preguntar sobre una grabación o un archivo. " +
+              "Ocupan varios GB y se descargan desde Modelos → Catálogo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
+            Text("Buscar modelos con audio")
+          }
+        }
+      }
+    }
+    Text("Modelos compatibles (${audioModels.size})", style = MaterialTheme.typography.titleSmall)
+    audioModels.forEach { model ->
+      val listo = instalado(model)
+      Card(Modifier.fillMaxWidth()) {
+        Row(
+          Modifier.fillMaxWidth().padding(14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(Modifier.weight(1f)) {
+            Text(model.displayName.ifBlank { model.name }, style = MaterialTheme.typography.titleSmall)
+            Text(
+              buildString {
+                if (model.sizeInBytes > 0) append(DownloadLinkFormat.size(model.sizeInBytes)).append(" · ")
+                append("LiteRT-LM · audio")
+                if (listo) append(" · instalado")
+              },
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          if (listo) {
+            OutlinedButton(onClick = { onOpen(model.name) }) { Text("Abrir") }
+          } else {
+            OutlinedButton(onClick = onDownload) { Text("Descargar") }
+          }
+        }
       }
     }
     Text(
-      "El chat abre con el selector de audio: puedes grabar desde el micrófono o elegir un archivo.",
+      "Al terminar una descarga, vuelve a esta pestaña: el modelo aparecerá como «Abrir».",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (instalados.isNotEmpty()) {
+      Text(
+        "El chat abre con el selector de audio: puedes grabar desde el micrófono o elegir un archivo.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
   }
 }
 

@@ -25,7 +25,7 @@
 
 Models run on the device (LiteRT and llama.cpp with GGUF), so you can roleplay characters, run multi-character scenes and keep long-term memory without accounts, subscriptions or a network connection.
 
-> **Current state:** the main branch is `main`, with the character store, chat, per-turn memory and Spanish Kokoro already integrated. The on-device checklist lives in [`analisis/PRUEBAS.md`](analisis/PRUEBAS.md) and the prioritized plan in [`analisis/PLAN_PRUEBAS.md`](analisis/PLAN_PRUEBAS.md). Spanish Kokoro has been validated on a phone; memory retrieval and the new chat actions are still awaiting physical validation.
+> **Current state:** `desarrollo` is the working branch; `main` only receives what has been validated on a device. The store, chat with per-message actions, per-turn memory with retrieval and graph, Spanish Kokoro, Voice Studio, the unified Models app and local dictation (Kroko, Whisper and Parakeet) are integrated. What still needs validation on the Xiaomi is listed in [`analisis/PLAN_PRUEBAS.md`](analisis/PLAN_PRUEBAS.md) (voice-to-text phase and Models app) and the only open bug in [`analisis/BUGS.md`](analisis/BUGS.md) (BUG-046). The full original checklist remains in [`analisis/PRUEBAS.md`](analisis/PRUEBAS.md).
 
 ---
 
@@ -101,7 +101,7 @@ Everything else —characters, scenes, memory, TTS, Hugging Face downloads, save
 - [x] Phases 6 and A–E2 — polish, new home screen, character sheet, apps, scenes, drawer and two-level memory
 - [x] Store with pagination and random pick; chat actions; per-turn memory with scoring and tracing
 - [x] Spanish Kokoro with custom phonemization (validated on device)
-- [ ] **Voice Studio**: import mp3/m4a, resampling, waveform trimming and A/B comparison before cloning
+- [x] **Voice Studio**: import MP3/M4A/OGG/FLAC, resampling, waveform trimming, FX chain and A/B comparison before cloning
 - [ ] Memory retrieval settings in the UI (they currently exist with defaults only)
 - [ ] Semantic memory (local embeddings) and background absorption
 
@@ -111,7 +111,7 @@ Everything else —characters, scenes, memory, TTS, Hugging Face downloads, save
 
 ```bash
 git clone --recurse-submodules https://github.com/TempoSo/Box-RolePlay.git
-cd Box-RolePlay/Android
+cd Box-RolePlay/Android/src
 ./gradlew :app:assembleDebug
 ```
 
@@ -119,7 +119,7 @@ cd Box-RolePlay/Android
 >
 > If it fails because of sherpa-onnx, the AAR goes in `Android/src/app/libs/sherpa-onnx.aar` (see `Android/src/app/libs/LEEME.txt`, in Spanish).
 
-You can also open `Android/` in Android Studio and run on a physical device (recommended; the emulator lacks reliable NPU/GPU acceleration).
+You can also open `Android/src/` in Android Studio and run on a physical device (recommended; the emulator lacks reliable NPU/GPU acceleration).
 
 ### Requirements
 

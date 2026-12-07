@@ -17,7 +17,7 @@
 ## 🧭 Contexto del proyecto (léeme antes de tocar nada)
 
 - **Qué es:** fork de [Box](https://github.com/jegly/Box) de jegly (que deriva de Google AI Edge Gallery) reorientado a **roleplay con IA 100 % local** (personajes, escenas multipersonaje, memoria a largo plazo, TTS por personaje).
-- **Base del fork: Box 1.0.1.** El README upstream que venía en el repo era el de la 3.5.7: sus funciones posteriores (Box Assist, Nano Hub, upscale, música, Bonsai/FLUX, MCP…) **NO están en este código**.
+- **Base del fork: Box 1.0.12** (commit `8d6503a8`). El README upstream que venía en el repo era el de la 3.5.7: sus funciones posteriores (Box Assist, Nano Hub, upscale, música, Bonsai/FLUX, MCP…) **NO están en este código**.
 - **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase. La antigua `modelos-unificados` ya se fusionó en `desarrollo` y se borró (2026-12-02).
 - **Nombre de la app:** "Nexo" (antes "Box RolePlay"); se instala con el paquete `com.temposo.nexo`. El código Java sigue bajo `com.box.gallery` / `com.google.ai.edge.gallery` (no se renombran paquetes fuente), pero la identidad visible y el `applicationId` son propios.
 - **Convenciones:** commits y documentación en **español**, sin tildes en muchos commits históricos. Los submódulos (`llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`) son obligatorios al clonar.
@@ -41,6 +41,41 @@
 ---
 
 ## 📝 Registro
+
+### 2026-12-07 — Voice Studio con DPDFNet, lista de «Entender audio» y ojos del agente aislados
+
+- **Rama**: `desarrollo`.
+- **Qué (Voice Studio)**:
+  - **DPDFNet como tercera limpieza**: nuevo `tts/VoiceDpdfNet.kt` que usa `OfflineSpeechDenoiser` del AAR de sherpa-onnx por reflexión (CPU, 48 kHz) y devuelve la señal a la tasa de entrada con límite de banda para no introducir aliasing. Es una alternativa a RNNoise que conserva mejor los agudos; si falla, devuelve la señal original y RNNoise sigue disponible.
+  - **Modelo empaquetado**: `dpdfnet2_48khz_hr.onnx` (10.493.337 B, MD5 `96d220505eacddf974f245111d9e4dfe`, Apache-2.0, Ceva-IP/DPDFNet vía sherpa-onnx) en `assets/tts/dpdfnet/`, así que la limpieza funciona sin red ni descargas. Se copia a `filesDir` la primera vez.
+  - **Comparación**: se calculan RNNoise y DPDFNet cuando están disponibles; abajo aparecen «E · RNNoise» y «F · DPDFNet» junto a A/B/C/D. El chip «DPDFNet» lleva al informe de esa variante.
+  - **Referencia por defecto**: tras analizar, la vista seleccionada pasa a ser **«Referencia»** (antes saltaba a RNNoise o Limpia). Es la toma completa con pausas naturales y la que guarda `saveVoice()`, que es lo que clona Pocket TTS.
+  - **Ajuste**: nuevo interruptor «Usar DPDFNet en la referencia»; decide qué limpieza se guarda, mientras la comparación muestra las dos. Si el AAR no trae el denoiser, el interruptor queda deshabilitado y se avisa.
+- **Qué («Entender audio» de Voz a texto)**:
+  - La pestaña deja de pintar un botón por modelo de catálogo que llevaba a la pantalla vieja de descarga. Ahora **lista los modelos compatibles** (`llmSupportAudio`) con su tamaño y estado: si el archivo existe y la descarga terminó, el botón es **«Abrir»**; si no, **«Descargar»**, que lleva a **Modelos → Catálogo**.
+  - Si no hay ninguno instalado, aparece un estado vacío con «Buscar modelos con audio» y la lista debajo; al volver de Modelos, el estado se recalcula solo desde `modelDownloadStatus` y el archivo en disco.
+  - La pestaña sigue apareciendo solo si el catálogo tiene al menos un modelo con audio; con ninguno, no existe.
+- **Qué (herramientas del agente)**:
+  - Copia aislada de los «ojos» en `tools/eyes.py` + `tools/README.md`, con `TESSERACT_HOME`/`tesseract` del `PATH` y la misma API (`shot`, `ocr`, `find`, `tap`, `wait`, `ui`, `uitap`…). No se toca la copia de NeuroMix.
+- **Entorno Linux (solo local, no va al repo)**: `Android/src/local.properties` apunta a `$HOME/Android/Sdk`; instalados `platforms;android-37.0` y `build-tools;37.0.0` (canal 3), `ndk;27.2.12479018` y `cmake;3.22.1`. El `gradlew` copiado desde Windows tenía CRLF y se normalizó a LF para poder ejecutarlo.
+- **Archivos nuevos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceDpdfNet.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceDpdfNetTest.kt`, `Android/src/app/src/main/assets/tts/dpdfnet/dpdfnet2_48khz_hr.onnx`, `Android/src/app/src/main/assets/tts/dpdfnet/LEEME.txt`, `tools/eyes.py`, `tools/README.md`.
+- **Archivos modificados**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt` (variante DPDFNet, vista por defecto, interruptor y textos), `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLabSettings.kt` (`dpdfnet_reference`), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt` (lista de «Entender audio» con estados), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt` (abre Modelos → Catálogo), `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`, `analisis/TRASPASO_LINUX.md`.
+- **Por qué**: el usuario pidió añadir DPDFNet al punto 3 de Voice Studio y dejar «Referencia» como vista predeterminada, porque es la que se guarda y la que clona Pocket TTS. DPDFNet ataca el techo de BUG-047 (RNNoise oscurece la voz) sin añadir librerías nativas ni descargas. En «Entender audio», los botones de modelos sin descargar abrían la pantalla antigua de descarga; la lista con estados explica qué falta y manda a Modelos, que es donde se gestionan las descargas.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**67 suites, 424 pruebas, 0 fallos**, incluidas las 4 nuevas de `VoiceDpdfNetTest`). APK release arm64 generado en `Android/src/app/build/intermediates/apk/release/app-release.apk` (**542.341.961 B**, MD5 `0ef6b137792b03c10e29eaf7b3e4cfb4`, solo `arm64-v8a`, sin `testOnly`, con el ONNX dentro) y subido a https://gofile.io/d/ZjwQJca7. **Firma nueva**: esta máquina no tenía el `debug.keystore` original; el APK lleva otra clave, así que para instalarlo sobre la app actual hay que desinstalar antes (el usuario aceptó porque son pruebas). Pendiente de probar en el Xiaomi según `analisis/PLAN_PRUEBAS.md`.
+
+### 2026-12-07 — Limpieza de documentación: versión base, rutas de compilación y estado real
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Versión base**: se corrige «Box 1.0.1» por **Box 1.0.12** (`8d6503a8`) en `AGENTS.md` y en el contexto de este archivo. El resto de documentos ya decían 1.0.12.
+  - **Rutas de compilación**: el proyecto Gradle está en `Android/src/`, no en `Android/`. Se corrigen los comandos de clonado/compilación en `AGENTS.md`, `README.md`, `README_EN.md` y `Android/README.md`, y la carpeta que se abre en Android Studio (`Android/src/`). En `Android/README.md` el clonado apuntaba además a la rama borrada `fase1-rendimiento`; ahora a `desarrollo`.
+  - **Traspaso Linux**: `analisis/TRASPASO_LINUX.md` pasa a reflejar el HEAD real (`0297e54`, 2026-12-07) en la cabecera, la tabla de artefactos y la comprobación `git log -1`.
+  - **Plan de pruebas**: `analisis/PLAN_PRUEBAS.md` deja de citar la rama `fase1-rendimiento` y la versión antigua «app v1.0.12 (26)»; ahora dice `desarrollo` y **v1.1.0 (100)**. Se anota que la revisión de hoy es solo documental.
+  - **BUGS.md**: se elimina el bloque duplicado «BUG-047 (histórico de diagnóstico…)» que seguía bajo P2 aunque el bug estaba cerrado; su texto íntegro ya vive en `BUGS_CERRADOS.md#bug-047`.
+  - **README (ES/EN)**: el estado actual ya no dice que la rama principal sea `main`: `desarrollo` es la rama de trabajo y `main` solo recibe lo validado. Se actualiza lo que está integrado (Voice Studio, app Modelos, dictado local) y lo pendiente (fase de voz a texto, app Modelos y BUG-046). En el roadmap, Voice Studio pasa a hecho con su alcance real (MP3/M4A/OGG/FLAC, recorte con onda, FX y A/B).
+- **Por qué**: al revisar el proyecto se detectaron datos desfasados que podían llevar a un agente o a una persona nueva a compilar en la carpeta equivocada, a dudar de la versión base o a creer que un bug cerrado seguía abierto. Todo son documentos; no se ha tocado código, `analisis/PRUEBAS.md` ni los submódulos.
+- **Archivos exactos**: `AGENTS.md`, `README.md`, `README_EN.md`, `Android/README.md`, `analisis/CAMBIOS.md`, `analisis/TRASPASO_LINUX.md`, `analisis/PLAN_PRUEBAS.md`, `analisis/BUGS.md`.
+- **Verificación**: revisión de `git diff` limitada a esos ocho archivos; sin compilación ni tests (cambio solo de documentación). Los comandos de compilación corregidos coinciden con `analisis/TRASPASO_LINUX.md` §3–§4 y con el árbol real (`Android/src/gradlew`).
 
 ### 2026-12-04 — Documento de traspaso a Linux
 

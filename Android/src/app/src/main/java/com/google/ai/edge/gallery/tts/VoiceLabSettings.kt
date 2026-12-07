@@ -6,6 +6,11 @@ import android.content.Context
 data class VoiceLabConfig(
   /** RNNoise se aplica a la referencia guardada, no solo a la variante de comparación. */
   val rnnoise: Boolean = true,
+  /**
+   * Limpia la «Referencia» que se guarda con DPDFNet en lugar de RNNoise. La comparación muestra
+   * siempre DPDFNet cuando el modelo está disponible, para poder escuchar las dos.
+   */
+  val dpdfnetReference: Boolean = false,
   /** El limpiador ya fija el nivel de la voz; este refuerzo queda desactivado por defecto. */
   val normalize: Boolean = false,
   /** Pico del refuerzo opcional: 0,55 deja margen para no clonar una voz casi saturada. */
@@ -25,6 +30,7 @@ data class VoiceLabConfig(
 object VoiceLabSettings {
   private const val PREFS = "voice_lab"
   private const val K_RNNOISE = "rnnoise"
+  private const val K_DPDFNET = "dpdfnet_reference"
   private const val K_NORMALIZE = "normalize"
   private const val K_PEAK = "target_peak"
   private const val K_MAX = "max_seconds"
@@ -49,6 +55,7 @@ object VoiceLabSettings {
     val migrated = p.getBoolean(K_LEVEL_FIX, false)
     return VoiceLabConfig(
       rnnoise = p.getBoolean(K_RNNOISE, true),
+      dpdfnetReference = p.getBoolean(K_DPDFNET, false),
       normalize = if (migrated) p.getBoolean(K_NORMALIZE, false) else false,
       targetPeak = if (migrated) p.getFloat(K_PEAK, 0.55f) else 0.55f,
       maxSeconds = p.getFloat(K_MAX, 12f),
@@ -73,6 +80,7 @@ object VoiceLabSettings {
   fun save(context: Context, config: VoiceLabConfig) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
       putBoolean(K_RNNOISE, config.rnnoise)
+      putBoolean(K_DPDFNET, config.dpdfnetReference)
       putBoolean(K_NORMALIZE, config.normalize)
       putFloat(K_PEAK, config.targetPeak)
       putFloat(K_MAX, config.maxSeconds)

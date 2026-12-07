@@ -23,8 +23,8 @@ Android/
 
 ```bash
 # Desde la raíz del repositorio (los submódulos son obligatorios)
-git clone --recurse-submodules -b fase1-rendimiento https://github.com/TempoSo/Box-RolePlay.git
-cd Box-RolePlay/Android
+git clone --recurse-submodules -b desarrollo https://github.com/TempoSo/Box-RolePlay.git
+cd Box-RolePlay/Android/src
 
 # Debug
 ./gradlew :app:assembleDebug
@@ -35,9 +35,9 @@ cd Box-RolePlay/Android
 
 La primera compilación construye las librerías nativas desde el código de los submódulos: cuenta con **15–25 minutos**.
 
-También puedes abrir esta carpeta (`Android/`) en **Android Studio** y ejecutar directamente sobre un dispositivo físico.
+También puedes abrir esta carpeta (`Android/src/`) en **Android Studio** y ejecutar directamente sobre un dispositivo físico.
 
-> **Nota (Pocket TTS):** si la compilación falla por sherpa-onnx, coloca el AAR en `app/libs/sherpa-onnx.aar` (ver `app/libs/LEEME.txt`).
+> **Nota (Pocket TTS):** si la compilación falla por sherpa-onnx, coloca el AAR en `Android/src/app/libs/sherpa-onnx.aar` (ver `Android/src/app/libs/LEEME.txt`).
 
 ## Requisitos
 

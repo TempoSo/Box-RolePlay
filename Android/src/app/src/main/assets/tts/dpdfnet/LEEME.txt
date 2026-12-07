@@ -1,0 +1,18 @@
+DPDFNet2 48 kHz (high resolution) — modelo de supresión de ruido para Voice Studio
+=================================================================================
+
+Archivo: dpdfnet2_48khz_hr.onnx
+Tamaño: 10.493.337 bytes
+MD5: 96d220505eacddf974f245111d9e4dfe
+Origen: Ceva-IP/DPDFNet (https://github.com/ceva-ip/DPDFNet)
+        Export ONNX publicado por k2-fsa/sherpa-onnx:
+        https://huggingface.co/Ceva-IP/DPDFNet/resolve/main/onnx/dpdfnet2_48khz_hr.onnx
+        Release: https://github.com/k2-fsa/sherpa-onnx/releases/tag/speech-enhancement-models
+Licencia: Apache-2.0 (proyecto DPDFNet). Atribución a Daniel Rika, Nino Sapir e Ido Gus.
+
+Se usa desde `tts/VoiceDpdfNet.kt` con `OfflineSpeechDenoiser` del AAR de sherpa-onnx, en CPU.
+El modelo se empaqueta en el APK para que la limpieza de la referencia funcione sin red ni
+descargas. Es una alternativa a RNNoise: suele conservar mejor los agudos y el suelo de ruido.
+
+No se usa para dictado en vivo ni para generar voz: solo para preparar la muestra que clona
+Pocket TTS y para la comparación A/B de Voice Studio.

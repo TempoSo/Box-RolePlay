@@ -396,6 +396,7 @@ fun GalleryNavHost(
             "$ROUTE_MODEL/${BuiltInTaskId.LLM_ASK_AUDIO}/$modelName?autoResume=false"
           )
         },
+        onOpenModels = { navController.navigate(modelsRoute(tab = MODELS_TAB_CATALOG)) },
       )
     }
 
