@@ -97,9 +97,9 @@ object SttModels {
       .apply()
   }
 
-  /** Modelos Whisper de la tarea, con su tamaño y si el archivo ya está en el teléfono. */
+  /** Modelos Whisper de la tarea (o del catálogo si no hay tarea), con tamaño y si están instalados. */
   fun whisperModels(context: Context, task: Task?): List<SttWhisperModel> =
-    task?.models.orEmpty().distinctBy { it.name }.map { model ->
+    (task?.models ?: WhisperCatalog.models).distinctBy { it.name }.map { model ->
       SttWhisperModel(
         model = model,
         label = model.name,

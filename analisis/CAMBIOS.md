@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — «En vivo» con Whisper y catálogo nuevo de Whisper
+
+- **Rama**: `desarrollo`.
+- **Síntoma (capturas del 2026-12-07, OCR con `tools/eyes.py`)**: con el motor «Whisper por turnos» seleccionado y Whisper Small instalado, la pestaña **«En vivo»** decía «No hay modelo de dictado listo. Descárgalo en la pestaña «Modelos»»; «Archivo» sí transcribía. Kroko y Parakeet funcionaban en «En vivo».
+- **Causa**: `WhisperDictationViewModel.disponible()` e `iniciar()` llamaban a `SttModels.activeWhisper(context)` **sin la tarea**. Si no había un Whisper marcado a mano con el radio de «Modelos», `whisperModels(context, null)` devolvía una lista vacía y no encontraba el `.bin` instalado. «Archivo» no fallaba porque recibe `whisperTask` y resuelve los modelos desde la tarea. El mismo fallo afectaba al micrófono manos libres del chat (`HandsFreeButton`).
+- **Fix**: nuevo [`asr/WhisperCatalog.kt`](../../Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperCatalog.kt) como **fuente única** del catálogo. `WhisperTaskModule` construye la tarea desde él y `SttModels.whisperModels(context, task)` cae al catálogo cuando no hay tarea, así que `activeWhisper` encuentra el modelo instalado en «En vivo» y en el chat sin obligar a marcarlo antes.
+- **Catálogo actualizado** con tamaños reales de `ggerganov/whisper.cpp`: Tiny/Base/Small (English y multilingüe), **Small q5_1**, **Medium**, **Medium q5_0**, **Large v3 Turbo**, **Large v3 Turbo q5_0** y **Large v3**. Los `q5` son las versiones ligeras; los textos avisan de tamaño y velocidad en CPU.
+- **Archivos nuevos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperCatalog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/WhisperCatalogTest.kt`.
+- **Archivos modificados**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SttModels.kt` (catálogo de reserva), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/whisper/WhisperTaskModule.kt` (usa el catálogo), `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario vio que Whisper no arrancaba en «En vivo» pese a tener el modelo instalado, y pidió añadir los Whisper modernos que faltaban (Large v3 Turbo y compañía).
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**68 suites, 427 pruebas, 0 fallos**, incluidas las 3 nuevas de `WhisperCatalogTest`). Sin emulador ni dispositivo ADB conectado en esta máquina: el diagnóstico se hizo con las capturas aportadas y el OCR interno. APK release arm64 (**542.341.961 B**, MD5 `cc92d7e5d964523f4f089a6e981727ba`, solo `arm64-v8a`, sin `testOnly`) en https://gofile.io/d/hhwm4CMH; lleva la misma firma que el APK de hoy, así que se instala encima de él sin desinstalar (sobre la app antigua de Windows sí hay que desinstalar). Pendiente de probar en el Xiaomi (En vivo con Whisper, chat manos libres y descarga de los modelos nuevos).
+
 ### 2026-12-07 — Voice Studio con DPDFNet, lista de «Entender audio» y ojos del agente aislados
 
 - **Rama**: `desarrollo`.

@@ -50,7 +50,9 @@
 - [ ] **Acceso**: en Inicio hay una sola app «Voz a texto»; ya no aparecen «Transcripción» ni «Preguntar con audio».
 - [ ] **Pestañas**: abre con «En vivo», «Archivo» y «Modelos»; «Entender audio» solo aparece si hay un modelo con `llmSupportAudio` (Gemma 4) en la tarea de audio.
 - [ ] **En vivo (streaming)**: pulsar «Empezar a escuchar», ver los parciales, callar y comprobar que el turno se añade y sigue escuchando para el siguiente; «Copiar» y «Vaciar» funcionan.
-- [ ] **En vivo (Whisper)**: elegir «Whisper por turnos» en «Modelos», volver a «En vivo», hablar y callar; tarda un poco y aparece el texto completo del turno.
+- [ ] **En vivo (Whisper)**: elegir «Whisper por turnos» en «Modelos», volver a «En vivo» y hablar y callar; tarda un poco y aparece el texto completo del turno. Antes decía «No hay modelo de dictado listo» aunque Whisper Small estuviera instalado; ahora debe arrancar sin marcar el modelo a mano.
+- [ ] **Catálogo nuevo de Whisper**: en «Modelos» aparecen Whisper Small multilingüe, Small q5_1, Medium, Medium q5_0, Large v3 Turbo, Turbo q5_0 y Large v3, con su tamaño real. Descargar uno ligero (Turbo q5_0 o Medium q5_0) y comprobar que transcribe; el Large v3 solo en un móvil con RAM de sobra.
+- [ ] **Manos libres del chat con Whisper**: con Whisper instalado y elegido, el micrófono del chat transcribe el turno y envía; no debe caer al sistema ni decir que falta el modelo.
 - [ ] **Archivo**: elegir un `.wav/.mp3/.m4a` del teléfono; muestra progreso por ventanas de 30 s y el texto se puede copiar. Sin modelo, el botón lleva a «Modelos».
 - [ ] **Descargas**: en «Modelos» se descarga un Whisper con progreso y reanudación; al terminar queda seleccionable y se puede usar en «Archivo» y en el dictado del chat.
 - [ ] **Entender audio (sin modelos)**: con el catálogo de audio pero ningún modelo descargado, la

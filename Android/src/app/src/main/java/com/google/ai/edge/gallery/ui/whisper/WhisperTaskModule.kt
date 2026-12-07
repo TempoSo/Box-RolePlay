@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
+import com.google.ai.edge.gallery.asr.WhisperCatalog
 import com.google.ai.edge.gallery.customtasks.common.CustomTask
 import com.google.ai.edge.gallery.customtasks.common.CustomTaskData
 import com.google.ai.edge.gallery.data.BuiltInTaskId
@@ -21,23 +22,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-// Model URLs sourced from ggerganov/whisper.cpp on HuggingFace
-private fun whisperModel(
-    name: String,
-    modelFile: String,
-    description: String,
-    sizeInBytes: Long,
-): Model = Model(
-    name = name,
-    info = description,
-    url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$modelFile?download=true",
-    sizeInBytes = sizeInBytes,
-    downloadFileName = modelFile,
-    version = "main",
-    showBenchmarkButton = false,
-    showRunAgainButton = false,
-)
-
 class WhisperTask @Inject constructor() : CustomTask {
     override val task: Task = Task(
         id = BuiltInTaskId.WHISPER,
@@ -46,38 +30,7 @@ class WhisperTask @Inject constructor() : CustomTask {
         icon = Icons.Outlined.Mic,
         description = "On-device speech-to-text using Whisper. Fully offline — audio never leaves your device.",
         shortDescription = "On-device speech transcription",
-        models = mutableListOf(
-            whisperModel(
-                name = "Whisper Tiny (English)",
-                modelFile = "ggml-tiny.en.bin",
-                description = "Fastest, English only (~75 MB). Best for quick transcription.",
-                sizeInBytes = 75_000_000L,
-            ),
-            whisperModel(
-                name = "Whisper Tiny",
-                modelFile = "ggml-tiny.bin",
-                description = "Fast, multilingual (~75 MB).",
-                sizeInBytes = 75_000_000L,
-            ),
-            whisperModel(
-                name = "Whisper Base (English)",
-                modelFile = "ggml-base.en.bin",
-                description = "Better accuracy, English only (~142 MB).",
-                sizeInBytes = 142_000_000L,
-            ),
-            whisperModel(
-                name = "Whisper Base",
-                modelFile = "ggml-base.bin",
-                description = "Better accuracy, multilingual (~142 MB).",
-                sizeInBytes = 142_000_000L,
-            ),
-            whisperModel(
-                name = "Whisper Small (English)",
-                modelFile = "ggml-small.en.bin",
-                description = "High accuracy, English only (~466 MB).",
-                sizeInBytes = 466_000_000L,
-            ),
-        ),
+        models = WhisperCatalog.models.toMutableList(),
     )
 
     override fun initializeModelFn(
