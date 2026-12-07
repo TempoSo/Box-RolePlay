@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — La lista de Whisper solo aparece con Whisper seleccionado
+
+- **Rama**: `desarrollo`.
+- **Qué**: `SttSettingsSection.kt` envuelve el bloque «Idioma de Whisper» + «Modelos Whisper» en `if (engine == SttEngine.WHISPER)`. Con **Kroko** o **Parakeet** seleccionados, la pestaña «Modelos» ya no muestra esa lista larga; al elegir **Whisper por turnos** vuelven el idioma y los 12 modelos con sus tamaños. El interruptor «Usar el dictado local en el chat» y la descarga de Kroko/Parakeet siguen en su sección de siempre.
+- **Por qué**: pedido del usuario: la lista de Whisper solo tiene sentido cuando el motor elegido es Whisper; con los otros motores estorbaba.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**68 suites, 427 pruebas, 0 fallos**). APK release arm64 (**542.341.961 B**, MD5 `5b27ba5531a69069abc1ea9da80fd980`, sin `testOnly`) en https://gofile.io/d/C46pe3P5; misma firma que los APK de hoy, se instala encima sin desinstalar. Pendiente de probar en el Xiaomi.
+
 ### 2026-12-07 — «En vivo» con Whisper y catálogo nuevo de Whisper
 
 - **Rama**: `desarrollo`.

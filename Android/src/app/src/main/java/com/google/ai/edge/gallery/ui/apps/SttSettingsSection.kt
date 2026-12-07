@@ -90,83 +90,85 @@ fun SttSettingsSection(
       }
     }
 
-    Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
-    Text(
-      "Solo se aplica a Whisper. Parakeet detecta el idioma solo entre los 25 que entiende.",
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      SttModels.LANGUAGES.forEach { idioma ->
-        FilterChip(
-          selected = language == idioma.code,
-          onClick = {
-            language = idioma.code
-            SttModels.setLanguage(context, idioma.code)
-          },
-          label = { Text(idioma.label) },
-        )
-      }
-    }
-
-    Text("Modelos Whisper", style = MaterialTheme.typography.titleSmall)
-    if (whisperModels.isEmpty()) {
+    if (engine == SttEngine.WHISPER) {
+      Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
       Text(
-        "La tarea Whisper no está disponible en esta instalación.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-      )
-    }
-    whisperModels.forEach { m ->
-      val estado = statuses[m.model.name]
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(
-          selected = m.label == activeName,
-          enabled = m.installed,
-          onClick = {
-            SttModels.setWhisperModel(context, m.model)
-            refresh++
-          },
-        )
-        Column(Modifier.weight(1f)) {
-          Text(m.label, style = MaterialTheme.typography.bodyMedium)
-          Text(
-            "${m.sizeMb} MB" +
-              when (estado?.status) {
-                ModelDownloadStatusType.IN_PROGRESS -> " · descargando…"
-                ModelDownloadStatusType.FAILED -> " · falló la descarga"
-                else -> if (m.installed) " · instalado" else ""
-              },
-            style = MaterialTheme.typography.bodySmall,
-            color =
-              if (estado?.status == ModelDownloadStatusType.FAILED)
-                MaterialTheme.colorScheme.error
-              else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          if (estado?.status == ModelDownloadStatusType.IN_PROGRESS && estado.totalBytes > 0) {
-            val progreso = (estado.receivedBytes.toFloat() / estado.totalBytes).coerceIn(0f, 1f)
-            LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
-          }
-        }
-        if (!m.installed) {
-          val descargando =
-            estado?.status == ModelDownloadStatusType.IN_PROGRESS ||
-              estado?.status == ModelDownloadStatusType.PARTIALLY_DOWNLOADED
-          TextButton(onClick = { onDownload(m.model) }, enabled = !descargando) {
-            Text(if (descargando) "Descargando" else "Descargar")
-          }
-        }
-      }
-    }
-    if (whisperModels.none { it.installed }) {
-      Text(
-        "Sin un Whisper instalado, el motor Whisper no funciona. Los modelos son multilingües salvo " +
-          "los «English».",
+        "Solo se aplica a Whisper. Parakeet detecta el idioma solo entre los 25 que entiende.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-    }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SttModels.LANGUAGES.forEach { idioma ->
+          FilterChip(
+            selected = language == idioma.code,
+            onClick = {
+              language = idioma.code
+              SttModels.setLanguage(context, idioma.code)
+            },
+            label = { Text(idioma.label) },
+          )
+        }
+      }
 
+      Text("Modelos Whisper", style = MaterialTheme.typography.titleSmall)
+      if (whisperModels.isEmpty()) {
+        Text(
+          "La tarea Whisper no está disponible en esta instalación.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
+      whisperModels.forEach { m ->
+        val estado = statuses[m.model.name]
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          RadioButton(
+            selected = m.label == activeName,
+            enabled = m.installed,
+            onClick = {
+              SttModels.setWhisperModel(context, m.model)
+              refresh++
+            },
+          )
+          Column(Modifier.weight(1f)) {
+            Text(m.label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+              "${m.sizeMb} MB" +
+                when (estado?.status) {
+                  ModelDownloadStatusType.IN_PROGRESS -> " · descargando…"
+                  ModelDownloadStatusType.FAILED -> " · falló la descarga"
+                  else -> if (m.installed) " · instalado" else ""
+                },
+              style = MaterialTheme.typography.bodySmall,
+              color =
+                if (estado?.status == ModelDownloadStatusType.FAILED)
+                  MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (estado?.status == ModelDownloadStatusType.IN_PROGRESS && estado.totalBytes > 0) {
+              val progreso = (estado.receivedBytes.toFloat() / estado.totalBytes).coerceIn(0f, 1f)
+              LinearProgressIndicator(progress = { progreso }, modifier = Modifier.fillMaxWidth())
+            }
+          }
+          if (!m.installed) {
+            val descargando =
+              estado?.status == ModelDownloadStatusType.IN_PROGRESS ||
+                estado?.status == ModelDownloadStatusType.PARTIALLY_DOWNLOADED
+            TextButton(onClick = { onDownload(m.model) }, enabled = !descargando) {
+              Text(if (descargando) "Descargando" else "Descargar")
+            }
+          }
+        }
+      }
+      if (whisperModels.none { it.installed }) {
+        Text(
+          "Sin un Whisper instalado, el motor Whisper no funciona. Los modelos son multilingües salvo " +
+            "los «English».",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+    }
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     AsrSettingsSection()
   }
