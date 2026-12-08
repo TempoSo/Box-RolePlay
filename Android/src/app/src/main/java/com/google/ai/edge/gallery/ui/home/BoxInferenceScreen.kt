@@ -142,7 +142,6 @@ fun BoxInferenceScreen(
                 kvType = perf.kvType,
                 noMmap = perf.noMmap,
                 repack = perf.repack,
-                contextLength = perf.contextLength,
                 maxResponse = perf.maxResponse,
                 imageMaxSide = perf.imageMaxSide,
               )

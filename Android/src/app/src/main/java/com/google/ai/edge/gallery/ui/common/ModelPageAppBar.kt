@@ -213,9 +213,14 @@ fun ModelPageAppBar(
     val modelConfigs = model.configs.toMutableList()
     // El muestreo de roleplay/1 a 1 se ajusta en «Muestreo» con presets; no lo duplicamos en el
     // diálogo del chat. Accelerator y Enable thinking sí se quedan: se aplican a este chat.
+    // El contexto también se elige por modelo en «Mis modelos → Editar»; aquí solo se informa en la
+    // barra de uso, no se edita.
     if (task.id == BuiltInTaskId.LLM_CHAT) {
       modelConfigs.removeIf {
-        it.key == ConfigKeys.TOPK || it.key == ConfigKeys.TOPP || it.key == ConfigKeys.TEMPERATURE
+        it.key == ConfigKeys.TOPK ||
+          it.key == ConfigKeys.TOPP ||
+          it.key == ConfigKeys.TEMPERATURE ||
+          it.key == ConfigKeys.MAX_TOKENS
       }
     }
     if (task.id != BuiltInTaskId.LLM_TINY_GARDEN) {

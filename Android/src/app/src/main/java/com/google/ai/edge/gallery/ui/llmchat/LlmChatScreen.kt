@@ -652,8 +652,8 @@ private fun ContextWindowIndicator(model: Model, viewModel: LlmChatViewModelBase
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        if (usage.windowActive) "Contexto ${usage.percent}% · memoria deslizante activa"
-        else "Contexto ${usage.percent}%",
+        if (usage.windowActive) "Contexto: ${usage.maxTokens} tokens · memoria deslizante activa"
+        else "Contexto: ${usage.maxTokens} tokens (${usage.percent}%)",
         style = MaterialTheme.typography.labelSmall,
         color = muted,
       )

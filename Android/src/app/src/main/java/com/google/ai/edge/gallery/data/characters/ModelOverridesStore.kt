@@ -22,6 +22,8 @@ class ModelOverridesStore(context: Context) {
     val accelerator: String? = null,
     /** Motor del codificador de imagen (CPU/GPU); solo cuenta si el modelo lee fotos. */
     val visionAccelerator: String? = null,
+    /** Contexto máximo elegido en «Modelos → Editar»; `null` = recomendado por RAM/modelo. */
+    val contextTokens: Int? = null,
   ) {
     val isEmpty: Boolean
       get() =
@@ -30,7 +32,8 @@ class ModelOverridesStore(context: Context) {
           supportThinking == null &&
           supportMobileActions == null &&
           accelerator.isNullOrBlank() &&
-          visionAccelerator.isNullOrBlank()
+          visionAccelerator.isNullOrBlank() &&
+          contextTokens == null
   }
 
   fun load(modelName: String): Overrides? {
@@ -44,6 +47,8 @@ class ModelOverridesStore(context: Context) {
         accelerator = prefs.getString(key + KEY_ACCELERATOR, null)?.takeIf { it.isNotBlank() },
         visionAccelerator =
           prefs.getString(key + KEY_VISION_ACCELERATOR, null)?.takeIf { it.isNotBlank() },
+        contextTokens =
+          if (prefs.contains(key + KEY_CONTEXT)) prefs.getInt(key + KEY_CONTEXT, 0) else null,
       )
     return overrides.takeUnless { it.isEmpty }
   }
@@ -59,6 +64,8 @@ class ModelOverridesStore(context: Context) {
     else editor.putString(key + KEY_ACCELERATOR, overrides.accelerator)
     if (overrides.visionAccelerator.isNullOrBlank()) editor.remove(key + KEY_VISION_ACCELERATOR)
     else editor.putString(key + KEY_VISION_ACCELERATOR, overrides.visionAccelerator)
+    if (overrides.contextTokens == null) editor.remove(key + KEY_CONTEXT)
+    else editor.putInt(key + KEY_CONTEXT, overrides.contextTokens)
     editor.apply()
   }
 
@@ -73,6 +80,7 @@ class ModelOverridesStore(context: Context) {
       KEY_MOBILE,
       KEY_ACCELERATOR,
       KEY_VISION_ACCELERATOR,
+      KEY_CONTEXT,
     ).forEach { editor.remove(key + it) }
     editor.apply()
   }
@@ -94,5 +102,6 @@ class ModelOverridesStore(context: Context) {
     const val KEY_MOBILE = "mobile_actions"
     const val KEY_ACCELERATOR = "accelerator"
     const val KEY_VISION_ACCELERATOR = "vision_accelerator"
+    const val KEY_CONTEXT = "context_tokens"
   }
 }

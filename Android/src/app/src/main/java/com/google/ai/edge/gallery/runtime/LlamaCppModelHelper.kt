@@ -63,11 +63,13 @@ object LlamaCppModelHelper : LlmModelHelper {
         // Ajustes de rendimiento del motor (pantalla "Rendimiento"): se leen en cada carga.
         val perf = perfOverride ?: com.google.ai.edge.gallery.data.characters.EnginePerfStore(context).load()
 
-        // El tamaño del contexto es el "Max tokens" del modelo, salvo que se haya fijado otro en
-        // los ajustes de rendimiento. Antes se usaba el máximo del modelo, que en Gemma es enorme.
+        // El contexto del chat sale del modelo («Modelos → Editar»): override del usuario o el
+        // recomendado por RAM/tamaño. Solo el benchmark puede imponer otro distinto, porque mide
+        // con ajustes aislados.
+        val modelContext =
+            model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN)
         val contextSize =
-            (if (perf.contextLength > 0) perf.contextLength
-             else model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN))
+            (if (perfOverride != null && perf.contextLength > 0) perf.contextLength else modelContext)
                 .coerceAtLeast(256)
                 .toLong()
 

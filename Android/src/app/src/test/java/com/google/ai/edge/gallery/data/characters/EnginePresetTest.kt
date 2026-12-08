@@ -12,13 +12,17 @@ class EnginePresetTest {
     }
     @Test fun performanceIsSavedAndLegacyPresetsStayValid() {
         val p = EnginePreset("3", "Perf", threads = 6, nBatch = 256, nUBatch = 128, flashAttn = 2,
-            kvType = 3, noMmap = true, repack = false, contextLength = 8192, maxResponse = 512, imageMaxSide = 768)
+            kvType = 3, noMmap = true, repack = false, maxResponse = 512, imageMaxSide = 768)
         assertEquals(p, EnginePresetJson.decode(EnginePresetJson.encode(listOf(p))).first())
         val old = """[{"id":"4","name":"Viejo","model":"gemma"}]"""
         val legacy = EnginePresetJson.decode(old).first()
         assertEquals(null, legacy.threads)
         assertEquals(null, legacy.imageMaxSide)
         assertEquals(EnginePreset("4", "Viejo", "gemma"), legacy)
+        // Presets antiguos guardaban «contextLength»; ahora el contexto es del modelo y se ignora
+        // sin romper la lectura del preset.
+        val oldWithContext = """[{"id":"5","name":"Ctx","contextLength":8192}]"""
+        assertEquals(EnginePreset("5", "Ctx"), EnginePresetJson.decode(oldWithContext).first())
     }
 
     @Test fun applyingPresetOnlyOverridesSavedFields() {

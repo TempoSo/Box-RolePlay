@@ -42,6 +42,41 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Contexto por modelo: recomendado por RAM, slider 1024–10240 y texto 512–32768
+
+- **Rama**: `desarrollo`.
+- **Qué**: el contexto deja de depender del JSON del modelo, del import y de «Rendimiento del motor». Ahora es un ajuste **por modelo** en «Mis modelos → Editar»:
+  - **Slider** de 1024 a 10240 (paso 256), para el rango normal.
+  - **Campo de texto** de 512 a 32768: 0 o cualquier valor menor que 512 se corrige a **512**; cualquier valor mayor que 32768 se corrige a **32768**.
+  - **Valor inicial** = recomendado según RAM del teléfono y tamaño del modelo: 4 GB→2048, 6 GB→3072, 8 GB→4096, 12/16 GB→8192, 24 GB+→10240; un modelo de ~3,5 GB o más baja un escalón y uno de ~1,5 GB o menos sube uno.
+  - Avisos en el editor: por debajo de 2048 («olvidará rápido»), por encima del recomendado («puede cerrarse por falta de memoria»), por encima de 8192 y en 32768.
+  - En el chat ya no se edita el contexto: el diálogo «Configurations» filtra «Max tokens» además de TopK/TopP/Temperature, y la barra de uso muestra «Contexto: N tokens (X %)»; el diálogo de información mantiene usado/máximo.
+  - El import ya no pregunta «Default max tokens» (se usa 4096 hasta que se aplica el recomendado en el arranque).
+  - «Rendimiento del motor» ya no tiene «Longitud del contexto»; los presets de motor dejan de guardarla (los presets antiguos con `contextLength` se siguen leyendo y el campo se ignora).
+- **Archivos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/RecommendedContext.kt` (nuevo)
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/RecommendedContextTest.kt` (nuevo)
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ModelOverridesStore.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelImportDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/ModelAllowlist.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/runtime/LlamaCppModelHelper.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/EnginePerfSettings.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/EnginePreset.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/EnginePerfDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxInferenceScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPageAppBar.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/EnginePresetTest.kt`
+  - `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`
+- **Por qué**: el usuario quiere un único ajuste por modelo, fácil de encontrar y adaptado al móvil real. El JSON (`maxContextLength`) no refleja la RAM ni el uso; el contexto global de Rendimiento se aplicaba a todos los modelos por igual y chocaba con el «Max tokens» del modelo.
+- **Cómo se aplica**: `ModelManagerViewModel.applyModelOverrides` escribe el contexto efectivo en `configValues[MAX_TOKENS]` al arrancar y al guardar «Editar». `LlamaCppModelHelper` lo usa al cargar llama.cpp (el benchmark puede imponer otro con `perfOverride`); `ContextWindowPlanner`, `ContextUsage` y el chat leen el mismo valor. LiteRT lo usa para su ventana deslizante (el motor puede recortar por su cuenta).
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**70 suites, 444 pruebas, 0 fallos**). APK release arm64 (**542.407.497 B**, MD5 `7a26cda48fd9ea1da4d5d40f7d1a66f8`, sin `testOnly`) en https://gofile.io/d/SQuFtfEZ.
+
 ### 2026-12-08 — Chat: fuera TopK, TopP y Temperature del diálogo de configuración
 
 - **Rama**: `desarrollo`.

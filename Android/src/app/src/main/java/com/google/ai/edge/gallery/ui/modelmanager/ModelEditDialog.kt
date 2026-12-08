@@ -25,11 +25,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,13 +43,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import android.app.ActivityManager
+import android.content.Context
 import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
+import com.google.ai.edge.gallery.data.characters.RecommendedContext
 import com.google.ai.edge.gallery.engine.InferenceEngineType
+import kotlin.math.roundToInt
 
 /**
  * Diálogo «Editar» de «Mis modelos»: qué capacidades tiene el modelo (imagen, audio, pensamiento,
@@ -97,6 +106,24 @@ fun ModelEditDialog(
   }
   var accelerator by remember { mutableStateOf(currentAccelerator) }
   var visionAccelerator by remember { mutableStateOf(currentVisionAccelerator) }
+
+  // Contexto: si el usuario ya lo eligió, se respeta; si no, se propone el recomendado por RAM y
+  // tamaño del modelo. El slider solo llega a 10240, pero el texto admite hasta 32768.
+  val appContext = LocalContext.current
+  val ramGb =
+    remember {
+      val info = ActivityManager.MemoryInfo()
+      (appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager)
+        .getMemoryInfo(info)
+      (info.totalMem / (1024L * 1024L * 1024L)).toInt()
+    }
+  val recommendedContext = remember { RecommendedContext.forDevice(ramGb, model.sizeInBytes) }
+  var contextTokens by remember {
+    mutableStateOf(savedOverrides?.contextTokens ?: recommendedContext)
+  }
+  var contextText by remember { mutableStateOf(contextTokens.toString()) }
+  // Lo que se guardará de verdad: el texto puede estar a medio escribir.
+  val effectiveContext = RecommendedContext.clampText(contextTokens)
 
   Dialog(onDismissRequest = onDismiss) {
     Card(shape = RoundedCornerShape(16.dp)) {
@@ -206,6 +233,92 @@ fun ModelEditDialog(
               )
             }
           }
+
+          // Contexto: vale para GGUF y LiteRT. Es la ventana de historial y también la caché KV.
+          if (model.isLlm) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text("Contexto máximo", style = MaterialTheme.typography.titleSmall)
+                Text(
+                  "$effectiveContext tokens",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+              Slider(
+                value = RecommendedContext.sliderValue(contextTokens).toFloat(),
+                onValueChange = { raw ->
+                  val snapped = (raw / 256f).roundToInt() * 256
+                  contextTokens =
+                    snapped.coerceIn(RecommendedContext.SLIDER_MIN, RecommendedContext.SLIDER_MAX)
+                  contextText = contextTokens.toString()
+                },
+                valueRange =
+                  RecommendedContext.SLIDER_MIN.toFloat()..RecommendedContext.SLIDER_MAX.toFloat(),
+              )
+              OutlinedTextField(
+                value = contextText,
+                onValueChange = { text ->
+                  val digits = text.filter { it.isDigit() }.take(6)
+                  contextText = digits
+                  if (digits.isNotBlank()) contextTokens = digits.toIntOrNull() ?: 0
+                },
+                label = { Text("Tokens (512–32768)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+              )
+              Text(
+                "Recomendado para tu móvil ($ramGb GB): $recommendedContext",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                "Más contexto = más RAM y más lento. Menos contexto = menos historial y peor memoria.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              if (contextText.isNotBlank() && effectiveContext != contextTokens) {
+                Text(
+                  "Se guardará $effectiveContext: el mínimo es 512 y el máximo 32768.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              }
+              if (effectiveContext < 2048) {
+                Text(
+                  "Muy poco: el personaje olvidará rápido lo que pasó hace unos mensajes.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              } else if (effectiveContext > recommendedContext) {
+                Text(
+                  "Por encima de lo recomendado puede cerrarse por falta de memoria; bájalo si " +
+                    "ves cierres.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              } else if (effectiveContext > 8192) {
+                Text(
+                  "Alto: gasta bastante RAM y suele ir más lento.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              }
+              if (effectiveContext >= RecommendedContext.TEXT_MAX) {
+                Text(
+                  "Valor máximo: solo tiene sentido en modelos pequeños. Puede ir muy lento o " +
+                    "cerrarse.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.error,
+                )
+              }
+            }
+          }
         }
 
         Row(
@@ -224,6 +337,11 @@ fun ModelEditDialog(
                   supportMobileActions = supportMobileActions,
                   accelerator = if (isGguf || acceleratorOptions.size <= 1) null else accelerator,
                   visionAccelerator = if (supportImage && !isGguf) visionAccelerator else null,
+                  // Si se queda en el recomendado no se guarda: así sigue adaptándose a la RAM y
+                  // al tamaño del modelo, y editar solo las capacidades no lo congela.
+                  contextTokens =
+                    if (model.isLlm && effectiveContext != recommendedContext) effectiveContext
+                    else null,
                 )
               )
             }

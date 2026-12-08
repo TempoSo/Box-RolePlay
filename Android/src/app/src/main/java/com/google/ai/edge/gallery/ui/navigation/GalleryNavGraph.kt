@@ -645,26 +645,15 @@ fun GalleryNavHost(
           }
           ?: emptyList()
       val downloadedModels = downloadedModelObjects.map { it.name }.distinct()
-      // Contexto real de cada modelo: en GGUF manda el ajuste de Rendimiento si está fijado;
-      // en LiteRT, su "Max tokens". Así la ficha mide con el mismo número que verá el chat.
-      val perfContext =
-        com.google.ai.edge.gallery.data.characters.EnginePerfStore(
-            androidx.compose.ui.platform.LocalContext.current
-          )
-          .load()
-          .contextLength
+      // Contexto efectivo de cada modelo: el elegido en «Mis modelos → Editar» (o el recomendado
+      // por RAM/tamaño). Es el mismo número que usa el chat y el motor.
       val modelContextTokens =
         downloadedModelObjects.associate {
-          val isGguf =
-            com.google.ai.edge.gallery.engine.InferenceEngineType.fromModelPath(it.downloadFileName) ==
-              com.google.ai.edge.gallery.engine.InferenceEngineType.LLAMA_CPP
           it.name to
-            (if (isGguf && perfContext > 0) perfContext
-            else
-              it.getIntConfigValue(
-                key = com.google.ai.edge.gallery.data.ConfigKeys.MAX_TOKENS,
-                defaultValue = com.google.ai.edge.gallery.data.DEFAULT_MAX_TOKEN,
-              ))
+            it.getIntConfigValue(
+              key = com.google.ai.edge.gallery.data.ConfigKeys.MAX_TOKENS,
+              defaultValue = com.google.ai.edge.gallery.data.DEFAULT_MAX_TOKEN,
+            )
         }
       com.google.ai.edge.gallery.ui.roleplay.RoleplayScreen(
         navigateUp = { navController.navigateUp() },

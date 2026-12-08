@@ -220,25 +220,16 @@ fun convertValueToTargetType(value: Any, valueType: ValueType): Any {
 
 fun createLlmChatConfigs(
   defaultMaxToken: Int = DEFAULT_MAX_TOKEN,
-  defaultMaxContextLength: Int? = null,
   defaultTopK: Int = DEFAULT_TOPK,
   defaultTopP: Float = DEFAULT_TOPP,
   defaultTemperature: Float = DEFAULT_TEMPERATURE,
   accelerators: List<Accelerator> = DEFAULT_ACCELERATORS,
   supportThinking: Boolean = false,
 ): List<Config> {
-  var maxTokensConfig: Config =
+  // El contexto se elige en «Modelos → Editar» (por modelo, con el recomendado según RAM) y aquí
+  // solo se muestra como dato: ya no hay slider de "Max tokens" en la configuración del chat.
+  val maxTokensConfig: Config =
     LabelConfig(key = ConfigKeys.MAX_TOKENS, defaultValue = "$defaultMaxToken")
-  if (defaultMaxContextLength != null) {
-    maxTokensConfig =
-      NumberSliderConfig(
-        key = ConfigKeys.MAX_TOKENS,
-        sliderMin = 2000f,
-        sliderMax = defaultMaxContextLength.toFloat(),
-        defaultValue = defaultMaxToken.toFloat(),
-        valueType = ValueType.INT,
-      )
-  }
   val configs =
     listOf(
         maxTokensConfig,

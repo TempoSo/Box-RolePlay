@@ -72,7 +72,6 @@ import com.google.ai.edge.gallery.data.DEFAULT_TOPK
 import com.google.ai.edge.gallery.data.DEFAULT_TOPP
 import com.google.ai.edge.gallery.data.IMPORTS_DIR
 import com.google.ai.edge.gallery.data.LabelConfig
-import com.google.ai.edge.gallery.data.NumberSliderConfig
 import com.google.ai.edge.gallery.data.ValueType
 import com.google.ai.edge.gallery.data.convertValueToTargetType
 import com.google.ai.edge.gallery.engine.InferenceEngineType
@@ -111,14 +110,6 @@ private val IMPORT_CONFIGS_LLM: List<Config> =
   listOf(
     LabelConfig(key = ConfigKeys.NAME),
     LabelConfig(key = ConfigKeys.MODEL_TYPE),
-    NumberSliderConfig(
-      key = ConfigKeys.DEFAULT_MAX_TOKENS,
-      sliderMin = 256f,
-      sliderMax = 8192f,
-      // Roleplay: 2048 es el contexto básico que usan Layla y similares.
-      defaultValue = 2048f,
-      valueType = ValueType.INT,
-    ),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_IMAGE, defaultValue = false),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_AUDIO, defaultValue = false),
     BooleanSwitchConfig(key = ConfigKeys.SUPPORT_MOBILE_ACTIONS, defaultValue = false),
@@ -205,12 +196,6 @@ fun ModelImportDialog(
           Button(
             onClick = {
               val supportedAccelerators = acceleratorsFor(fileName)
-              val defaultMaxTokens =
-                convertValueToTargetType(
-                  value = values.get(ConfigKeys.DEFAULT_MAX_TOKENS.label)!!,
-                  valueType = ValueType.INT,
-                )
-                  as Int
               val supportImage =
                 convertValueToTargetType(
                   value = values.get(ConfigKeys.SUPPORT_IMAGE.label)!!,
@@ -242,7 +227,11 @@ fun ModelImportDialog(
                   .setLlmConfig(
                     LlmConfig.newBuilder()
                       .addAllCompatibleAccelerators(supportedAccelerators)
-                      .setDefaultMaxTokens(defaultMaxTokens)
+                      // El contexto se elige después en «Mis modelos → Editar»; este valor solo
+                      // rellena el modelo hasta que se aplique el recomendado por RAM/tamaño.
+                      .setDefaultMaxTokens(
+                        com.google.ai.edge.gallery.data.characters.RecommendedContext.DEFAULT
+                      )
                       .setDefaultTopk(DEFAULT_TOPK)
                       .setDefaultTopp(DEFAULT_TOPP)
                       .setDefaultTemperature(DEFAULT_TEMPERATURE)

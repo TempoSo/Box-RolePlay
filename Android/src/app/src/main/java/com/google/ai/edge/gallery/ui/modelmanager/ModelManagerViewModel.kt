@@ -16,6 +16,7 @@
 
 package com.google.ai.edge.gallery.ui.modelmanager
 
+import android.app.ActivityManager
 import android.content.Context
 import android.util.Log
 import androidx.activity.result.ActivityResult
@@ -54,6 +55,7 @@ import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.characters.EnginePresetStore
 import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
+import com.google.ai.edge.gallery.data.characters.RecommendedContext
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
 import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.data.downloads.ProjectorInfo
@@ -311,22 +313,38 @@ constructor(
    * perdería.
    */
   private fun applyModelOverrides(model: Model) {
-    val overrides = modelOverridesStore.load(model.name) ?: return
-    overrides.supportImage?.let { model.llmSupportImage = it }
-    overrides.supportAudio?.let { model.llmSupportAudio = it }
-    overrides.supportThinking?.let { model.llmSupportThinking = it }
-    overrides.supportMobileActions?.let { model.llmSupportMobileActions = it }
-    overrides.accelerator?.let { label ->
+    val overrides = modelOverridesStore.load(model.name)
+    overrides?.supportImage?.let { model.llmSupportImage = it }
+    overrides?.supportAudio?.let { model.llmSupportAudio = it }
+    overrides?.supportThinking?.let { model.llmSupportThinking = it }
+    overrides?.supportMobileActions?.let { model.llmSupportMobileActions = it }
+    overrides?.accelerator?.let { label ->
       if (model.accelerators.any { it.label == label }) {
         model.configValues = model.configValues + (ConfigKeys.ACCELERATOR.label to label)
       }
     }
     // Motor del codificador de imagen: solo CPU/GPU (es lo que admite LiteRT para visión).
-    overrides.visionAccelerator?.let { label ->
+    overrides?.visionAccelerator?.let { label ->
       if (label.equals(Accelerator.CPU.label, true) || label.equals(Accelerator.GPU.label, true)) {
         model.configValues = model.configValues + (ConfigKeys.VISION_ACCELERATOR.label to label)
       }
     }
+    // Contexto: el elegido en «Editar» o el recomendado por RAM/tamaño. Ya no se usa el máximo del
+    // JSON ni el ajuste global de Rendimiento; así descargados e importados siguen el mismo camino.
+    if (model.isLlm) {
+      val contextTokens =
+        overrides?.contextTokens ?: RecommendedContext.forDevice(deviceRamGb(), model.sizeInBytes)
+      // `llmMaxToken` es val (solo se usa al crear las configs); el valor vigente viaja en
+      // configValues, que es lo que leen el motor, el planeador y el indicador del chat.
+      model.configValues = model.configValues + (ConfigKeys.MAX_TOKENS.label to contextTokens)
+    }
+  }
+
+  /** RAM total del dispositivo en GB, para el contexto recomendado. */
+  private fun deviceRamGb(): Int {
+    val info = ActivityManager.MemoryInfo()
+    (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
+    return (info.totalMem / (1024L * 1024L * 1024L)).toInt()
   }
 
   /** Ajustes guardados de un modelo, o `null` si el usuario nunca lo ha editado. */

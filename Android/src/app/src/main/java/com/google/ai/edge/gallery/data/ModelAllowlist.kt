@@ -99,7 +99,6 @@ data class AllowedModel(
         taskTypes.contains(BuiltInTaskId.LLM_TINY_GARDEN)
     var configs: MutableList<Config> = mutableListOf()
     var llmMaxToken = 1024
-    var llmMaxContextLength: Int? = null
     var accelerators: List<Accelerator> = DEFAULT_ACCELERATORS
     var visionAccelerator: Accelerator = DEFAULT_VISION_ACCELERATOR
     var finalDescription = description
@@ -108,7 +107,6 @@ data class AllowedModel(
       val defaultTopP: Float = defaultConfig.topP ?: DEFAULT_TOPP
       val defaultTemperature: Float = defaultConfig.temperature ?: DEFAULT_TEMPERATURE
       llmMaxToken = defaultConfig.maxTokens ?: 1024
-      llmMaxContextLength = defaultConfig.maxContextLength
 
       // On Pixel 10, remap NPU → TPU (Google Tensor branding).
       var acceleratorsStr = defaultConfig.accelerators
@@ -174,7 +172,6 @@ data class AllowedModel(
               defaultTopP = defaultTopP,
               defaultTemperature = defaultTemperature,
               defaultMaxToken = llmMaxToken,
-              defaultMaxContextLength = llmMaxContextLength,
               accelerators = accelerators,
               supportThinking = llmSupportThinking == true,
             )

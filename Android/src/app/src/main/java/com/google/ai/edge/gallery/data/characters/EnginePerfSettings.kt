@@ -60,7 +60,6 @@ data class EnginePerfSettings(
       kvType = preset.kvType ?: kvType,
       noMmap = preset.noMmap ?: noMmap,
       repack = preset.repack ?: repack,
-      contextLength = preset.contextLength ?: contextLength,
       maxResponse = preset.maxResponse ?: maxResponse,
       imageMaxSide = preset.imageMaxSide ?: imageMaxSide,
     ).sanitized()

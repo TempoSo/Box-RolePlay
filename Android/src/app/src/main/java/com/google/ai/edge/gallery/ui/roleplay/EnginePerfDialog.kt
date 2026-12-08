@@ -128,7 +128,6 @@ fun EnginePerfDialog(onDismiss: () -> Unit) {
                                 kvType = s.kvType,
                                 noMmap = s.noMmap,
                                 repack = s.repack,
-                                contextLength = s.contextLength,
                                 maxResponse = s.maxResponse,
                                 imageMaxSide = s.imageMaxSide,
                             )
@@ -179,17 +178,12 @@ fun EnginePerfDialog(onDismiss: () -> Unit) {
                     }
                 }
 
-                Section("Contexto y respuesta")
-                NumberField("Longitud del contexto (0 = la del modelo)", s.contextLength) {
-                    update(s.copy(contextLength = it))
-                }
-                if (s.contextLength > 8192) {
-                    Text(
-                        "Un contexto grande gasta mucha RAM y puede cerrar la app.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                Section("Respuesta")
+                Text(
+                    "El contexto se elige por modelo en «Mis modelos → Editar».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 NumberField("Longitud máx. de respuesta (-1 = sin límite)", s.maxResponse, allowNegative = true) {
                     update(s.copy(maxResponse = it))
                 }

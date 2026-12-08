@@ -1,11 +1,35 @@
 # Plan de pruebas — Box RolePlay (rama `desarrollo`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-12-07 (revisión de documentación; último cambio de código probado: 2026-12-03, Parakeet TDT 0.6B v3 como tercer motor) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-08 (contexto por modelo) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
 **Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.1.0 (100)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
 **Modelo principal:** gemma-4-E4B-it-qat-q4_0-heretic-Q4_0_PURE.gguf · mmproj BF16 · contexto 2048
+
+---
+
+## 🚧 Pendiente — Contexto por modelo (APK 2026-12-08)
+
+- [ ] **Recomendado por RAM**: en «Mis modelos → Editar» de un modelo descargado, el contexto inicial
+      coincide con el recomendado para el móvil (8 GB → 4096) y lo indica bajo el campo.
+- [ ] **Slider**: moverlo entre 1024 y 10240 con paso 256; el texto de al lado se actualiza.
+- [ ] **Texto 512–32768**: escribir `0`, `1` o `300` → al guardar queda **512**; escribir `40000` o
+      `999999` → queda **32768**. El slider se queda en su extremo y avisa.
+- [ ] **Avisos**: con 1024 avisa de que olvidará rápido; con un valor por encima del recomendado
+      avisa de posibles cierres por RAM; con 32768 avisa de lentitud.
+- [ ] **Persistencia**: cambiar el contexto, cerrar y reabrir la app; el modelo conserva el valor y el
+      chat muestra «Contexto: N tokens».
+- [ ] **GGUF real**: con un GGUF, poner 2048 y comprobar en el diálogo de información que el máximo
+      es 2048; subir a 4096, reabrir el chat y comprobar que la barra usa 4096 (el motor recarga).
+- [ ] **LiteRT**: un modelo LiteRT muestra el mismo dato y la ventana deslizante respeta ese número
+      (si el motor recorta, la app sigue funcionando sin reinicios en bucle).
+- [ ] **Sin contexto en el chat**: el diálogo «Configurations» ya no muestra «Max tokens»; sí sigue
+      mostrando Accelerator y Enable thinking.
+- [ ] **Sin contexto en el import**: al importar un LiteRT ya no aparece «Default max tokens»; el
+      modelo queda con 4096 y al terminar se aplica el recomendado por RAM/tamaño.
+- [ ] **Sin contexto en Rendimiento**: «Rendimiento del motor» ya no tiene «Longitud del contexto»;
+      un preset guardado antes con contexto no cambia el contexto del modelo al aplicarlo.
 
 ---
 

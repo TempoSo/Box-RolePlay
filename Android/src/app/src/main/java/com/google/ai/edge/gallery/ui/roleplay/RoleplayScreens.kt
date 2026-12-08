@@ -226,11 +226,9 @@ fun RoleplayScreen(
             defaultModel = defaultModel,
             available = availableModels,
         )
-        // Contexto para el diagnóstico de la ficha: motor guardado del personaje > lo que ya
-        // resolvió la navegación (Rendimiento para GGUF, "Max tokens" para LiteRT).
-        val contextTokens = enginePreset?.contextLength?.takeIf { it > 0 }
-            ?: chatModel?.let { modelContextTokens[it] }
-            ?: 0
+        // Contexto para el diagnóstico de la ficha: el efectivo del modelo («Mis modelos →
+        // Editar» o el recomendado por RAM/tamaño). Los presets de motor ya no guardan contexto.
+        val contextTokens = chatModel?.let { modelContextTokens[it] } ?: 0
         val loreMaxEntries = remember {
             com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(context).loreMaxEntries()
         }

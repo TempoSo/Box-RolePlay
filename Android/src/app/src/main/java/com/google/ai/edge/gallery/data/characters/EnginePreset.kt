@@ -36,7 +36,6 @@ data class EnginePreset(
     val kvType: Int? = null,
     val noMmap: Boolean? = null,
     val repack: Boolean? = null,
-    val contextLength: Int? = null,
     val maxResponse: Int? = null,
     val imageMaxSide: Int? = null,
 )
@@ -57,7 +56,6 @@ object EnginePresetJson {
                     p.kvType?.let { put("kvType", it) }
                     p.noMmap?.let { put("noMmap", it) }
                     p.repack?.let { put("repack", it) }
-                    p.contextLength?.let { put("contextLength", it) }
                     p.maxResponse?.let { put("maxResponse", it) }
                     p.imageMaxSide?.let { put("imageMaxSide", it) }
                 })
@@ -87,7 +85,6 @@ object EnginePresetJson {
                     kvType = i("kvType"),
                     noMmap = b("noMmap"),
                     repack = b("repack"),
-                    contextLength = i("contextLength"),
                     maxResponse = i("maxResponse"),
                     imageMaxSide = i("imageMaxSide"),
                 )
