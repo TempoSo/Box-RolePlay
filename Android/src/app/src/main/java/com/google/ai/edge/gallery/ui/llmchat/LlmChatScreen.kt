@@ -279,6 +279,8 @@ fun ChatViewWrapper(
   var sceneNarrator by remember(conversationId) { mutableStateOf(true) }
   var sceneUsesPersona by remember(conversationId) { mutableStateOf(true) }
   var scenePersonaName by remember(conversationId) { mutableStateOf<String?>(null) }
+  var sceneMuted by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
+  var sceneSpoken by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
   var sceneReplies by remember(conversationId) { mutableStateOf(false) }
   var localTrigger by remember { mutableStateOf<SendMessageTrigger?>(null) }
   androidx.compose.runtime.LaunchedEffect(conversationId) {
@@ -293,6 +295,9 @@ fun ChatViewWrapper(
       scenePersonaName =
         if (!options.usePersona) null
         else runCatching { viewModel.scenePersona(conversationId!!) }.getOrNull()?.name
+      sceneMuted =
+        if (conversationId == null) emptySet()
+        else runCatching { viewModel.sceneMutedNames(conversationId) }.getOrDefault(emptyList()).toSet()
       // Sin persona no existe «Yo»: se empieza escribiendo como el narrador o el primer personaje.
       if (!options.usePersona && sceneSpeaker == null) {
         sceneSpeaker = if (options.narrator) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR else sceneNames.firstOrNull()
@@ -309,6 +314,8 @@ fun ChatViewWrapper(
       val trigger = localTrigger?.takeIf { it.model.name == model.name }
       if (trigger != null) localTrigger = null
       val hasPayload = rawMessages.any { !(it is ChatMessageText && it.content.isBlank()) }
+      // Un turno del usuario reinicia el «pooled»: vuelven a contar todos los personajes.
+      if (hasPayload && sceneNames.isNotEmpty()) sceneSpoken = emptySet()
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
       // mensaje (sin azar). Se relanza como turno forzado, igual que «Aleatorio».
       if (trigger == null && sceneNames.isNotEmpty() && !hasPayload) {
@@ -323,12 +330,16 @@ fun ChatViewWrapper(
             else -> null
           }
         if (forcedSpeaker != null) {
+          if (forcedSpeaker is com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character) {
+            sceneSpoken = sceneSpoken + forcedSpeaker.name
+          }
           val forced =
             com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
               speaker = forcedSpeaker,
               names = sceneNames,
               narrator = sceneNarrator,
               personaName = scenePersonaName,
+              muted = sceneMuted.toList(),
             )
           if (forced != null) {
             localTrigger =
@@ -348,6 +359,7 @@ fun ChatViewWrapper(
               names = sceneNames,
               narrator = sceneNarrator,
               personaName = scenePersonaName,
+              muted = sceneMuted.toList(),
             )
       val promptSuffix = trigger?.promptSuffix ?: restriction?.instruction
       // Escena: el texto del usuario lleva delante el nombre del hablante elegido (o el de su persona).
@@ -493,15 +505,19 @@ fun ChatViewWrapper(
           narrator = sceneNarrator,
           showMe = sceneUsesPersona && !scenePersonaName.isNullOrBlank(),
           personaName = scenePersonaName,
+          muted = sceneMuted,
           selected = sceneSpeaker,
           onSelect = { sceneSpeaker = it },
           enabled = !busy,
           onRandom = {
-            val pool = sceneNames.filter { it != sceneSpeaker }
+            val base = sceneNames.filter { it != sceneSpeaker && it !in sceneMuted }
+            val fresh = base.filter { it !in sceneSpoken }
+            val pool = fresh.ifEmpty { base }
             val pick =
               com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.pickRandom(pool, lastRandomSpeaker)
             if (pick != null) {
               lastRandomSpeaker = pick
+              sceneSpoken = sceneSpoken + pick
               // BUG-003/004: turno sin mensaje visible; la instrucción y el filtro van al motor.
               val restriction =
                 com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
@@ -511,6 +527,8 @@ fun ChatViewWrapper(
                     ),
                   names = sceneNames,
                   narrator = sceneNarrator,
+                  personaName = scenePersonaName,
+                  muted = sceneMuted.toList(),
                 )
               localTrigger =
                 SendMessageTrigger(
@@ -519,6 +537,8 @@ fun ChatViewWrapper(
                   promptSuffix = restriction?.instruction,
                   restriction = restriction,
                 )
+            } else {
+              android.widget.Toast.makeText(context, "Todos los personajes están silenciados.", android.widget.Toast.LENGTH_SHORT).show()
             }
           },
         )

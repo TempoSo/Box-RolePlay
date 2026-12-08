@@ -68,6 +68,8 @@ class ScenariosViewModel @Inject constructor(
                 }
                 // BUG-035: con «Usar mi persona» apagado la escena no la menciona ni la liga a la conversación.
                 val persona = if (scenario.usePersona) personaRepository.getActive() else null
+                val mutedNames =
+                    chars.filter { it.id in scenario.mutedParticipantIds }.map { it.name }
                 val prompt = ScenePromptBuilder.build(
                     sceneName = scenario.name,
                     scenePrompt = scenario.prompt,
@@ -76,6 +78,7 @@ class ScenariosViewModel @Inject constructor(
                     userDescription = persona?.description ?: "",
                     narrator = scenario.narrator,
                     persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },
+                    muted = mutedNames,
                 )
                 val conv = withContext(Dispatchers.IO) {
                     chatRepository.createConversation(

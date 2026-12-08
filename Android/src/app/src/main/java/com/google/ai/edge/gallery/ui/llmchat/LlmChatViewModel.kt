@@ -89,6 +89,9 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   /** Persona ligada a la escena abierta, si la hay. */
   @Volatile private var currentScenePersonaName: String? = null
 
+  /** Personajes silenciados de la escena abierta. */
+  @Volatile private var currentSceneMuted: List<String> = emptyList()
+
   /** Última restricción de turno aplicada; se reutiliza al regenerar. */
   @Volatile
   private var lastTurnRestriction: com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.TurnRestriction? =
@@ -110,6 +113,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           names,
           narrator = currentSceneNarrator,
           personaName = currentScenePersonaName,
+          muted = currentSceneMuted,
         )
       }
     return lastTurnRestriction ?: derived
@@ -716,6 +720,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     val options = chatRepository.sceneOptions(conversationId)
     currentSceneNarrator = options?.narrator ?: true
     currentScenePersonaName = chatRepository.scenePersona(conversationId)?.name
+    currentSceneMuted = chatRepository.sceneMutedNames(conversationId)
     return names
   }
 
@@ -725,6 +730,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   /** Persona ligada a la escena, o null si la escena no usa persona. */
   suspend fun scenePersona(conversationId: String): com.google.ai.edge.gallery.data.local.entities.UserPersona? =
     chatRepository.scenePersona(conversationId)
+
+  /** Nombres de los personajes silenciados de la escena. */
+  suspend fun sceneMutedNames(conversationId: String): List<String> =
+    chatRepository.sceneMutedNames(conversationId)
 
   suspend fun getConversationById(conversationId: String) =
     chatRepository.getConversationById(conversationId)

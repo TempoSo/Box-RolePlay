@@ -28,6 +28,7 @@ fun SceneSpeakerBar(
     enabled: Boolean,
     showMe: Boolean = true,
     personaName: String? = null,
+    muted: Set<String> = emptySet(),
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -53,7 +54,11 @@ fun SceneSpeakerBar(
             }
         }
         items(names, key = { it }) { n ->
-            FilterChip(selected = selected == n, onClick = { onSelect(n) }, label = { Text(n) })
+            FilterChip(
+                selected = selected == n,
+                onClick = { onSelect(n) },
+                label = { Text(if (n in muted) "🔇 $n" else n) },
+            )
         }
     }
 }

@@ -64,6 +64,15 @@ class ChatRepository @Inject constructor(
         return if (id.isBlank()) null else personaDao.getById(id)
     }
 
+    /** Nombres de los personajes silenciados de la escena (presentes pero sin hablar). */
+    suspend fun sceneMutedNames(conversationId: String): List<String> {
+        val conv = conversationDao.getConversationById(conversationId) ?: return emptyList()
+        if (!conv.characterId.startsWith("scene:")) return emptyList()
+        val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return emptyList()
+        if (scenario.mutedParticipantIds.isEmpty()) return emptyList()
+        return scenario.mutedParticipantIds.mapNotNull { characterDao.getById(it)?.name }
+    }
+
     /**
      * Reconstruye el prompt de una escena cuando cambia la persona: enlaza la persona activa si la
      * conversación no tenía ninguna, o cae a «the player» si no hay persona o la enlazada se borró.
@@ -75,6 +84,11 @@ class ChatRepository @Inject constructor(
         val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return null
         val chars = scenario.participantIds.mapNotNull { characterDao.getById(it) }
         if (chars.isEmpty()) return null
+        val mutedNames = chars.filter { it.id in scenario.mutedParticipantIds }.map { it.name }
+        val mutedLine = "Muted characters (present but do not write for them): " + mutedNames.joinToString(", ") + "."
+        val mutedUpToDate =
+            if (mutedNames.isEmpty()) !conv.systemPrompt.contains("Muted characters (present but do not write for them):")
+            else conv.systemPrompt.contains(mutedLine)
         val persona =
             if (scenario.usePersona) {
                 // La persona enlazada manda; si no hay, se adopta la activa. Si la enlazada se
@@ -82,10 +96,11 @@ class ChatRepository @Inject constructor(
                 if (conv.personaId.isNotBlank()) personaDao.getById(conv.personaId)
                 else personaDao.getActive()
             } else null
-        val expected = if (persona != null) "The player's persona" else "The User is the player."
+        val expected = if (persona != null) "The player's persona:" else "The player has no name set"
         val upToDate =
             conv.systemPrompt.contains(expected) &&
-                (persona == null || conv.personaId == persona.id)
+                (persona == null || conv.personaId == persona.id) &&
+                mutedUpToDate
         if (upToDate) return null
         val prompt =
             ScenePromptBuilder.build(
@@ -96,6 +111,7 @@ class ChatRepository @Inject constructor(
                 userDescription = persona?.description ?: "",
                 narrator = scenario.narrator,
                 persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },
+                muted = mutedNames,
             )
         updateConversation(conv.copy(systemPrompt = prompt, personaId = persona?.id ?: ""))
         return prompt

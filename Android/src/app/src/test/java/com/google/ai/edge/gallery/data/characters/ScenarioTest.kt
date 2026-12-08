@@ -40,7 +40,7 @@ class ScenarioTest {
             narrator = true,
         )
         assertTrue(p.contains("Conoce a the player."))
-        assertTrue(p.contains("The User is the player."))
+        assertTrue(p.contains("The player has no name set; refer to them as \"the player\"."))
         assertFalse(p.contains("The player's persona"))
     }
 
@@ -93,7 +93,7 @@ class ScenarioTest {
     @Test fun personaHasNameAndCanBeACharacterTurn() {
         val persona = ScenePromptBuilder.Member("Héctor", "Un curioso.")
         val prompt = ScenePromptBuilder.build("Noche", "", members, "Héctor", "", narrator = true, persona = persona)
-        assertTrue(prompt.contains("The player's persona (the User): Héctor: Un curioso."))
+        assertTrue(prompt.contains("The player's persona: Héctor. Un curioso."))
         assertTrue(prompt.contains("You may write as Héctor only when the turn explicitly asks for it"))
         assertFalse(prompt.contains("Information about Héctor"))
 
@@ -119,11 +119,36 @@ class ScenarioTest {
     }
 
     @Test fun jsonRoundTrip() {
-        val s = Scenario(id = "1", name = "Escena \"uno\"", prompt = "línea1\nlínea2", tags = listOf("a", "b"), participantIds = listOf("x", "y"), narrator = false, updatedAt = 5L)
+        val s = Scenario(id = "1", name = "Escena \"uno\"", prompt = "línea1\nlínea2", tags = listOf("a", "b"), participantIds = listOf("x", "y"), mutedParticipantIds = listOf("y"), narrator = false, updatedAt = 5L)
         val back = ScenarioJson.decode(ScenarioJson.encode(listOf(s)))
         assertEquals(listOf(s), back)
         assertNotEquals(emptyList<Scenario>(), back)
         assertEquals(emptyList<Scenario>(), ScenarioJson.decode("no es json"))
+    }
+
+    @Test fun mutedCharactersAreMarkedAndExcluded() {
+        val prompt = ScenePromptBuilder.build("", "", members, "", narrator = true, muted = listOf("Luis"))
+        assertTrue(prompt.contains("Muted characters (present but do not write for them): Luis."))
+
+        val turn =
+            ScenePromptBuilder.userTurnRestriction(
+                null,
+                listOf("Ana", "Luis"),
+                narrator = true,
+                personaName = "Héctor",
+                muted = listOf("Luis"),
+            )!!
+        assertEquals(listOf("Ana", ScenePromptBuilder.NARRATOR), turn.allowed)
+
+        // Forzar a un personaje silenciado sigue funcionando (Force Talk).
+        val forced =
+            ScenePromptBuilder.restriction(
+                ScenePromptBuilder.Speaker.Character("Luis"),
+                listOf("Ana", "Luis"),
+                narrator = true,
+                muted = listOf("Luis"),
+            )!!
+        assertEquals(listOf("Luis"), forced.allowed)
     }
 
     // BUG-037: el modelo escribe "Narrador:" aunque el nombre interno sea "Narrator".
@@ -156,6 +181,7 @@ class ScenarioTest {
         val s = ScenarioJson.decode(old).single()
         assertTrue(s.usePersona)
         assertFalse(s.replyToUser)
+        assertTrue(s.mutedParticipantIds.isEmpty())
         val flipped = Scenario(id = "2", name = "B", usePersona = false, replyToUser = true, updatedAt = 3L)
         assertEquals(listOf(flipped), ScenarioJson.decode(ScenarioJson.encode(listOf(flipped))))
     }

@@ -31,6 +31,8 @@ data class Scenario(
     val tags: List<String> = emptyList(),
     /** Ids de personajes de la biblioteca. */
     val participantIds: List<String> = emptyList(),
+    /** Personajes presentes pero silenciados: no hablan ni entran en el aleatorio. */
+    val mutedParticipantIds: List<String> = emptyList(),
     val narrator: Boolean = true,
     /** BUG-035: false = el usuario no aporta su persona; escribe como un personaje o el narrador. */
     val usePersona: Boolean = true,
@@ -51,6 +53,7 @@ object ScenarioJson {
                         put("prompt", s.prompt)
                         put("tags", buildJsonArray { s.tags.forEach { add(JsonPrimitive(it)) } })
                         put("participants", buildJsonArray { s.participantIds.forEach { add(JsonPrimitive(it)) } })
+                        put("muted", buildJsonArray { s.mutedParticipantIds.forEach { add(JsonPrimitive(it)) } })
                         put("narrator", s.narrator)
                         put("usePersona", s.usePersona)
                         put("replyToUser", s.replyToUser)
@@ -73,6 +76,7 @@ object ScenarioJson {
                     prompt = o["prompt"]?.jsonPrimitive?.contentOrNull ?: "",
                     tags = strings("tags"),
                     participantIds = strings("participants"),
+                    mutedParticipantIds = strings("muted"),
                     narrator = o["narrator"]?.jsonPrimitive?.boolean ?: true,
                     usePersona = o["usePersona"]?.jsonPrimitive?.booleanOrNull ?: true,
                     replyToUser = o["replyToUser"]?.jsonPrimitive?.booleanOrNull ?: false,

@@ -88,6 +88,9 @@
 
 ## 🚧 Pendiente — Roleplay: persona como hablante y guion (código 2026-12-07)
 
+- [ ] **Mute por personaje**: en el selector de participantes, silenciar a uno (🔇). En la barra de escena debe salir con 🔇; el prompt lo marca como silenciado; el aleatorio no lo elige y el filtro no deja que hable en un turno normal. Forzarlo con su chip + enviar vacío sí debe hacerle hablar.
+- [ ] **Aleatorio pooled**: con 3 personajes, pulsar 🎲 varias veces; no debe repetir hasta que hayan hablado todos los no silenciados desde tu último mensaje. Al enviar un mensaje tuyo, el pool se reinicia.
+- [ ] **Prompt con/sin persona**: comprobar que con Héctor dice `The player's persona: Héctor. ...` y sin persona `The player has no name set; refer to them as "the player".` (sin doble dos puntos).
 - [ ] **Sin persona**: con «Usar mi persona» y ninguna persona activa, el editor muestra el interruptor deshabilitado y apagado con el aviso; al guardar queda `usePersona=false`. En el chat no aparece el chip «Yo» y el prompt usa `the player`.
 - [ ] **Escena vieja sin persona**: con una persona activa (Héctor), abrir una escena creada antes de tenerla debe reenlazarla, mostrar el chip «Héctor» y cambiar el prompt/ficha de «User» a «Héctor» (la primera apertura puede recargar el modelo).
 - [ ] **Persona borrada**: si se borra la persona enlazada, el chip desaparece y el prompt cae a `the player`; no se adopta otra persona sola.

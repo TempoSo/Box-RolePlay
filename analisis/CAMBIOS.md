@@ -42,6 +42,26 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — Roleplay: prompt pulido, mute por personaje y aleatorio «pooled»
+
+- **Rama**: `desarrollo`.
+- **Qué (prompt)**:
+  - El bloque de persona pasa a **«The player's persona: Héctor. Hombre de 23 años…»** (sin el doble dos puntos).
+  - Sin persona: **«The player has no name set; refer to them as "the player".»** en vez de «The User is the player».
+  - `ChatRepository.rebuildScenePrompt` usa los nuevos marcadores, así que las escenas antiguas se actualizan una sola vez y no entran en un bucle de reconstrucción.
+- **Qué (mute)**:
+  - `Scenario.mutedParticipantIds` se guarda en el JSON (las escenas antiguas quedan con lista vacía).
+  - En el selector de participantes hay un botón **🔊/🔇** por personaje; el subtítulo de la escena marca los silenciados con 🔇.
+  - El prompt añade «Muted characters (present but do not write for them): …»; `userTurnRestriction` los excluye y el filtro los reconoce, así que no hablan. Forzar su turno con el chip + enviar vacío **sí** funciona (Force Talk, como en SillyTavern).
+- **Qué (pooled)**:
+  - La barra marca los silenciados con 🔇.
+  - 🎲 elige entre los personajes **no silenciados que no hayan hablado desde el último mensaje del usuario**; si ya hablaron todos, vuelve a barajar. Enviar un mensaje del usuario reinicia el pool.
+  - Si todos están silenciados, avisa con un Toast en vez de no hacer nada.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenarioStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenariosViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenarioScreens.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/local/ChatRepository.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió pulir las dos frases del prompt y seguir con la fase de grupo: silenciar personajes y que el aleatorio no repita hasta que hablen los demás.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 437 pruebas, 0 fallos**, incluidas las de mute y JSON). APK release arm64 (**542.374.729 B**, MD5 `ccc13c95f19bf0cb70263d12b57db1fc`, sin `testOnly`) en https://gofile.io/d/erUU7mDh; misma firma que los APK de hoy.
+- **Pendiente**: estilos por hablante (narrador en cursiva, color estable por personaje, burbujas separadas por bloque) y prueba en el Xiaomi.
+
 ### 2026-12-07 — Roleplay: sin persona no hay «Yo» y las escenas viejas se reenlazan
 
 - **Rama**: `desarrollo`.

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -161,6 +163,7 @@ fun ScenarioEditorScreen(
     var tagText by remember { mutableStateOf(existing?.tags?.joinToString(", ") ?: "") }
     var narrator by remember { mutableStateOf(existing?.narrator ?: true) }
     var usePersona by remember(hasPersona) { mutableStateOf(hasPersona && (existing?.usePersona ?: true)) }
+    var muted by remember { mutableStateOf(existing?.mutedParticipantIds?.toSet() ?: emptySet()) }
     var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: false) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
@@ -204,7 +207,9 @@ fun ScenarioEditorScreen(
                     icon = Icons.Rounded.Groups,
                     title = if (participants.isEmpty()) "Elegir personajes de la biblioteca" else "Cambiar personajes",
                     subtitle = if (participants.isEmpty()) "Añade al menos un personaje para dar vida a la escena"
-                    else characters.filter { it.id in participants }.joinToString(", ") { it.name },
+                    else characters.filter { it.id in participants }.joinToString(", ") {
+                        if (it.id in muted) "🔇 ${it.name}" else it.name
+                    },
                     onClick = { showPicker = true },
                     dashed = participants.isEmpty(),
                 )
@@ -260,6 +265,7 @@ fun ScenarioEditorScreen(
                                 prompt = prompt.trim(),
                                 tags = tagText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
                                 participantIds = participants,
+                                mutedParticipantIds = muted.filter { it in participants },
                                 narrator = narrator,
                                 usePersona = usePersona && hasPersona,
                                 replyToUser = replyToUser,
@@ -290,15 +296,30 @@ fun ScenarioEditorScreen(
                         ) {
                             Checkbox(
                                 checked = c.id in picked,
-                                onCheckedChange = { on -> picked = if (on) picked + c.id else picked - c.id },
+                                onCheckedChange = { on ->
+                                    picked = if (on) picked + c.id else picked - c.id
+                                    if (!on) muted = muted - c.id
+                                },
                             )
-                            Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(c.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (c.id in picked) {
+                                IconButton(onClick = { muted = if (c.id in muted) muted - c.id else muted + c.id }) {
+                                    Icon(
+                                        imageVector = if (c.id in muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                        contentDescription = if (c.id in muted) "Quitar silencio a ${c.name}" else "Silenciar a ${c.name}",
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { participants = characters.map { it.id }.filter { it in picked }; showPicker = false }) { Text("Listo") }
+                TextButton(onClick = {
+                    participants = characters.map { it.id }.filter { it in picked }
+                    muted = muted.filter { it in picked }.toSet()
+                    showPicker = false
+                }) { Text("Listo") }
             },
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancelar") } },
         )

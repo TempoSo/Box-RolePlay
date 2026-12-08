@@ -31,6 +31,7 @@ object ScenePromptBuilder {
         userDescription: String = "",
         narrator: Boolean = true,
         persona: Member? = null,
+        muted: List<String> = emptyList(),
     ): String {
         val user = userName.trim().ifEmpty { CharacterPromptBuilder.DEFAULT_USER_NAME }
         val parts = mutableListOf<String>()
@@ -49,15 +50,21 @@ object ScenePromptBuilder {
             }
         }
         if (lines.isNotEmpty()) parts += "Characters you control:\n" + lines.joinToString("\n")
+        val mutedNames = muted.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (mutedNames.isNotEmpty()) {
+            parts += "Muted characters (present but do not write for them): " + mutedNames.joinToString(", ") + "."
+        }
         if (narrator) parts += "You may also write as the $NARRATOR to describe the setting, events and actions."
         if (persona != null) {
             val name = persona.name.trim().ifEmpty { user }
             fun r(t: String) = CharacterPromptBuilder.applyMacros(t, "", user).trim()
-            val detail = buildString {
-                r(persona.description).takeIf { it.isNotEmpty() }?.let { append(": $it") }
-                r(persona.personality).takeIf { it.isNotEmpty() }?.let { append(" Personality: $it") }
-            }
-            parts += "The player's persona (the User): $name$detail"
+            val detailParts =
+                buildList {
+                    r(persona.description).takeIf { it.isNotEmpty() }?.let { add(it) }
+                    r(persona.personality).takeIf { it.isNotEmpty() }?.let { add("Personality: $it") }
+                }
+            val detail = if (detailParts.isEmpty()) "" else ". " + detailParts.joinToString(". ")
+            parts += "The player's persona: $name$detail"
             parts += "The player controls $user. You control the characters listed" +
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". You may write as $user only when the turn explicitly asks for it; otherwise never speak, " +
@@ -69,7 +76,13 @@ object ScenePromptBuilder {
         } else {
             userDescription.trim().takeIf { it.isNotEmpty() }
                 ?.let { parts += "Information about $user: ${CharacterPromptBuilder.applyMacros(it, "", user)}" }
-            parts += "The User is $user. Write every message as lines that start with the speaker's name and a colon, " +
+            val intro =
+                if (user.equals("the player", ignoreCase = true)) {
+                    "The player has no name set; refer to them as \"the player\"."
+                } else {
+                    "The User is $user."
+                }
+            parts += "$intro Write every message as lines that start with the speaker's name and a colon, " +
                 "like \"Name: text\". Only write for the characters listed" +
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". Never speak, think or act for $user. " +
@@ -137,6 +150,7 @@ object ScenePromptBuilder {
         names: List<String>,
         narrator: Boolean = true,
         personaName: String? = null,
+        muted: List<String> = emptyList(),
     ): TurnRestriction? {
         val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
         val allowed =
@@ -162,14 +176,17 @@ object ScenePromptBuilder {
         names: List<String>,
         narrator: Boolean = true,
         personaName: String? = null,
+        muted: List<String> = emptyList(),
     ): TurnRestriction? {
         val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
         val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
+        val silenciados = muted.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val hablantes = names.distinct().filterNot { n -> silenciados.any { it.equals(n, ignoreCase = true) } }
         val who = speaker?.trim()?.takeIf { it.isNotEmpty() }
         if (who == null) {
             // El usuario escribió como su persona: la IA responde como los personajes, nunca por ella.
             if (persona == null) return null
-            val allowed = names.distinct() + (if (narrator) listOf(NARRATOR) else emptyList())
+            val allowed = hablantes + (if (narrator) listOf(NARRATOR) else emptyList())
             if (allowed.isEmpty()) return null
             val list = allowed.joinToString(", ")
             val instruction =
@@ -178,11 +195,11 @@ object ScenePromptBuilder {
             return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
         }
         val isNarrator = who.equals(NARRATOR, ignoreCase = true)
-        // Nunca se permite repetir al hablante del usuario; el resto de la escena sí.
+        // Nunca se permite repetir al hablante del usuario ni a los silenciados.
         val allowed =
-            if (isNarrator) names.distinct()
+            if (isNarrator) hablantes
             else
-                names.filterNot { it.equals(who, ignoreCase = true) } +
+                hablantes.filterNot { it.equals(who, ignoreCase = true) } +
                     (if (narrator) listOf(NARRATOR) else emptyList())
         if (allowed.isEmpty()) return null
         val list = allowed.joinToString(", ")
@@ -207,6 +224,7 @@ object ScenePromptBuilder {
         names: List<String>,
         narrator: Boolean = true,
         personaName: String? = null,
+        muted: List<String> = emptyList(),
     ): TurnRestriction? {
         if (reply.isBlank()) return null
         val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
@@ -220,7 +238,14 @@ object ScenePromptBuilder {
                 persona != null && first.equals(persona, ignoreCase = true) -> Speaker.Persona(persona)
                 else -> Speaker.Character(first)
             }
-        return restriction(speaker = speaker, names = names, narrator = narrator, personaName = persona)
+        return restriction(speaker = speaker, names = names, narrator = narrator, personaName = persona, muted = muted)
+    }
+
+    /** Nombres de personaje que aparecen como `Nombre:` en un texto (para el aleatorio «pooled»). */
+    fun speakersIn(text: String, names: List<String>): Set<String> {
+        if (text.isBlank() || names.isEmpty()) return emptySet()
+        val known = names.distinct()
+        return text.replace("\r\n", "\n").split("\n").mapNotNull { headerSpeaker(it, known) }.toSet()
     }
 
     /**
