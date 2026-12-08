@@ -153,11 +153,14 @@ fun ScenarioEditorScreen(
             TagChips.collect(scenarios.flatMap { it.tags }, characters.flatMap { it.tagsJson.toStringList() })
         }
     val existing = remember(scenarioId) { if (scenarioId == "new") null else viewModel.get(scenarioId) }
+    val personas by viewModel.personas.collectAsState()
+    val activePersona by viewModel.activePersona.collectAsState()
+    val hasPersona = activePersona != null
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var prompt by remember { mutableStateOf(existing?.prompt ?: "") }
     var tagText by remember { mutableStateOf(existing?.tags?.joinToString(", ") ?: "") }
     var narrator by remember { mutableStateOf(existing?.narrator ?: true) }
-    var usePersona by remember { mutableStateOf(existing?.usePersona ?: true) }
+    var usePersona by remember(hasPersona) { mutableStateOf(hasPersona && (existing?.usePersona ?: true)) }
     var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: false) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
@@ -217,9 +220,24 @@ fun ScenarioEditorScreen(
                 BoxActionCard(
                     icon = Icons.Rounded.PlayArrow,
                     title = "Usar mi persona",
-                    subtitle = "Apagado: no se menciona tu persona y escribes como un personaje o el narrador",
-                    onClick = { usePersona = !usePersona },
-                    trailing = { Switch(checked = usePersona, onCheckedChange = { usePersona = it }) },
+                    subtitle =
+                        when {
+                            personas.isEmpty() ->
+                                "No tienes ninguna persona. Créala en Personajes → Personas para escribir como tú."
+                            !hasPersona ->
+                                "Tienes personas, pero ninguna activa. Actívala en Personajes → Personas."
+                            else ->
+                                "Apagado: no se menciona tu persona y escribes como un personaje o el narrador"
+                        },
+                    onClick = { if (hasPersona) usePersona = !usePersona },
+                    enabled = hasPersona,
+                    trailing = {
+                        Switch(
+                            checked = usePersona,
+                            enabled = hasPersona,
+                            onCheckedChange = { if (hasPersona) usePersona = it },
+                        )
+                    },
                 )
                 BoxActionCard(
                     icon = Icons.Rounded.PlayArrow,
@@ -243,7 +261,7 @@ fun ScenarioEditorScreen(
                                 tags = tagText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
                                 participantIds = participants,
                                 narrator = narrator,
-                                usePersona = usePersona,
+                                usePersona = usePersona && hasPersona,
                                 replyToUser = replyToUser,
                             )
                         )

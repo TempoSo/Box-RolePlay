@@ -711,10 +711,11 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   suspend fun sceneMemberNames(conversationId: String): List<String> {
     val names = chatRepository.sceneMemberNames(conversationId)
     currentSceneNames = names
+    // Primero se reenlaza/reescribe el prompt (si hace falta) y después se lee la persona.
+    chatRepository.rebuildScenePrompt(conversationId)?.let { prompt -> _currentSystemPrompt.value = prompt }
     val options = chatRepository.sceneOptions(conversationId)
     currentSceneNarrator = options?.narrator ?: true
     currentScenePersonaName = chatRepository.scenePersona(conversationId)?.name
-    chatRepository.rebuildScenePrompt(conversationId)?.let { prompt -> _currentSystemPrompt.value = prompt }
     return names
   }
 

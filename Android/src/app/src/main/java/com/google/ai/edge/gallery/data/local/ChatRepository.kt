@@ -65,29 +65,39 @@ class ChatRepository @Inject constructor(
     }
 
     /**
-     * Reescribe el prompt de una escena antigua que aún no trataba la persona como hablante. Se hace
-     * una sola vez (las nuevas ya llevan el bloque) para que la persona tenga nombre y descripción.
+     * Reconstruye el prompt de una escena cuando cambia la persona: enlaza la persona activa si la
+     * conversación no tenía ninguna, o cae a «the player» si no hay persona o la enlazada se borró.
+     * Se hace una sola vez; el marcador evita reescribirlo en cada apertura.
      */
     suspend fun rebuildScenePrompt(conversationId: String): String? {
         val conv = conversationDao.getConversationById(conversationId) ?: return null
         if (!conv.characterId.startsWith("scene:")) return null
-        if (conv.systemPrompt.contains("The player's persona")) return null
         val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return null
-        if (!scenario.usePersona) return null
         val chars = scenario.participantIds.mapNotNull { characterDao.getById(it) }
         if (chars.isEmpty()) return null
-        val persona = personaDao.getById(conv.personaId) ?: return null
+        val persona =
+            if (scenario.usePersona) {
+                // La persona enlazada manda; si no hay, se adopta la activa. Si la enlazada se
+                // borró, no se cambia por otra: se limpia y se reconstruye como «the player».
+                if (conv.personaId.isNotBlank()) personaDao.getById(conv.personaId)
+                else personaDao.getActive()
+            } else null
+        val expected = if (persona != null) "The player's persona" else "The User is the player."
+        val upToDate =
+            conv.systemPrompt.contains(expected) &&
+                (persona == null || conv.personaId == persona.id)
+        if (upToDate) return null
         val prompt =
             ScenePromptBuilder.build(
                 sceneName = scenario.name,
                 scenePrompt = scenario.prompt,
                 members = chars.map { ScenePromptBuilder.Member(it.name, it.description, it.personality) },
-                userName = persona.name,
-                userDescription = persona.description,
+                userName = persona?.name ?: "the player",
+                userDescription = persona?.description ?: "",
                 narrator = scenario.narrator,
-                persona = ScenePromptBuilder.Member(persona.name, persona.description),
+                persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },
             )
-        updateConversation(conv.copy(systemPrompt = prompt))
+        updateConversation(conv.copy(systemPrompt = prompt, personaId = persona?.id ?: ""))
         return prompt
     }
 

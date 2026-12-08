@@ -88,6 +88,10 @@
 
 ## 🚧 Pendiente — Roleplay: persona como hablante y guion (código 2026-12-07)
 
+- [ ] **Sin persona**: con «Usar mi persona» y ninguna persona activa, el editor muestra el interruptor deshabilitado y apagado con el aviso; al guardar queda `usePersona=false`. En el chat no aparece el chip «Yo» y el prompt usa `the player`.
+- [ ] **Escena vieja sin persona**: con una persona activa (Héctor), abrir una escena creada antes de tenerla debe reenlazarla, mostrar el chip «Héctor» y cambiar el prompt/ficha de «User» a «Héctor» (la primera apertura puede recargar el modelo).
+- [ ] **Persona borrada**: si se borra la persona enlazada, el chip desaparece y el prompt cae a `the player`; no se adopta otra persona sola.
+- [ ] **Crear/activar persona**: crear o activar una persona y reabrir la escena debe enlazarla y mostrar su nombre en el chip.
 - [ ] **Chip de persona**: en una escena con «Usar mi persona» activo, la barra muestra el **nombre de la persona**, no «Yo».
 - [ ] **Escribir como persona**: el mensaje se guarda con `Nombre: texto`; la IA responde como los personajes y no escribe por la persona.
 - [ ] **IA como persona**: con la persona seleccionada y el campo vacío, el botón de enviar fuerza un turno de la IA como la persona; el mensaje sale a la izquierda y el filtro no deja colar a otros.

@@ -491,7 +491,7 @@ fun ChatViewWrapper(
         SceneSpeakerBar(
           names = sceneNames,
           narrator = sceneNarrator,
-          showMe = sceneUsesPersona,
+          showMe = sceneUsesPersona && !scenePersonaName.isNullOrBlank(),
           personaName = scenePersonaName,
           selected = sceneSpeaker,
           onSelect = { sceneSpeaker = it },

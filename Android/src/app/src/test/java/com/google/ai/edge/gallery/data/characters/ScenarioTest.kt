@@ -31,6 +31,19 @@ class ScenarioTest {
         assertTrue(p.contains("The User is User."))
     }
 
+    @Test fun sinPersonaUsaThePlayer() {
+        val p = ScenePromptBuilder.build(
+            "",
+            "",
+            listOf(ScenePromptBuilder.Member("Ana", "Conoce a {{user}}.")),
+            "the player",
+            narrator = true,
+        )
+        assertTrue(p.contains("Conoce a the player."))
+        assertTrue(p.contains("The User is the player."))
+        assertFalse(p.contains("The player's persona"))
+    }
+
     @Test fun randomAvoidsLast() {
         repeat(50) { assertEquals("Luis", ScenePromptBuilder.pickRandom(listOf("Ana", "Luis"), "Ana", Random(it))) }
         assertEquals("Solo", ScenePromptBuilder.pickRandom(listOf("Solo"), "Solo"))

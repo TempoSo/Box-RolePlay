@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — Roleplay: sin persona no hay «Yo» y las escenas viejas se reenlazan
+
+- **Rama**: `desarrollo`.
+- **Síntoma**: sin persona activa, la barra de escena seguía mostrando **«Yo»** y el prompt se quedaba en «The User is User»; al crear después una persona (Héctor), la escena vieja no la adoptaba y la ficha seguía diciendo «User».
+- **Causa**: `showMe = sceneUsesPersona` no comprobaba que existiera persona; el prompt se congeló al crear el chat y `personaId` quedó vacío, así que `rebuildScenePrompt` no tenía a quién enlazar.
+- **Fix**:
+  - **Editor**: `ScenariosViewModel` expone `personas` y `activePersona`; el interruptor «Usar mi persona» queda **deshabilitado y apagado** si no hay persona activa (o no hay ninguna), con aviso para crearla/activarla. Al guardar se escribe `usePersona = false`.
+  - **Chat**: `showMe = sceneUsesPersona && personaName != null`; sin persona desaparece el chip «Yo».
+  - **Escenas viejas**: `ChatRepository.rebuildScenePrompt` enlaza la persona activa si la conversación no tenía `personaId`, reconstruye el prompt una vez y actualiza la conversación. Si no hay persona o la enlazada se borró, cae a **`the player`** y limpia el `personaId`; `LlmChatViewModel` lee la persona **después** de reescribir para que el chip aparezca en la misma apertura.
+  - **Sin persona**: `ScenariosViewModel.startScene` usa `the player` en vez de `User`; las macros `{{user}}` de las fichas quedan como «the player» hasta que haya una persona.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/PersonaRepository.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenariosViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenarioScreens.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/local/ChatRepository.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario vio «Yo» y «User» sin tener persona, y una escena creada antes de crear a Héctor no lo adoptaba. El estado guardado debe reflejar la realidad y las escenas deben poder reenlazarse.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 436 pruebas, 0 fallos**, incluida la prueba de `the player`). APK release arm64 (**542.374.729 B**, MD5 `9144c24b609fd369c5ec3ebb5e51cbe2`, sin `testOnly`) en https://gofile.io/d/zw48ZNrX; misma firma que los APK de hoy.
+- **Nota**: la primera apertura de una escena vieja puede recargar el modelo porque cambia el prompt de sistema. Si se borra la persona enlazada, la escena pasa a `the player` y no adopta otra persona automáticamente.
+
 ### 2026-12-07 — Roleplay: la persona como hablante de escena y guion a la izquierda
 
 - **Rama**: `desarrollo`.

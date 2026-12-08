@@ -37,6 +37,12 @@ class ScenariosViewModel @Inject constructor(
     val characters: StateFlow<List<RoleplayCharacter>> =
         characterRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val personas: StateFlow<List<com.google.ai.edge.gallery.data.local.entities.UserPersona>> =
+        personaRepository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val activePersona: StateFlow<com.google.ai.edge.gallery.data.local.entities.UserPersona?> =
+        personaRepository.observeActive().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
     fun clearMessage() { _message.value = null }
@@ -66,7 +72,7 @@ class ScenariosViewModel @Inject constructor(
                     sceneName = scenario.name,
                     scenePrompt = scenario.prompt,
                     members = chars.map { ScenePromptBuilder.Member(it.name, it.description, it.personality) },
-                    userName = persona?.name ?: "User",
+                    userName = persona?.name ?: "the player",
                     userDescription = persona?.description ?: "",
                     narrator = scenario.narrator,
                     persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },

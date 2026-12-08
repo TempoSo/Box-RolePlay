@@ -15,6 +15,8 @@ class PersonaRepository @Inject constructor(
 ) {
     fun observeAll(): Flow<List<UserPersona>> = personaDao.getAll()
 
+    fun observeActive(): Flow<UserPersona?> = personaDao.observeActive()
+
     suspend fun getActive(): UserPersona? = withContext(Dispatchers.IO) { personaDao.getActive() }
 
     /** Crea o actualiza. La primera persona que se crea queda activa automáticamente. */
