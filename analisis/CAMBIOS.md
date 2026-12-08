@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Roleplay: barra de escena con iconos, separador y botón «Sugerir»
+
+- **Rama**: `desarrollo`.
+- **Qué (barra)**: `SceneSpeakerBar` queda como **Aleatorio 🎲 · Narrador 📖 · Sugerir ✨ │ Persona · personajes**. Los tres controles de escena llevan icono (`Casino`, `AutoStories`, `AutoAwesome`), van juntos y se separan de los hablantes con una línea vertical fina. La persona sigue apareciendo con su nombre y su icono.
+- **Qué (Sugerir)**: nuevo botón de **un solo uso**, no un interruptor. Solo aparece con el narrador activo; al pulsarlo se genera un turno del narrador que describe la escena y **propone una acción concreta para la persona** para desatascar la historia, dentro de `[...]`, sin diálogo ni pensamientos de la persona y sin escribir como los personajes. La restricción del filtro es de narrador, así que no se cuela nadie más.
+- **Narrador observador**: sigue siendo el chip **Narrador + enviar vacío**; escribir con el chip seleccionado es **tú** dirigiendo la escena. No se añade un toggle nuevo en la barra: la activación persistente sigue en el interruptor de la escena.
+- **Render**: los bloques de narrador quitan los corchetes exteriores y se pintan en cursiva; si el modelo escribe `[Héctor...]` sin encabezado, cae en el bloque de narrador.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/SceneMessageText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió igualar la estética de los tres controles de escena, separarlos de los hablantes y aclarar cómo se pide una sugerencia sin convertir al narrador en un modo permanente que decida por el jugador.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 439 pruebas, 0 fallos**, incluida la prueba de la instrucción de sugerencia). APK release arm64 (**542.407.497 B**, MD5 `65e5077c2790654bc08293b4e7b4bc6c`, sin `testOnly`) en https://gofile.io/d/V8FQVGNX; misma firma que los APK de hoy.
+- **Pendiente**: formato completo del prompt (`*acción*`, `"diálogo"`, `[]` narrador y `---` escena), alcance omnisciente del narrador y ajuste de formato por tarjeta/escena. El botón **Sugerir** es una acción puntual; no hay toggle de «narrador que decide por mí».
+
 ### 2026-12-07 — Roleplay: bloques por hablante, colores y narrador en cursiva
 
 - **Rama**: `desarrollo`.

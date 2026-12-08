@@ -67,8 +67,9 @@ fun SceneMessageText(
           )
         }
         if (block.narrator) {
+          val narratorText = block.text.trim().removeSurrounding("[", "]").trim()
           Text(
-            block.text,
+            narratorText.ifEmpty { block.text },
             style = MaterialTheme.typography.bodyMedium,
             fontStyle = FontStyle.Italic,
             color = bodyColor.copy(alpha = 0.9f),

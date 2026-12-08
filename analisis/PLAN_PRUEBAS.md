@@ -88,6 +88,10 @@
 
 ## 🚧 Pendiente — Roleplay: persona como hablante y guion (código 2026-12-07)
 
+- [ ] **Barra de escena**: con narrador activo debe verse `Aleatorio · Narrador · Sugerir │ Persona · personajes`, con sus iconos y la línea de separación; el chat 1 a 1 no muestra la barra.
+- [ ] **Sugerir (un solo uso)**: pulsar Sugerir con el campo vacío debe generar un turno del narrador que describa la escena y proponga una acción para la persona (dentro de `[...]`), sin diálogo ni pensamientos suyos ni líneas de personajes. No debe quedar activado como un modo permanente; al volver a pulsar se genera otra sugerencia.
+- [ ] **Narrador observador**: con Narrador seleccionado y el campo vacío, la IA describe sin decidir las acciones de la persona; escribiendo con Narrador seleccionado, el texto lo firmas tú como narrador.
+- [ ] **Corchetes**: un bloque de narrador `[texto]` debe verse en cursiva sin los corchetes; un `[Héctor...]` suelto también debe caer en narrador.
 - [ ] **Bloques por hablante**: en una respuesta con varios `Nombre:`, cada bloque debe mostrar su etiqueta, un color estable por personaje y un separador; el narrador en cursiva y la persona con el color primario. Repetir otro turno y comprobar que cada personaje conserva su color.
 - [ ] **Usuario como personaje**: escribir como un personaje debe mostrar su etiqueta y su texto sin el `Nombre:` duplicado; copiar/editar sigue usando el mensaje completo.
 - [ ] **1 a 1 intacto**: un chat normal no debe trocear por `Nombre:` ni cambiar sus burbujas.

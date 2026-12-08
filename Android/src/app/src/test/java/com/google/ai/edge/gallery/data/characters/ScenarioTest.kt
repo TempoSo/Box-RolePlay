@@ -170,6 +170,13 @@ class ScenarioTest {
         assertEquals("texto suelto", pre[0].text)
     }
 
+    @Test fun suggestionOnlyWorksWithNarrator() {
+        val s = ScenePromptBuilder.suggestionInstruction("Héctor", narrator = true)!!
+        assertTrue(s.contains("Héctor"))
+        assertTrue(s.contains("propose ONE concrete"))
+        assertNull(ScenePromptBuilder.suggestionInstruction("Héctor", narrator = false))
+    }
+
     // BUG-037: el modelo escribe "Narrador:" aunque el nombre interno sea "Narrator".
     @Test fun filterRecognisesSpanishNarratorAlias() {
         val names = listOf("KIP", "Tohru")

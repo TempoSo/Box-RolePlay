@@ -509,6 +509,30 @@ fun ChatViewWrapper(
           selected = sceneSpeaker,
           onSelect = { sceneSpeaker = it },
           enabled = !busy,
+          onSuggest = {
+            val restriction =
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
+                speaker = com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Narrator,
+                names = sceneNames,
+                narrator = sceneNarrator,
+                personaName = scenePersonaName,
+                muted = sceneMuted.toList(),
+              )
+            val instruction =
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.suggestionInstruction(
+                scenePersonaName,
+                sceneNarrator,
+              )
+            if (restriction != null && instruction != null) {
+              localTrigger =
+                SendMessageTrigger(
+                  model = model,
+                  messages = emptyList(),
+                  promptSuffix = instruction,
+                  restriction = restriction,
+                )
+            }
+          },
           onRandom = {
             val base = sceneNames.filter { it != sceneSpeaker && it !in sceneMuted }
             val fresh = base.filter { it !in sceneSpoken }

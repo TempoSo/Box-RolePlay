@@ -94,6 +94,20 @@ object ScenePromptBuilder {
     }
 
     /**
+     * Instrucción para el botón «Sugerir»: el narrador omnisciente propone una acción concreta para
+     * la persona del jugador cuando este se atasca. Es una sugerencia de un solo turno; no convierte
+     * al narrador en un modo permanente que decida por el jugador.
+     */
+    fun suggestionInstruction(personaName: String?, narrator: Boolean = true): String? {
+        if (!narrator) return null
+        val who = personaName?.trim()?.takeIf { it.isNotEmpty() } ?: "the player"
+        return "(Next message: you are the omniscient Narrator. Describe the immediate scene and propose " +
+            "ONE concrete, plausible action for $who to unblock the story, in third person inside " +
+            "[square brackets]. Do not write dialogue or inner thoughts for $who. Do not write as any " +
+            "character; only the $NARRATOR.)"
+    }
+
+    /**
      * Texto que recibe el motor en un turno (BUG-033). Con texto del usuario va tal cual más la
      * instrucción oculta; sin texto (Aleatorio / hablante forzado) lleva delante los mensajes que el
      * usuario escribió como contexto y el motor aún no ha visto.
