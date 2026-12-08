@@ -42,6 +42,15 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Chat: fuera TopK, TopP y Temperature del diálogo de configuración
+
+- **Rama**: `desarrollo`.
+- **Qué**: en el diálogo «Configurations» de un chat LLM (`LLM_CHAT`, roleplay y 1 a 1) se filtran los configs **TopK**, **TopP** y **Temperature**. El muestreo sigue en **Roleplay → Muestreo** con sus presets. Se mantienen **Max tokens** (de solo lectura), **Accelerator** y **Enable thinking**, porque son ajustes de este chat: cambiar el acelerador o activar el pensamiento recarga el modelo y se aplica aquí; en «Editar modelo» el thinking es la capacidad del modelo, no el interruptor del chat.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPageAppBar.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió quitar la duplicación de muestreo; los otros tres no son duplicados: acelerador y thinking son por chat, y Max tokens sigue pendiente de decidir cómo editarlo.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 440 pruebas, 0 fallos**). APK release arm64 (**542.407.497 B**, MD5 `1316c8d5a2f2ac9db8e5738656775dc7`, sin `testOnly`) en https://gofile.io/d/ega6vSRn; misma firma que los APK de hoy.
+- **Pendiente (Max tokens)**: se sigue mostrando como lectura. La recomendación es un ajuste por modelo en **Modelos → Editar** («Máximo de tokens de respuesta»), con el valor de import como inicial; una opción global sería un fallback, no la fuente principal. No se ha tocado todavía.
+
 ### 2026-12-08 — Roleplay: silencio con icono Material y separador de la barra centrado
 
 - **Rama**: `desarrollo`.
