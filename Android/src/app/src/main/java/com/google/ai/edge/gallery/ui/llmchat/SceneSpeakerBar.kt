@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -76,11 +77,16 @@ fun SceneSpeakerBar(
         if (showMe || names.isNotEmpty()) {
             item {
                 Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(24.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
+                    Modifier.width(1.dp).height(32.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(1.dp)
+                            .height(18.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
             }
         }
         if (showMe) {
@@ -96,7 +102,17 @@ fun SceneSpeakerBar(
             FilterChip(
                 selected = selected == n,
                 onClick = { onSelect(n) },
-                label = { Text(if (n in muted) "🔇 $n" else n) },
+                label = { Text(n) },
+                trailingIcon =
+                    if (n in muted) {
+                        {
+                            Icon(
+                                Icons.Rounded.VolumeOff,
+                                contentDescription = "Silenciado",
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else null,
             )
         }
     }

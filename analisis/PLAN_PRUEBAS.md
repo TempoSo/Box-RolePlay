@@ -93,7 +93,7 @@
 - [ ] **Salto de escena**: una línea `---` debe verse como separador, no como texto.
 - [ ] **Narrador observador**: en un turno normal no debe decidir las acciones de la persona ni escribir su diálogo/pensamientos; con el chip Narrador + vacío describe; con Sugerir propone una acción puntual.
 - [ ] **1 a 1 intacto**: un chat normal no debe interpretar `[...]`, `*...*` ni `---` como formato de escena; sigue con la tarjeta.
-- [ ] **Barra de escena**: con narrador activo debe verse `Aleatorio · Narrador · Sugerir │ Persona · personajes`, con iconos solo en los tres controles y la línea de separación; la persona y los personajes van sin icono. El chat 1 a 1 no muestra la barra.
+- [ ] **Barra de escena**: con narrador activo debe verse `Aleatorio · Narrador · Sugerir │ Persona · personajes`, con iconos solo en los tres controles y la línea de separación centrada a la altura de los chips; el silenciado usa el icono Material de altavoz tachado, no un emoji. La persona y los personajes van sin icono. El chat 1 a 1 no muestra la barra.
 - [ ] **Sugerir (un solo uso)**: pulsar Sugerir con el campo vacío debe generar un turno del narrador que describa la escena y proponga una acción para la persona (dentro de `[...]`), sin diálogo ni pensamientos suyos ni líneas de personajes. No debe quedar activado como un modo permanente; al volver a pulsar se genera otra sugerencia.
 - [ ] **Narrador observador**: con Narrador seleccionado y el campo vacío, la IA describe sin decidir las acciones de la persona; escribiendo con Narrador seleccionado, el texto lo firmas tú como narrador.
 - [ ] **Corchetes**: un bloque de narrador `[texto]` debe verse en cursiva sin los corchetes; un `[Héctor...]` suelto también debe caer en narrador.

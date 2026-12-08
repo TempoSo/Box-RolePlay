@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Roleplay: silencio con icono Material y separador de la barra centrado
+
+- **Rama**: `desarrollo`.
+- **Qué**: el chip de un personaje silenciado usa el icono Material `VolumeOff` como `trailingIcon` en vez del emoji `🔇`; el separador entre Aleatorio/Narrador/Sugerir y los hablantes se centra verticalmente dentro de una caja de 32 dp, así que ya no arranca desde la mitad del chip.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió que el silencio siguiera el mismo lenguaje Material que el resto de iconos y que la línea quedara centrada con los chips.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 440 pruebas, 0 fallos**). APK release arm64 (**542.407.497 B**, MD5 `088d17dfdba603856638ffe8a3ec7099`, sin `testOnly`) en https://gofile.io/d/GA52NHBH; misma firma que los APK de hoy.
+
 ### 2026-12-08 — Roleplay: formato del narrador, acciones, diálogo y saltos de escena
 
 - **Rama**: `desarrollo`.
