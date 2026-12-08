@@ -28,6 +28,7 @@ import com.google.ai.edge.gallery.asr.AsrModelKind
 import com.google.ai.edge.gallery.asr.AsrModels
 import com.google.ai.edge.gallery.asr.SherpaOffline
 import com.google.ai.edge.gallery.asr.SherpaStreamingDictation
+import com.google.ai.edge.gallery.asr.SttModels
 
 /**
  * Sección de dictado local dentro de «Voz»: modelos instalados (Kroko en streaming y Parakeet por
@@ -48,6 +49,11 @@ fun AsrSettingsSection() {
   val libOk = remember {
     SherpaStreamingDictation.isLibraryAvailable() || SherpaOffline.isLibraryAvailable()
   }
+  // El interruptor es global para los tres motores: Whisper también cuenta aunque no haya
+  // Kroko/Parakeet instalados. Se consulta en cada composición para enterarse de una descarga.
+  val whisperListo = SttModels.activeWhisper(context) != null
+  val sherpaListo = models.any { it.complete }
+  val puedeDictar = whisperListo || (libOk && sherpaListo)
 
   if (showDownload) {
     AsrModelDownloadDialog(
@@ -73,7 +79,7 @@ fun AsrSettingsSection() {
   }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text("Dictado local (reconocimiento de voz)", style = MaterialTheme.typography.titleSmall)
+    Text("Modelos Kroko y Parakeet (sherpa-onnx)", style = MaterialTheme.typography.titleSmall)
     Text(
       if (libOk) {
         "Habla y el texto aparece en el chat. El turno se envía solo al callarte. Funciona sin conexión."
@@ -86,15 +92,23 @@ fun AsrSettingsSection() {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Switch(
         checked = enabled,
-        enabled = libOk && models.any { it.complete },
+        enabled = puedeDictar,
         onCheckedChange = { enabled = it; AsrModels.setEnabled(context, it) },
       )
       Spacer(Modifier.width(8.dp))
       Text("Usar el dictado local en el chat", style = MaterialTheme.typography.bodyMedium)
     }
+    if (whisperListo && !sherpaListo) {
+      Text(
+        "Whisper está instalado: el dictado local funciona aunque no haya Kroko/Parakeet.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
     if (models.isEmpty()) {
       Text(
-        "No hay ningún modelo de dictado instalado.",
+        if (whisperListo) "No hay modelos de Kroko/Parakeet; se usará Whisper."
+        else "No hay ningún modelo de dictado instalado.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -129,7 +143,7 @@ fun AsrSettingsSection() {
       }
     }
     OutlinedButton(onClick = { showDownload = true }, enabled = libOk) {
-      Text("Descargar modelo de dictado")
+      Text("Descargar modelo de Kroko/Parakeet")
     }
   }
 }

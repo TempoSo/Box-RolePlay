@@ -42,6 +42,16 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — El interruptor de dictado local ya cuenta Whisper
+
+- **Rama**: `desarrollo`.
+- **Síntoma**: al borrar Kroko y Parakeet, el interruptor **«Usar el dictado local en el chat»** quedaba deshabilitado y la pantalla decía que no había modelo de dictado, aunque **Whisper estuviera instalado**.
+- **Causa**: en `AsrSettingsSection` el estado del interruptor se calculaba solo con `AsrModels` (`libOk && models.any { it.complete }`), que únicamente conoce los modelos de sherpa (Kroko y Parakeet). Whisper vive en el catálogo de la tarea `WHISPER` y no entraba en la cuenta.
+- **Fix**: se consulta `SttModels.activeWhisper(context)` (con el catálogo de reserva) y el interruptor se habilita con `whisperListo || (libOk && sherpaListo)`. Los textos ahora distinguen «No hay modelos de Kroko/Parakeet; se usará Whisper» de «No hay ningún modelo de dictado instalado». La sección pasa a llamarse **«Modelos Kroko y Parakeet (sherpa-onnx)»** y el botón **«Descargar modelo de Kroko/Parakeet»**, para que no parezca que falta Whisper.
+- **Por qué**: el usuario borró los dos modelos de sherpa y el interruptor se deshabilitó pese a tener Whisper; el dictado local debe seguir disponible con cualquiera de los tres motores.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrSettingsSection.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**68 suites, 427 pruebas, 0 fallos**). APK release arm64 (**542.341.961 B**, MD5 `10cf34aee0e476ab80ad07d9548f041c`, sin `testOnly`) en https://gofile.io/d/iGXiF3wJ; misma firma que los APK de hoy. Pendiente de probar en el Xiaomi.
+
 ### 2026-12-07 — La lista de Whisper solo aparece con Whisper seleccionado
 
 - **Rama**: `desarrollo`.
