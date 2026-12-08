@@ -42,6 +42,25 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Roleplay: formato del narrador, acciones, diálogo y saltos de escena
+
+- **Rama**: `desarrollo`.
+- **Qué (prompt)**: `ScenePromptBuilder.build` añade un bloque **«Writing format»**:
+  - `[ ... ]` para el narrador omnisciente: entorno, tiempo, clima, eventos fuera de plano, acciones observables y consecuencias; **nunca** diálogo, pensamientos ni decisiones de personajes o del jugador.
+  - `* ... *` para acciones y pensamientos del hablante.
+  - `" ... "` para diálogo.
+  - `---` en una línea propia para cambiar de escena.
+  - La sugerencia de una acción para la persona solo se permite **cuando el jugador la pide** con el botón Sugerir.
+  - La instrucción final acepta un bloque de narrador suelto `[ ... ]` sin `Nombre:`.
+- **Qué (parser/render)**:
+  - `SceneBlock` gana `breakLine`; `parseSceneBlocks` reconoce bloques `[...]` sueltos (también multilínea) y `---` como separador.
+  - `SceneMessageText` pinta el separador, quita los corchetes exteriores y los asteriscos de los bloques de narrador, y los deja en cursiva.
+  - Los bloques de personaje siguen usando Markdown, así que `*acción*` y `"diálogo"` se ven como siempre.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/SceneMessageText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario definió el formato de su roleplay (`*acción*`, `"diálogo"`, `[]` narrador, `---` escena) y quiere un narrador omnisciente que ayude a continuar solo cuando se le pide, sin decidir por el jugador.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 440 pruebas, 0 fallos**, incluidas las de formato y separador). APK release arm64 (**542.407.497 B**, MD5 `89a077dc473ae80c435c106e0dd3a127`, sin `testOnly`) en https://gofile.io/d/BPOvtc0b; misma firma que los APK de hoy.
+- **Pendiente**: ajuste de formato por escena/tarjeta (por ejemplo `**acción**` o diálogo limpio en algunas tarjetas) y detección automática desde `mes_example`. En 1 a 1 se sigue respetando la tarjeta.
+
 ### 2026-12-08 — Roleplay: la persona de escena se queda sin icono
 
 - **Rama**: `desarrollo`.

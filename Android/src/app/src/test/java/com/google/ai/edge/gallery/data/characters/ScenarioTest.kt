@@ -177,6 +177,31 @@ class ScenarioTest {
         assertNull(ScenePromptBuilder.suggestionInstruction("Héctor", narrator = false))
     }
 
+    @Test fun sceneFormatNarratorAndBreak() {
+        val prompt =
+            ScenePromptBuilder.build(
+                "",
+                "",
+                members,
+                "Héctor",
+                narrator = true,
+                persona = ScenePromptBuilder.Member("Héctor", ""),
+            )
+        assertTrue(prompt.contains("Writing format"))
+        assertTrue(prompt.contains("square brackets"))
+        assertTrue(prompt.contains("*action*"))
+        assertTrue(prompt.contains("---"))
+
+        val blocks =
+            ScenePromptBuilder.parseSceneBlocks(
+                "Ana: hola.\n---\n[El viento sopla.]\nLuis: ey.",
+                listOf("Ana", "Luis"),
+                fallbackSpeaker = ScenePromptBuilder.NARRATOR,
+            )
+        assertTrue(blocks.any { it.breakLine })
+        assertTrue(blocks.any { it.narrator && it.text == "[El viento sopla.]" })
+    }
+
     // BUG-037: el modelo escribe "Narrador:" aunque el nombre interno sea "Narrator".
     @Test fun filterRecognisesSpanishNarratorAlias() {
         val names = listOf("KIP", "Tohru")

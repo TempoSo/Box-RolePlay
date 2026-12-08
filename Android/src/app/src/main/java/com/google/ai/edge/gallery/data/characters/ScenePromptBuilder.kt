@@ -55,6 +55,24 @@ object ScenePromptBuilder {
             parts += "Muted characters (present but do not write for them): " + mutedNames.joinToString(", ") + "."
         }
         if (narrator) parts += "You may also write as the $NARRATOR to describe the setting, events and actions."
+        val quien = if (persona != null) persona.name.trim().ifEmpty { user } else "the player"
+        parts +=
+            buildString {
+                append("Writing format:\n")
+                if (narrator) {
+                    append("- The Narrator writes inside square brackets: [description]. It is an omniscient observer: ")
+                    append("it describes the setting, time, weather, off-screen events and the observable actions and ")
+                    append("consequences of the characters. It never writes dialogue, inner thoughts or decisions for ")
+                    append("any character or for $quien.\n")
+                }
+                append("- Character and persona actions/thoughts: *action*.\n")
+                append("- Dialogue: \"spoken words\".\n")
+                append("- A scene break is --- on its own line.")
+                if (narrator) {
+                    append("\n- Only when the player explicitly asks for a suggestion may the Narrator propose ONE ")
+                    append("concrete action for $quien inside [ ... ], without dialogue or inner thoughts.")
+                }
+            }
         if (persona != null) {
             val name = persona.name.trim().ifEmpty { user }
             fun r(t: String) = CharacterPromptBuilder.applyMacros(t, "", user).trim()
@@ -69,7 +87,9 @@ object ScenePromptBuilder {
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". You may write as $user only when the turn explicitly asks for it; otherwise never speak, " +
                 "think or act for $user. Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"Name: text\". Only write for the characters listed, for the $NARRATOR when allowed, " +
+                "like \"Name: text\". " +
+                (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
+                "Only write for the characters listed, for the $NARRATOR when allowed, " +
                 "or for $user when the turn asks for it. If a message from the User starts with \"Name:\" " +
                 "(the User is speaking as that name), never write lines for that same name in your reply; " +
                 "answer as the others. Reply in the language $user writes in."
@@ -83,7 +103,9 @@ object ScenePromptBuilder {
                     "The User is $user."
                 }
             parts += "$intro Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"Name: text\". Only write for the characters listed" +
+                "like \"Name: text\". " +
+                (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
+                "Only write for the characters listed" +
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". Never speak, think or act for $user. " +
                 "If a message from the User starts with \"Name:\" (the User is speaking as that name), " +
@@ -263,12 +285,19 @@ object ScenePromptBuilder {
     }
 
     /** Un bloque de una respuesta de escena, ya sin el encabezado `Nombre:`. */
-    data class SceneBlock(val speaker: String, val text: String, val narrator: Boolean = false)
+    data class SceneBlock(
+        val speaker: String,
+        val text: String,
+        val narrator: Boolean = false,
+        /** Separador de escena `---`; no lleva hablante. */
+        val breakLine: Boolean = false,
+    )
 
     /**
-     * Trocea una respuesta de escena en bloques por `Nombre:`. El texto previo al primer encabezado
-     * se asigna a [fallbackSpeaker] (la persona en un mensaje del usuario, el narrador en uno de la
-     * IA). Los encabezados desconocidos se dejan como texto para no perder nada.
+     * Trocea una respuesta de escena en bloques por `Nombre:` y por el formato de la escena:
+     * `[...]` es un bloque del narrador, `---` un separador y el resto sigue al hablante actual.
+     * El texto previo al primer encabezado se asigna a [fallbackSpeaker] (la persona en un mensaje
+     * del usuario, el narrador en uno de la IA). Los encabezados desconocidos se dejan como texto.
      */
     fun parseSceneBlocks(
         text: String,
@@ -281,6 +310,7 @@ object ScenePromptBuilder {
         val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
         val blocks = mutableListOf<SceneBlock>()
         var speaker: String? = null
+        var enCorchetes = false
         val buffer = StringBuilder()
         fun flush() {
             val body = buffer.toString().trim()
@@ -291,13 +321,32 @@ object ScenePromptBuilder {
             buffer.setLength(0)
         }
         for (raw in text.replace("\r\n", "\n").split("\n")) {
+            val trimmed = raw.trim()
+            if (trimmed == "---") {
+                flush()
+                blocks += SceneBlock("", "", breakLine = true)
+                speaker = null
+                enCorchetes = false
+                continue
+            }
             val header = headerSpeaker(raw, known)
             if (header != null) {
                 flush()
                 speaker = header
+                enCorchetes = false
                 val colon = raw.indexOf(':')
                 val rest = if (colon >= 0) raw.substring(colon + 1).trimStart() else ""
                 buffer.append(rest.removePrefix("**").trimStart())
+            } else if (enCorchetes) {
+                if (buffer.isNotEmpty()) buffer.append('\n')
+                buffer.append(raw)
+                if (trimmed.endsWith("]")) enCorchetes = false
+            } else if (trimmed.startsWith("[")) {
+                // Bloque de narrador suelto: [El viento cruza la sala.]
+                flush()
+                speaker = NARRATOR
+                buffer.append(raw)
+                enCorchetes = !trimmed.endsWith("]")
             } else {
                 if (buffer.isNotEmpty()) buffer.append('\n')
                 buffer.append(raw)

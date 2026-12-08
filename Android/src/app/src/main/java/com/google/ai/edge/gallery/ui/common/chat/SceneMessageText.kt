@@ -51,7 +51,11 @@ fun SceneMessageText(
   SelectionContainer {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       blocks.forEachIndexed { index, block ->
-        if (index > 0) HorizontalDivider(color = bodyColor.copy(alpha = 0.15f))
+        if (block.breakLine) {
+          HorizontalDivider(color = bodyColor.copy(alpha = 0.25f))
+          return@forEachIndexed
+        }
+        if (index > 0 && !blocks[index - 1].breakLine) HorizontalDivider(color = bodyColor.copy(alpha = 0.15f))
         if (block.speaker.isNotBlank()) {
           val isPersona = personaName != null && block.speaker.equals(personaName, ignoreCase = true)
           Text(
@@ -67,7 +71,13 @@ fun SceneMessageText(
           )
         }
         if (block.narrator) {
-          val narratorText = block.text.trim().removeSurrounding("[", "]").trim()
+          val narratorText =
+            block.text
+              .trim()
+              .removeSurrounding("[", "]")
+              .trim()
+              .lines()
+              .joinToString("\n") { it.trim().removeSurrounding("*").trim() }
           Text(
             narratorText.ifEmpty { block.text },
             style = MaterialTheme.typography.bodyMedium,
