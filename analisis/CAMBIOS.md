@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Roleplay: la persona de escena se queda sin icono
+
+- **Rama**: `desarrollo`.
+- **Qué**: se quita el icono `Person` del chip de la persona en `SceneSpeakerBar`. Los iconos quedan solo en los tres controles de escena (`Casino`, `AutoStories`, `AutoAwesome`); la persona y los personajes se distinguen por su nombre.
+- **Por qué**: la persona es un personaje más en la escena. Ponerle un icono propio la separaba del resto; poner el mismo icono a todos los personajes solo añadía ruido. Los iconos ahora significan «control de escena», no «tipo de hablante».
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 439 pruebas, 0 fallos**). APK release arm64 (**542.407.497 B**, MD5 `68d97451227d0d44e5ae7977f26791da`, sin `testOnly`) en https://gofile.io/d/M5F3vgMe; misma firma que los APK de hoy.
+
 ### 2026-12-08 — Roleplay: barra de escena con iconos, separador y botón «Sugerir»
 
 - **Rama**: `desarrollo`.

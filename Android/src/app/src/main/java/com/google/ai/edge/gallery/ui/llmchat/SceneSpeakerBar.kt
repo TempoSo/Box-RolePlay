@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Casino
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -89,7 +88,6 @@ fun SceneSpeakerBar(
                 FilterChip(
                     selected = selected == null,
                     onClick = { onSelect(null) },
-                    leadingIcon = { Icon(Icons.Rounded.Person, null, Modifier.size(18.dp)) },
                     label = { Text(personaName?.trim()?.takeIf { it.isNotEmpty() } ?: "Yo") },
                 )
             }
