@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — Roleplay: bloques por hablante, colores y narrador en cursiva
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - Nuevo `ui/common/chat/SceneMessageText.kt`: en una escena, el texto se trocea por `Nombre:` y cada bloque se pinta con su **etiqueta de hablante**, un **color estable por personaje** y un separador. El **narrador** va en cursiva y con el color atenuado; la **persona** usa el color primario; en el mensaje del usuario el texto sigue en blanco.
+  - `ScenePromptBuilder.parseSceneBlocks` es la lógica pura del troceado: reconoce `Nombre:`, `**Nombre:**`, el texto previo al primer encabezado (se asigna al hablante de respaldo) y no pierde encabezados desconocidos. Los bloques vacíos se descartan.
+  - `ChatPanel` usa `SceneMessageText` solo en escenas; el chat 1 a 1 sigue con `MessageBodyText`. `ChatView` recibe `sceneNames` y `scenePersonaName` para colorear y trocear.
+  - Las acciones (Copiar, Editar, Regenerar…) siguen actuando sobre el mensaje completo, con sus `Nombre:` incluidos; la vista solo cambia la presentación.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/SceneMessageText.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatView.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió seguir con la parte visual: narrador en cursiva, color por personaje y que cada `Nombre:` se lea como un bloque propio.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 438 pruebas, 0 fallos**, incluida la prueba de troceado). APK release arm64 (**542.391.113 B**, MD5 `6391e8cb3c41eaab4bfe650af52017ca`, sin `testOnly`) en https://gofile.io/d/3Up7tp00; misma firma que los APK de hoy.
+- **Nota**: los bloques van dentro de la burbuja del mensaje con etiqueta y separador; **no** son burbujas independientes todavía. Si al probarlo quieres burbujas separadas de verdad (cada una con su fondo y acciones), se hace en la siguiente pasada.
+
 ### 2026-12-07 — Roleplay: prompt pulido, mute por personaje y aleatorio «pooled»
 
 - **Rama**: `desarrollo`.

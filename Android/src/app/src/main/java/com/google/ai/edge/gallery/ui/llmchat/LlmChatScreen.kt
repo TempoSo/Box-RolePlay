@@ -553,6 +553,8 @@ fun ChatViewWrapper(
     conversationId = conversationId,
     autoResumeConversation = autoResumeConversation,
     sceneMode = sceneNames.isNotEmpty(),
+    sceneNames = sceneNames,
+    scenePersonaName = scenePersonaName,
   )
 }
 

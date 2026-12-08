@@ -125,6 +125,8 @@ fun ChatView(
   onSystemPromptChanged: (String) -> Unit = {},
   sendMessageTrigger: SendMessageTrigger? = null,
   sceneMode: Boolean = false,
+  sceneNames: List<String> = emptyList(),
+  scenePersonaName: String? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
@@ -355,6 +357,8 @@ fun ChatView(
                 aboveInputComposable = aboveInputComposable,
                 backgroundCharacterId = backgroundCharacterId,
                 sceneMode = sceneMode,
+                sceneNames = sceneNames,
+                scenePersonaName = scenePersonaName,
               )
             // Model download
             false ->

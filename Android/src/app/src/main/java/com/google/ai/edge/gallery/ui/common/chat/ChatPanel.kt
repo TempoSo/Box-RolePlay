@@ -144,6 +144,10 @@ fun ChatPanel(
   backgroundCharacterId: String = "",
   /** Escena de roleplay: todos los mensajes van a la izquierda, como un guion. */
   sceneMode: Boolean = false,
+  /** Nombres de los personajes de la escena, para trocear cada `Nombre:` al pintar. */
+  sceneNames: List<String> = emptyList(),
+  /** Nombre de la persona de la escena (para colorear su bloque). */
+  scenePersonaName: String? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
@@ -438,7 +442,11 @@ fun ChatPanel(
                     when (message) {
                       // Text
                       is ChatMessageText ->
-                        MessageBodyText(message = message, inProgress = uiState.inProgress)
+                        if (sceneMode) {
+                          SceneMessageText(message = message, names = sceneNames, personaName = scenePersonaName)
+                        } else {
+                          MessageBodyText(message = message, inProgress = uiState.inProgress)
+                        }
 
                       // Image
                       is ChatMessageImage -> {

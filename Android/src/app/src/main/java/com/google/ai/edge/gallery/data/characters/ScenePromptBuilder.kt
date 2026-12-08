@@ -248,6 +248,55 @@ object ScenePromptBuilder {
         return text.replace("\r\n", "\n").split("\n").mapNotNull { headerSpeaker(it, known) }.toSet()
     }
 
+    /** Un bloque de una respuesta de escena, ya sin el encabezado `Nombre:`. */
+    data class SceneBlock(val speaker: String, val text: String, val narrator: Boolean = false)
+
+    /**
+     * Trocea una respuesta de escena en bloques por `Nombre:`. El texto previo al primer encabezado
+     * se asigna a [fallbackSpeaker] (la persona en un mensaje del usuario, el narrador en uno de la
+     * IA). Los encabezados desconocidos se dejan como texto para no perder nada.
+     */
+    fun parseSceneBlocks(
+        text: String,
+        names: List<String>,
+        personaName: String? = null,
+        fallbackSpeaker: String? = null,
+    ): List<SceneBlock> {
+        if (text.isBlank()) return emptyList()
+        val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
+        val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
+        val blocks = mutableListOf<SceneBlock>()
+        var speaker: String? = null
+        val buffer = StringBuilder()
+        fun flush() {
+            val body = buffer.toString().trim()
+            if (body.isNotEmpty()) {
+                val who = speaker ?: fallbackSpeaker.orEmpty()
+                blocks += SceneBlock(who, body, who.equals(NARRATOR, ignoreCase = true))
+            }
+            buffer.setLength(0)
+        }
+        for (raw in text.replace("\r\n", "\n").split("\n")) {
+            val header = headerSpeaker(raw, known)
+            if (header != null) {
+                flush()
+                speaker = header
+                val colon = raw.indexOf(':')
+                val rest = if (colon >= 0) raw.substring(colon + 1).trimStart() else ""
+                buffer.append(rest.removePrefix("**").trimStart())
+            } else {
+                if (buffer.isNotEmpty()) buffer.append('\n')
+                buffer.append(raw)
+            }
+        }
+        flush()
+        if (blocks.isEmpty()) {
+            val who = fallbackSpeaker.orEmpty()
+            return listOf(SceneBlock(who, text.trim(), who.equals(NARRATOR, ignoreCase = true)))
+        }
+        return blocks
+    }
+
     /**
      * Post-filtrado defensivo de la respuesta (BUG-004): el formato es `Nombre: texto`. Elimina las
      * líneas/bloques de hablantes conocidos que no estén permitidos en el turno y limpia los huecos.

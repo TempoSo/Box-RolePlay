@@ -151,6 +151,25 @@ class ScenarioTest {
         assertEquals(listOf("Luis"), forced.allowed)
     }
 
+    @Test fun sceneBlocksSplitBySpeaker() {
+        val blocks =
+            ScenePromptBuilder.parseSceneBlocks(
+                "Ana: hola.\n**Luis:** ey.\nNarrador: llueve.\nlínea extra",
+                listOf("Ana", "Luis"),
+                personaName = "Héctor",
+                fallbackSpeaker = "Héctor",
+            )
+        assertEquals(listOf("Ana", "Luis", ScenePromptBuilder.NARRATOR), blocks.map { it.speaker })
+        assertEquals("hola.", blocks[0].text)
+        assertEquals("ey.", blocks[1].text)
+        assertEquals("llueve.\nlínea extra", blocks[2].text)
+        assertTrue(blocks[2].narrator)
+
+        val pre = ScenePromptBuilder.parseSceneBlocks("texto suelto\nAna: hola", listOf("Ana"), fallbackSpeaker = "the player")
+        assertEquals("the player", pre[0].speaker)
+        assertEquals("texto suelto", pre[0].text)
+    }
+
     // BUG-037: el modelo escribe "Narrador:" aunque el nombre interno sea "Narrator".
     @Test fun filterRecognisesSpanishNarratorAlias() {
         val names = listOf("KIP", "Tohru")

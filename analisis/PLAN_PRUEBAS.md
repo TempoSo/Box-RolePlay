@@ -88,6 +88,9 @@
 
 ## 🚧 Pendiente — Roleplay: persona como hablante y guion (código 2026-12-07)
 
+- [ ] **Bloques por hablante**: en una respuesta con varios `Nombre:`, cada bloque debe mostrar su etiqueta, un color estable por personaje y un separador; el narrador en cursiva y la persona con el color primario. Repetir otro turno y comprobar que cada personaje conserva su color.
+- [ ] **Usuario como personaje**: escribir como un personaje debe mostrar su etiqueta y su texto sin el `Nombre:` duplicado; copiar/editar sigue usando el mensaje completo.
+- [ ] **1 a 1 intacto**: un chat normal no debe trocear por `Nombre:` ni cambiar sus burbujas.
 - [ ] **Mute por personaje**: en el selector de participantes, silenciar a uno (🔇). En la barra de escena debe salir con 🔇; el prompt lo marca como silenciado; el aleatorio no lo elige y el filtro no deja que hable en un turno normal. Forzarlo con su chip + enviar vacío sí debe hacerle hablar.
 - [ ] **Aleatorio pooled**: con 3 personajes, pulsar 🎲 varias veces; no debe repetir hasta que hayan hablado todos los no silenciados desde tu último mensaje. Al enviar un mensaje tuyo, el pool se reinicia.
 - [ ] **Prompt con/sin persona**: comprobar que con Héctor dice `The player's persona: Héctor. ...` y sin persona `The player has no name set; refer to them as "the player".` (sin doble dos puntos).
