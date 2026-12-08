@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — «Comprobar audio» con tramos y Generador de imágenes oculto
+
+- **Rama**: `desarrollo`.
+- **Qué (Voice Studio)**:
+  - Nuevo `tts/VoiceQualityAudit.kt`: auditoría determinista de la variante seleccionada en ventanas de 100 ms. Avisa de **silencio largo** (≥1 s), **clipping**, **volumen bajo/alto** (≥0,5 s y 12 dB respecto a la mediana de los tramos con voz), **muestras inválidas** y **audio vacío**, con inicio y fin; máximo 100 avisos. No puntúa la voz ni la naturalidad.
+  - En el paso «3 · Comparación» hay un botón **«Comprobar audio»** que analiza C/D/E/F. La tarjeta lista los avisos y **al tocar uno reproduce ese tramo** (con 0,2 s de margen). Se reinicia al cambiar de variante.
+  - 7 pruebas nuevas en `VoiceQualityAuditTest`.
+  - La idea está inspirada en la comprobación de audio de VoiceStudio (Palash Debnath), pero **reimplementada desde cero**: su repo es AGPL-3.0 y no se ha copiado código.
+- **Qué (apps)**:
+  - `BoxAppRegistry.visible` excluye `IMAGE_GEN`; `BoxAppsScreen` usa esa lista y `BoxInferenceScreen` ya no muestra la tarjeta «Generador de imágenes». La tarea y la ruta siguen existiendo para los modelos, pero la app no aparece mientras no se trabaje en ella.
+- **Archivos nuevos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceQualityAudit.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceQualityAuditTest.kt`.
+- **Archivos modificados**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt` (botón, tarjeta y textos), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BoxApps.kt` (lista visible), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxInferenceScreen.kt` (fuera la tarjeta), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt` (fuera el callback de imágenes), `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: la comprobación con tramos es lo más útil que encontramos en el repo de VoiceStudio para mejorar la referencia que clona Pocket; el usuario no va a trabajar el generador de imágenes por ahora.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 434 pruebas, 0 fallos**, incluidas las 7 nuevas). APK release arm64 (**542.358.345 B**, MD5 `e9f707b6ec59dde8e1f240c8307498b4`, sin `testOnly`) en https://gofile.io/d/9HofqVIB; misma firma que los APK de hoy. Pendiente de probar en el Xiaomi.
+
 ### 2026-12-07 — El interruptor de dictado local ya cuenta Whisper
 
 - **Rama**: `desarrollo`.

@@ -81,6 +81,7 @@ import com.google.ai.edge.gallery.tts.VoiceLabConfig
 import com.google.ai.edge.gallery.tts.VoiceLabSettings
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceQuality
+import com.google.ai.edge.gallery.tts.VoiceQualityAudit
 import com.google.ai.edge.gallery.tts.VoiceRecorder
 import com.google.ai.edge.gallery.tts.VoiceScript
 import com.google.ai.edge.gallery.tts.VoiceStore
@@ -753,6 +754,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               HorizontalDivider()
               Text("3 · Comparación", style = MaterialTheme.typography.titleSmall)
               val chosen = result.variant(variantKey)
+              // Se reinicia al cambiar de variante: cada comprobación es de la señal elegida.
+              var audioCheck by remember(result, variantKey) { mutableStateOf<VoiceQualityAudit.Report?>(null) }
+              var checking by remember(result, variantKey) { mutableStateOf(false) }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 FilterChip(selected = variantKey == "reference", onClick = { variantKey = "reference" }, label = { Text("Referencia") })
                 FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text("Limpia") })
@@ -822,11 +826,69 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 TextButton(onClick = { showReport = true }) { Text("Informe técnico") }
+                TextButton(
+                  onClick = {
+                    if (checking) return@TextButton
+                    checking = true
+                    scope.launch {
+                      val report =
+                        withContext(Dispatchers.Default) {
+                          WavReader.parse(chosen.wav)?.let { VoiceQualityAudit.analyze(it.samples, it.sampleRate) }
+                        }
+                      checking = false
+                      if (report == null) {
+                        Toast.makeText(context, "No se pudo leer el WAV de la variante.", Toast.LENGTH_LONG).show()
+                      } else {
+                        audioCheck = report
+                      }
+                    }
+                  },
+                  enabled = !checking,
+                ) {
+                  Text(if (checking) "Comprobando…" else "Comprobar audio")
+                }
                 TextButton(onClick = { pendingBytes = result.variant(variantKey).wav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_${variantKey}.wav") }) {
                   Text("Exportar WAV")
                 }
                 TextButton(onClick = { pendingBytes = result.fxWav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_fx.wav") }) {
                   Text("Exportar con FX")
+                }
+              }
+              audioCheck?.let { report ->
+                Card(Modifier.fillMaxWidth()) {
+                  Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Comprobación de «${chosen.label}»", style = MaterialTheme.typography.titleSmall)
+                    if (report.clean) {
+                      Text(
+                        "Sin avisos: no hay silencios largos, clipping ni saltos de volumen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    } else {
+                      Text(
+                        "Toca un aviso para oír ese tramo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      report.warnings.forEachIndexed { index, warning ->
+                        TextButton(
+                          onClick = {
+                            val pcm = WavReader.parse(chosen.wav)
+                            if (pcm != null) {
+                              val from = (warning.startSec - 0.2f).coerceAtLeast(0f)
+                              val to = (warning.endSec + 0.2f).coerceAtMost(pcm.seconds)
+                              if (to > from) {
+                                val slice = VoiceLab.slice(pcm.samples, pcm.sampleRate, from, to)
+                                playBytes("check:$index", WavWriter.pcm16Mono(slice, pcm.sampleRate))
+                              }
+                            }
+                          },
+                        ) {
+                          Text("${warning.kind.label} · %.1f–%.1f s".format(warning.startSec, warning.endSec))
+                        }
+                      }
+                    }
+                  }
                 }
               }
 
@@ -1113,7 +1175,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               "1. Abre «Tomas» y lee el guion por defecto (o edítalo); el contador te dice si durará 5-12 s. Graba en silencio y sin saturar.",
               "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
               "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
-              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares.",
+              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares. «Comprobar audio» marca silencios, clipping y saltos de volumen con su tramo.",
               "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
               "6. Guarda con nombre, etiquetas y notas; márcala como predeterminada o expórtala a WAV.",
               "7. En «Texto a voz», usa esa voz guardada y escribe el texto allí (además del refuerzo local).",
@@ -1127,6 +1189,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               "Es procesamiento local con DSP clásico, RNNoise o DPDFNet opcionales: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
               "DPDFNet (10,5 MB) va incluido en el APK y funciona sin red; RNNoise y él limpian la misma muestra para poder compararlos.",
               "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
+              "«Comprobar audio» es una auditoría de señal (silencio, clipping, volumen): avisa del tramo, pero no mide naturalidad ni parecido con la voz.",
               "El guion de «Tomas» es solo referencia para leer: no genera voz. Voice Studio no hace clonación ni conversión de timbre.",
               "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta (el guion sí se guarda).",
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

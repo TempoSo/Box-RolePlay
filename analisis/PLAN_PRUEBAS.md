@@ -86,8 +86,15 @@
 
 ---
 
+## 🚧 Pendiente — Apps: Generador de imágenes oculto (código 2026-12-07)
+
+- [ ] **Apps**: en «Tus apps» no aparece «Generador de imágenes»; el resto de apps sigue igual.
+- [ ] **Inferencia**: la pantalla de Configuración de inferencia ya no muestra la sección ni la tarjeta «Generador de imágenes».
+- [ ] **Sin borrar nada**: los modelos de imagen siguen en el gestor de modelos si se consultan; solo se ha ocultado la app.
+
 ## 🚧 Pendiente — Voice Studio: DPDFNet y referencia por defecto (código 2026-12-07)
 
+- [ ] **Comprobar audio**: analizar una toma y pulsar «Comprobar audio» sobre cada variante. Con una muestra con un silencio largo o clipping deben salir avisos con su tramo; al tocar uno se oye ese trozo. Una toma limpia debe decir «Sin avisos».
 - [ ] **Vista por defecto**: grabar o importar una toma, analizar y comprobar que el chip
       seleccionado es **«Referencia»** (no RNNoise ni Limpia) y que el informe y la duración son
       los de la toma completa con pausas naturales.

@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 
 /**
- * Una mini-app de Box: funciona por sí sola (voz, visión, imágenes, transcripción, benchmark…)
+ * Una mini-app de Box: funciona por sí sola (voz, visión, transcripción, benchmark…)
  * o combinada dentro de Roleplay. Para añadir una app nueva basta agregarla a [BoxAppRegistry]
  * y manejar su id en la navegación (GalleryNavGraph, `onOpenApp`).
  */
@@ -101,6 +101,12 @@ object BoxAppRegistry {
     val pinned: List<String> = listOf(BoxAppIds.ROLEPLAY, BoxAppIds.SCENARIOS, BoxAppIds.TTS, BoxAppIds.VISION)
 
     fun byId(id: String): BoxApp? = all.firstOrNull { it.id == id }
+
+    /**
+     * Apps visibles en el grid. El generador de imágenes queda oculto (pero su tarea y su ruta
+     * siguen existiendo) mientras no se trabaje en él.
+     */
+    val visible: List<BoxApp> = all.filterNot { it.id == BoxAppIds.IMAGE_GEN }
 }
 
 /** Icono de app: cuadrado redondeado con degradado y el símbolo en blanco. */
@@ -138,7 +144,7 @@ fun BoxAppTile(app: BoxApp, onClick: () -> Unit, iconSize: androidx.compose.ui.u
 @Composable
 fun BoxAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
-    val shown = BoxAppRegistry.all.filter {
+    val shown = BoxAppRegistry.visible.filter {
         query.isBlank() || it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
     }
     BoxScaffold(title = "Apps", subtitle = "Cada app funciona sola; Roleplay las junta todas", onBack = onBack) {

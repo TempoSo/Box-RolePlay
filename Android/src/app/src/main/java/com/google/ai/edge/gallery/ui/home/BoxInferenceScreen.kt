@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RemoveRedEye
@@ -68,7 +67,6 @@ fun BoxInferenceScreen(
   onSelectModel: (String) -> Unit,
   onAddModel: () -> Unit,
   onOpenHf: () -> Unit = {},
-  onOpenImageGen: () -> Unit,
   onBack: () -> Unit,
   viewModel: RoleplayViewModel = hiltViewModel(),
 ) {
@@ -296,14 +294,6 @@ fun BoxInferenceScreen(
           selected = f == mmproj,
         )
       }
-
-      BoxSectionLabel("Generación de imágenes")
-      BoxActionCard(
-        icon = Icons.Rounded.Image,
-        title = "Generador de imágenes",
-        subtitle = "Elige o importa un modelo de generación de imágenes",
-        onClick = onOpenImageGen,
-      )
 
       BoxSectionLabel("Mis personas")
       BoxActionCard(

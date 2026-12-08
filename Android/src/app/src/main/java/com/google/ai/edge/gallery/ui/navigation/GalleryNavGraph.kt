@@ -446,11 +446,6 @@ fun GalleryNavHost(
         },
         onAddModel = { navController.navigate(modelsRoute(startImport = true)) },
         onOpenHf = { navController.navigate(ROUTE_HF) },
-        onOpenImageGen = {
-          pickedTask = modelManagerViewModel.getTaskById(BuiltInTaskId.IMAGE_GEN)
-          enableModelListAnimation = true
-          navController.navigate(ROUTE_MODEL_LIST)
-        },
         onBack = { navController.navigateUp() },
       )
     }
