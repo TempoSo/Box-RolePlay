@@ -42,6 +42,24 @@
 
 ## 📝 Registro
 
+### 2026-12-07 — Roleplay: la persona como hablante de escena y guion a la izquierda
+
+- **Rama**: `desarrollo`.
+- **Qué (persona)**:
+  - `ScenePromptBuilder.build` acepta una `persona: Member?`. La pinta como **«The player's persona (the User)»** con su descripción y permite que la IA escriba por ella **solo cuando el turno lo pide**; si no, sigue prohibido hablar por la persona.
+  - Nuevo `Speaker.Persona`: `restriction`, `userTurnRestriction` y `restrictionForReply` aceptan `personaName`. Cuando el usuario escribe como su persona, la IA responde como los personajes y **nunca** como ella; al forzar el turno de la persona, el filtro deja pasar su encabezado y quita los demás.
+  - `ScenariosViewModel` pasa la persona al prompt; `ChatRepository.scenePersona` la recupera por el `personaId` de la conversación. Las escenas antiguas con persona **reconstruyen el prompt una vez** al abrirse (`rebuildScenePrompt`) para que el modelo sepa que es un hablante más.
+  - `LlmChatViewModel` guarda narrador y persona de la escena para que regenerar/swipe use la misma restricción.
+- **Qué (interfaz)**:
+  - La barra de escena muestra el **nombre de la persona** en su chip, no «Yo». El texto que escribe el usuario se guarda como `Nombre: texto`.
+  - Enviar con el campo vacío y la persona seleccionada fuerza un turno de la IA **como la persona** (Layla style). `allowEmptySend` se habilita cuando hay persona.
+  - `ChatView`/`ChatPanel`/`MessageSender` estrenan `sceneMode`: en una escena **todos los mensajes van a la izquierda** (usuario y agente), sin las etiquetas «You» ni el nombre del modelo; los avisos del sistema se centran. El chat 1 a 1 conserva derecha/izquierda.
+  - El narrador sigue el ajuste de la escena (por defecto **ON**); no se fuerza en cada turno.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenariosViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/local/ChatRepository.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatView.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/MessageSender.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quiere que la persona sea un hablante más de la escena (como hace Layla), con su nombre en la barra y la posibilidad de que la IA la interprete al pedirlo; y que la escena se lea como un guion, no como un chat 1 a 1.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**69 suites, 435 pruebas, 0 fallos**, incluida la prueba nueva de persona). APK release arm64 (**542.374.729 B**, MD5 `806af86df2d7fc9d05ebc7cc69448cbe`, sin `testOnly`) en https://gofile.io/d/C4XLrpJp; misma firma que los APK de hoy.
+- **Pendiente (segunda tanda)**: mute por personaje y aleatorio «pooled» (no repetir hasta que hablen los demás), estilos por hablante (narrador en cursiva, color estable por personaje) y las pruebas en el Xiaomi.
+
 ### 2026-12-07 — «Comprobar audio» con tramos y Generador de imágenes oculto
 
 - **Rama**: `desarrollo`.

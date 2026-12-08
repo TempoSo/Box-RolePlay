@@ -19,6 +19,8 @@ object ScenePromptBuilder {
         /** Habla el propio usuario (su persona). */
         object User : Speaker()
         class Character(val name: String) : Speaker()
+        /** La IA escribe un turno como la persona del usuario (Layla permite elegirla como hablante). */
+        class Persona(val name: String) : Speaker()
     }
 
     fun build(
@@ -28,6 +30,7 @@ object ScenePromptBuilder {
         userName: String,
         userDescription: String = "",
         narrator: Boolean = true,
+        persona: Member? = null,
     ): String {
         val user = userName.trim().ifEmpty { CharacterPromptBuilder.DEFAULT_USER_NAME }
         val parts = mutableListOf<String>()
@@ -47,15 +50,33 @@ object ScenePromptBuilder {
         }
         if (lines.isNotEmpty()) parts += "Characters you control:\n" + lines.joinToString("\n")
         if (narrator) parts += "You may also write as the $NARRATOR to describe the setting, events and actions."
-        userDescription.trim().takeIf { it.isNotEmpty() }
-            ?.let { parts += "Information about $user: ${CharacterPromptBuilder.applyMacros(it, "", user)}" }
-        parts += "The User is $user. Write every message as lines that start with the speaker's name and a colon, " +
-            "like \"Name: text\". Only write for the characters listed" +
-            (if (narrator) " and the $NARRATOR" else "") +
-            ". Never speak, think or act for $user. " +
-            "If a message from the User starts with \"Name:\" (the User is speaking as that name), " +
-            "never write lines for that same name in your reply; answer as the others. " +
-            "Reply in the language $user writes in."
+        if (persona != null) {
+            val name = persona.name.trim().ifEmpty { user }
+            fun r(t: String) = CharacterPromptBuilder.applyMacros(t, "", user).trim()
+            val detail = buildString {
+                r(persona.description).takeIf { it.isNotEmpty() }?.let { append(": $it") }
+                r(persona.personality).takeIf { it.isNotEmpty() }?.let { append(" Personality: $it") }
+            }
+            parts += "The player's persona (the User): $name$detail"
+            parts += "The player controls $user. You control the characters listed" +
+                (if (narrator) " and the $NARRATOR" else "") +
+                ". You may write as $user only when the turn explicitly asks for it; otherwise never speak, " +
+                "think or act for $user. Write every message as lines that start with the speaker's name and a colon, " +
+                "like \"Name: text\". Only write for the characters listed, for the $NARRATOR when allowed, " +
+                "or for $user when the turn asks for it. If a message from the User starts with \"Name:\" " +
+                "(the User is speaking as that name), never write lines for that same name in your reply; " +
+                "answer as the others. Reply in the language $user writes in."
+        } else {
+            userDescription.trim().takeIf { it.isNotEmpty() }
+                ?.let { parts += "Information about $user: ${CharacterPromptBuilder.applyMacros(it, "", user)}" }
+            parts += "The User is $user. Write every message as lines that start with the speaker's name and a colon, " +
+                "like \"Name: text\". Only write for the characters listed" +
+                (if (narrator) " and the $NARRATOR" else "") +
+                ". Never speak, think or act for $user. " +
+                "If a message from the User starts with \"Name:\" (the User is speaking as that name), " +
+                "never write lines for that same name in your reply; answer as the others. " +
+                "Reply in the language $user writes in."
+        }
         return parts.joinToString("\n\n")
     }
 
@@ -92,6 +113,8 @@ object ScenePromptBuilder {
             Speaker.Narrator -> "(Next message: write ONLY as the $NARRATOR. One single response, formatted as \"$NARRATOR: text\". Do not write as any character and do not add lines for anyone else.)"
             is Speaker.Character ->
                 "(Next message: write ONLY as ${speaker.name}. One single response, formatted as \"${speaker.name}: text\". Do not write as any other character, do not add the $NARRATOR, and do not describe events outside ${speaker.name}'s words and actions.)"
+            is Speaker.Persona ->
+                "(Next message: write ONLY as ${speaker.name}, the player's persona. One single response, formatted as \"${speaker.name}: text\". Do not write as any other character and do not add the $NARRATOR.)"
             Speaker.Random -> pickRandom(names, last, random)?.let { turnInstruction(Speaker.Character(it), names, last, random) }
         }
 
@@ -109,31 +132,51 @@ object ScenePromptBuilder {
     )
 
     /** Restricción para un hablante concreto. [speaker] debe ser el hablante ya resuelto. */
-    fun restriction(speaker: Speaker, names: List<String>, narrator: Boolean = true): TurnRestriction? {
+    fun restriction(
+        speaker: Speaker,
+        names: List<String>,
+        narrator: Boolean = true,
+        personaName: String? = null,
+    ): TurnRestriction? {
+        val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
         val allowed =
             when (speaker) {
                 Speaker.User -> return null
                 Speaker.Narrator -> if (narrator) listOf(NARRATOR) else return null
                 is Speaker.Character -> listOf(speaker.name)
+                is Speaker.Persona -> listOf(speaker.name)
                 Speaker.Random -> return null
             }
-        val known = (names + NARRATOR).distinct()
+        val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
         val instruction = turnInstruction(speaker, names, null) ?: return null
         return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
     }
 
     /**
      * Restricción cuando escribe el usuario: la IA contesta como los demás. [speaker] es el hablante
-     * elegido en la barra de escena (null = la persona del usuario: sin restricción). El texto que el
-     * usuario ya firmó con `Nombre:` no debe repetirse en la respuesta (lo pide el system prompt).
+     * elegido en la barra de escena (null = la persona del usuario: la IA no puede escribir por ella).
+     * El texto que el usuario ya firmó con `Nombre:` no debe repetirse en la respuesta.
      */
     fun userTurnRestriction(
         speaker: String?,
         names: List<String>,
         narrator: Boolean = true,
+        personaName: String? = null,
     ): TurnRestriction? {
-        val who = speaker?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val known = (names + NARRATOR).distinct()
+        val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
+        val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
+        val who = speaker?.trim()?.takeIf { it.isNotEmpty() }
+        if (who == null) {
+            // El usuario escribió como su persona: la IA responde como los personajes, nunca por ella.
+            if (persona == null) return null
+            val allowed = names.distinct() + (if (narrator) listOf(NARRATOR) else emptyList())
+            if (allowed.isEmpty()) return null
+            val list = allowed.joinToString(", ")
+            val instruction =
+                "(Next message: the User already wrote as $persona. Do not write any line as $persona. " +
+                    "Write ONLY as $list, one single response, each block starting with \"Name:\".)"
+            return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
+        }
         val isNarrator = who.equals(NARRATOR, ignoreCase = true)
         // Nunca se permite repetir al hablante del usuario; el resto de la escena sí.
         val allowed =
@@ -159,17 +202,25 @@ object ScenePromptBuilder {
      * Restricción deducida de una respuesta anterior (para regenerar/swipe): se reutiliza el primer
      * hablante conocido que aparezca como `Nombre:`. Null si la respuesta no tiene encabezados.
      */
-    fun restrictionForReply(reply: String, names: List<String>, narrator: Boolean = true): TurnRestriction? {
+    fun restrictionForReply(
+        reply: String,
+        names: List<String>,
+        narrator: Boolean = true,
+        personaName: String? = null,
+    ): TurnRestriction? {
         if (reply.isBlank()) return null
-        val known = (names + NARRATOR).distinct()
+        val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
+        val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
         val first =
             reply.replace("\r\n", "\n").split("\n").firstNotNullOfOrNull { headerSpeaker(it, known) }
                 ?: return null
-        return restriction(
-            speaker = if (first == NARRATOR) Speaker.Narrator else Speaker.Character(first),
-            names = names,
-            narrator = narrator,
-        )
+        val speaker =
+            when {
+                first == NARRATOR -> Speaker.Narrator
+                persona != null && first.equals(persona, ignoreCase = true) -> Speaker.Persona(persona)
+                else -> Speaker.Character(first)
+            }
+        return restriction(speaker = speaker, names = names, narrator = narrator, personaName = persona)
     }
 
     /**

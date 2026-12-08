@@ -278,6 +278,7 @@ fun ChatViewWrapper(
   // BUG-033/035: opciones de la escena (narrador, persona del usuario, si el modelo responde al enviar).
   var sceneNarrator by remember(conversationId) { mutableStateOf(true) }
   var sceneUsesPersona by remember(conversationId) { mutableStateOf(true) }
+  var scenePersonaName by remember(conversationId) { mutableStateOf<String?>(null) }
   var sceneReplies by remember(conversationId) { mutableStateOf(false) }
   var localTrigger by remember { mutableStateOf<SendMessageTrigger?>(null) }
   androidx.compose.runtime.LaunchedEffect(conversationId) {
@@ -289,6 +290,9 @@ fun ChatViewWrapper(
       sceneNarrator = options.narrator
       sceneUsesPersona = options.usePersona
       sceneReplies = options.replyToUser
+      scenePersonaName =
+        if (!options.usePersona) null
+        else runCatching { viewModel.scenePersona(conversationId!!) }.getOrNull()?.name
       // Sin persona no existe «Yo»: se empieza escribiendo como el narrador o el primer personaje.
       if (!options.usePersona && sceneSpeaker == null) {
         sceneSpeaker = if (options.narrator) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR else sceneNames.firstOrNull()
@@ -308,15 +312,23 @@ fun ChatViewWrapper(
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
       // mensaje (sin azar). Se relanza como turno forzado, igual que «Aleatorio».
       if (trigger == null && sceneNames.isNotEmpty() && !hasPayload) {
-        val who = sceneSpeaker
-        if (who != null) {
+        val forcedSpeaker =
+          when {
+            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR ->
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Narrator
+            sceneSpeaker != null ->
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character(sceneSpeaker!!)
+            sceneUsesPersona && !scenePersonaName.isNullOrBlank() ->
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Persona(scenePersonaName!!)
+            else -> null
+          }
+        if (forcedSpeaker != null) {
           val forced =
             com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
-              speaker =
-                if (who == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Narrator
-                else com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character(who),
+              speaker = forcedSpeaker,
               names = sceneNames,
               narrator = sceneNarrator,
+              personaName = scenePersonaName,
             )
           if (forced != null) {
             localTrigger =
@@ -335,11 +347,17 @@ fun ChatViewWrapper(
               speaker = sceneSpeaker,
               names = sceneNames,
               narrator = sceneNarrator,
+              personaName = scenePersonaName,
             )
       val promptSuffix = trigger?.promptSuffix ?: restriction?.instruction
-      // Escena: si escribes como el narrador o un personaje, tu texto lleva su nombre delante.
+      // Escena: el texto del usuario lleva delante el nombre del hablante elegido (o el de su persona).
       val speakerPrefix =
-        sceneSpeaker?.let { if (it == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR) "Narrator: " else "$it: " }
+        when {
+          sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrator: "
+          sceneSpeaker != null -> "$sceneSpeaker: "
+          sceneUsesPersona && !scenePersonaName.isNullOrBlank() -> "$scenePersonaName: "
+          else -> null
+        }
       val messages =
         if (sceneNames.isEmpty() || speakerPrefix == null) rawMessages
         else
@@ -462,7 +480,8 @@ fun ChatViewWrapper(
     modifier = modifier,
     composableBelowMessageList = composableBelowMessageList,
     showImagePicker = showImagePicker,
-    allowEmptySend = sceneNames.isNotEmpty() && sceneSpeaker != null,
+    allowEmptySend = sceneNames.isNotEmpty() &&
+      (sceneSpeaker != null || (sceneUsesPersona && !scenePersonaName.isNullOrBlank())),
     allowImageOnlySend = allowImageOnlySend,
     emptyStateComposable = emptyStateComposable,
     aboveInputComposable = { model ->
@@ -473,6 +492,7 @@ fun ChatViewWrapper(
           names = sceneNames,
           narrator = sceneNarrator,
           showMe = sceneUsesPersona,
+          personaName = scenePersonaName,
           selected = sceneSpeaker,
           onSelect = { sceneSpeaker = it },
           enabled = !busy,
@@ -512,6 +532,7 @@ fun ChatViewWrapper(
     showAudioPicker = showAudioPicker,
     conversationId = conversationId,
     autoResumeConversation = autoResumeConversation,
+    sceneMode = sceneNames.isNotEmpty(),
   )
 }
 

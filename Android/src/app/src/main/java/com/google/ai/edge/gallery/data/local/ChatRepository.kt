@@ -13,6 +13,7 @@ import com.google.ai.edge.gallery.data.characters.RawMemoryStore
 import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.characters.Scenario
 import com.google.ai.edge.gallery.data.characters.ScenarioStore
+import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 import com.google.ai.edge.gallery.data.local.dao.ConversationDao
 import com.google.ai.edge.gallery.data.local.dao.PersonaDao
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -53,6 +54,41 @@ class ChatRepository @Inject constructor(
         val cid = conversationDao.getConversationById(conversationId)?.characterId ?: return null
         if (!cid.startsWith("scene:")) return null
         return scenarioStore.get(cid.removePrefix("scene:"))
+    }
+
+    /** Persona ligada a la escena (la que se copió al crear la conversación), o null. */
+    suspend fun scenePersona(conversationId: String): com.google.ai.edge.gallery.data.local.entities.UserPersona? {
+        val conv = conversationDao.getConversationById(conversationId) ?: return null
+        if (!conv.characterId.startsWith("scene:")) return null
+        val id = conv.personaId
+        return if (id.isBlank()) null else personaDao.getById(id)
+    }
+
+    /**
+     * Reescribe el prompt de una escena antigua que aún no trataba la persona como hablante. Se hace
+     * una sola vez (las nuevas ya llevan el bloque) para que la persona tenga nombre y descripción.
+     */
+    suspend fun rebuildScenePrompt(conversationId: String): String? {
+        val conv = conversationDao.getConversationById(conversationId) ?: return null
+        if (!conv.characterId.startsWith("scene:")) return null
+        if (conv.systemPrompt.contains("The player's persona")) return null
+        val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return null
+        if (!scenario.usePersona) return null
+        val chars = scenario.participantIds.mapNotNull { characterDao.getById(it) }
+        if (chars.isEmpty()) return null
+        val persona = personaDao.getById(conv.personaId) ?: return null
+        val prompt =
+            ScenePromptBuilder.build(
+                sceneName = scenario.name,
+                scenePrompt = scenario.prompt,
+                members = chars.map { ScenePromptBuilder.Member(it.name, it.description, it.personality) },
+                userName = persona.name,
+                userDescription = persona.description,
+                narrator = scenario.narrator,
+                persona = ScenePromptBuilder.Member(persona.name, persona.description),
+            )
+        updateConversation(conv.copy(systemPrompt = prompt))
+        return prompt
     }
 
     /**

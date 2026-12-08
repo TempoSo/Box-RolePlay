@@ -83,6 +83,12 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   /** BUG-003/004: nombres de la escena abierta (vacío = chat 1 a 1 o normal). */
   @Volatile private var currentSceneNames: List<String> = emptyList()
 
+  /** Si la escena abierta admite narrador (para regenerar con la misma restricción). */
+  @Volatile private var currentSceneNarrator: Boolean = true
+
+  /** Persona ligada a la escena abierta, si la hay. */
+  @Volatile private var currentScenePersonaName: String? = null
+
   /** Última restricción de turno aplicada; se reutiliza al regenerar. */
   @Volatile
   private var lastTurnRestriction: com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.TurnRestriction? =
@@ -99,7 +105,12 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     val names = currentSceneNames
     val derived =
       clue?.takeIf { names.isNotEmpty() }?.let {
-        com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restrictionForReply(it, names)
+        com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restrictionForReply(
+          it,
+          names,
+          narrator = currentSceneNarrator,
+          personaName = currentScenePersonaName,
+        )
       }
     return lastTurnRestriction ?: derived
   }
@@ -700,11 +711,19 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   suspend fun sceneMemberNames(conversationId: String): List<String> {
     val names = chatRepository.sceneMemberNames(conversationId)
     currentSceneNames = names
+    val options = chatRepository.sceneOptions(conversationId)
+    currentSceneNarrator = options?.narrator ?: true
+    currentScenePersonaName = chatRepository.scenePersona(conversationId)?.name
+    chatRepository.rebuildScenePrompt(conversationId)?.let { prompt -> _currentSystemPrompt.value = prompt }
     return names
   }
 
   /** Opciones de la escena abierta (narrador, persona, respuesta al usuario); null si no es una escena. */
   suspend fun sceneOptions(conversationId: String) = chatRepository.sceneOptions(conversationId)
+
+  /** Persona ligada a la escena, o null si la escena no usa persona. */
+  suspend fun scenePersona(conversationId: String): com.google.ai.edge.gallery.data.local.entities.UserPersona? =
+    chatRepository.scenePersona(conversationId)
 
   suspend fun getConversationById(conversationId: String) =
     chatRepository.getConversationById(conversationId)

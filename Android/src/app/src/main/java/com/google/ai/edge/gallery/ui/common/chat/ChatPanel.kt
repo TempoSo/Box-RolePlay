@@ -142,6 +142,8 @@ fun ChatPanel(
   aboveInputComposable: @Composable (Model) -> Unit = {},
   /** Personaje de roleplay cuyo fondo se dibuja detrás de los mensajes (vacío = fondo normal). */
   backgroundCharacterId: String = "",
+  /** Escena de roleplay: todos los mensajes van a la izquierda, como un guion. */
+  sceneMode: Boolean = false,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
@@ -331,6 +333,16 @@ fun ChatPanel(
             if (message.type == ChatMessageType.IMAGE) {
               backgroundColor = Color.Transparent
             }
+            if (sceneMode && message.side == ChatSide.USER) {
+              // En escena no hay «tu lado»: el turno del usuario va con los demás, a la izquierda.
+              hAlign = Alignment.Start
+              hardCornerAtLeftOrRight = true
+              extraPaddingStart = 0.dp
+              extraPaddingEnd = 48.dp
+            }
+            if (sceneMode && message.side == ChatSide.SYSTEM) {
+              hAlign = Alignment.CenterHorizontally
+            }
             val bubbleBorderRadius = dimensionResource(R.dimen.chat_bubble_corner_radius)
 
             Column(
@@ -354,6 +366,7 @@ fun ChatPanel(
                   message = message,
                   agentName = agentName,
                   imageHistoryCurIndex = imageHistoryCurIndex.intValue,
+                  sceneMode = sceneMode,
                 )
               }
 

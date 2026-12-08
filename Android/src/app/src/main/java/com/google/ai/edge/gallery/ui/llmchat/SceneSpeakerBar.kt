@@ -27,6 +27,7 @@ fun SceneSpeakerBar(
     onRandom: () -> Unit,
     enabled: Boolean,
     showMe: Boolean = true,
+    personaName: String? = null,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -34,7 +35,13 @@ fun SceneSpeakerBar(
     ) {
         item { AssistChip(onClick = onRandom, enabled = enabled, label = { Text("🎲 Aleatorio") }) }
         if (showMe) {
-            item { FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("Yo") }) }
+            item {
+                FilterChip(
+                    selected = selected == null,
+                    onClick = { onSelect(null) },
+                    label = { Text(personaName?.trim()?.takeIf { it.isNotEmpty() } ?: "Yo") },
+                )
+            }
         }
         if (narrator) {
             item {

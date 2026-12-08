@@ -52,7 +52,12 @@ data class MessageLayoutConfig(
  * information.
  */
 @Composable
-fun MessageSender(message: ChatMessage, agentName: String = "", imageHistoryCurIndex: Int = 0) {
+fun MessageSender(
+  message: ChatMessage,
+  agentName: String = "",
+  imageHistoryCurIndex: Int = 0,
+  sceneMode: Boolean = false,
+) {
   // No user label for system messages.
   if (message.side == ChatSide.SYSTEM) {
     return
@@ -63,6 +68,7 @@ fun MessageSender(message: ChatMessage, agentName: String = "", imageHistoryCurI
       message = message,
       agentName = agentName,
       imageHistoryCurIndex = imageHistoryCurIndex,
+      sceneMode = sceneMode,
     )
 
   Row(
@@ -72,7 +78,9 @@ fun MessageSender(message: ChatMessage, agentName: String = "", imageHistoryCurI
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       // Sender label.
-      Text(userLabel, style = MaterialTheme.typography.titleSmall)
+      if (userLabel.isNotBlank()) {
+        Text(userLabel, style = MaterialTheme.typography.titleSmall)
+      }
 
       when (message) {
         // Benchmark running status.
@@ -145,6 +153,7 @@ private fun getMessageLayoutConfig(
   message: ChatMessage,
   agentName: String,
   imageHistoryCurIndex: Int,
+  sceneMode: Boolean,
 ): MessageLayoutConfig {
   var userLabel = stringResource(R.string.chat_you)
   var rightSideLabel = ""
@@ -153,6 +162,14 @@ private fun getMessageLayoutConfig(
 
   if (message.side == ChatSide.AGENT) {
     userLabel = agentName
+  }
+  // En una escena el nombre va en el propio texto (`Nombre:`); no hace falta la etiqueta «You».
+  if (sceneMode && (message.side == ChatSide.USER || message.side == ChatSide.AGENT)) {
+    userLabel = ""
+  }
+  // En una escena todos los hablantes van a la izquierda, también el turno del usuario.
+  if (sceneMode && message.side == ChatSide.USER) {
+    horizontalArrangement = Arrangement.Start
   }
 
   when (message) {

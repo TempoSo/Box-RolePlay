@@ -69,6 +69,7 @@ class ScenariosViewModel @Inject constructor(
                     userName = persona?.name ?: "User",
                     userDescription = persona?.description ?: "",
                     narrator = scenario.narrator,
+                    persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },
                 )
                 val conv = withContext(Dispatchers.IO) {
                     chatRepository.createConversation(

@@ -86,6 +86,16 @@
 
 ---
 
+## 🚧 Pendiente — Roleplay: persona como hablante y guion (código 2026-12-07)
+
+- [ ] **Chip de persona**: en una escena con «Usar mi persona» activo, la barra muestra el **nombre de la persona**, no «Yo».
+- [ ] **Escribir como persona**: el mensaje se guarda con `Nombre: texto`; la IA responde como los personajes y no escribe por la persona.
+- [ ] **IA como persona**: con la persona seleccionada y el campo vacío, el botón de enviar fuerza un turno de la IA como la persona; el mensaje sale a la izquierda y el filtro no deja colar a otros.
+- [ ] **Guion**: en escena, todos los mensajes (usuario y agente) van a la izquierda, sin etiquetas «You»/modelo; los avisos del sistema se centran. Un chat 1 a 1 sigue con usuario a la derecha.
+- [ ] **Escena antigua**: al abrir una escena creada antes de este cambio, el prompt se reconstruye una vez (puede recargar el modelo) y la persona aparece como hablante.
+- [ ] **Narrador**: sigue activado por defecto; apagarlo en la escena quita su chip y el prompt no lo incluye.
+- [ ] **Pendiente siguiente**: mute por personaje y aleatorio «pooled»; estilos por hablante (narrador en cursiva, color por personaje).
+
 ## 🚧 Pendiente — Apps: Generador de imágenes oculto (código 2026-12-07)
 
 - [ ] **Apps**: en «Tus apps» no aparece «Generador de imágenes»; el resto de apps sigue igual.

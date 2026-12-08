@@ -77,6 +77,34 @@ class ScenarioTest {
         assertNull(ScenePromptBuilder.userTurnRestriction(null, listOf("KIP")))
     }
 
+    @Test fun personaHasNameAndCanBeACharacterTurn() {
+        val persona = ScenePromptBuilder.Member("Héctor", "Un curioso.")
+        val prompt = ScenePromptBuilder.build("Noche", "", members, "Héctor", "", narrator = true, persona = persona)
+        assertTrue(prompt.contains("The player's persona (the User): Héctor: Un curioso."))
+        assertTrue(prompt.contains("You may write as Héctor only when the turn explicitly asks for it"))
+        assertFalse(prompt.contains("Information about Héctor"))
+
+        val personaTurn =
+            ScenePromptBuilder.restriction(
+                ScenePromptBuilder.Speaker.Persona("Héctor"),
+                listOf("Ana", "Luis"),
+                narrator = true,
+                personaName = "Héctor",
+            )!!
+        assertEquals(listOf("Héctor"), personaTurn.allowed)
+        assertTrue(personaTurn.instruction.contains("player's persona"))
+
+        val userTurn =
+            ScenePromptBuilder.userTurnRestriction(null, listOf("Ana", "Luis"), narrator = true, personaName = "Héctor")!!
+        assertEquals(listOf("Ana", "Luis", ScenePromptBuilder.NARRATOR), userTurn.allowed)
+        assertTrue(userTurn.instruction.contains("Do not write any line as Héctor"))
+        val raw = "Ana: hola.\nHéctor: no debería salir.\nNarrator: llueve."
+        assertEquals("Ana: hola.\nNarrator: llueve.", ScenePromptBuilder.filterReply(raw, userTurn))
+
+        val reply = ScenePromptBuilder.restrictionForReply("Héctor: hola.", listOf("Ana", "Luis"), true, "Héctor")!!
+        assertEquals(listOf("Héctor"), reply.allowed)
+    }
+
     @Test fun jsonRoundTrip() {
         val s = Scenario(id = "1", name = "Escena \"uno\"", prompt = "línea1\nlínea2", tags = listOf("a", "b"), participantIds = listOf("x", "y"), narrator = false, updatedAt = 5L)
         val back = ScenarioJson.decode(ScenarioJson.encode(listOf(s)))
