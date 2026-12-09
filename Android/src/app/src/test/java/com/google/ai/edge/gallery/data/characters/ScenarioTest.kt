@@ -400,53 +400,38 @@ class ScenarioTest {
         assertEquals("Fuka Shikuzaki: hola.", ScenePromptBuilder.filterReply("Narrador: Fuka Shikuzaki: hola.", r))
     }
 
-    // Natural: el personaje al que se dirige el principal (o que nombra el jugador) también responde.
-    @Test fun naturalKeepsTwoSpeakers() {
+    // Encadenado Natural: si la respuesta pregunta a otro personaje, ese otro recibe un turno.
+    @Test fun autoChainFindsWhoIsAsked() {
         val names = listOf("Katya", "Rebecca", "Fuka")
-        val r =
-            ScenePromptBuilder.restriction(
-                ScenePromptBuilder.Speaker.Character("Katya"),
-                names,
-                natural = true,
-            )!!
-        assertEquals("Katya", r.naturalPrimary)
-        // Principal + un segundo; el tercero se cae.
         assertEquals(
-            "Katya: ¿Qué piensas, Rebecca?\nRebecca: Que salgamos de aquí.",
-            ScenePromptBuilder.filterReply(
-                "Katya: ¿Qué piensas, Rebecca?\nRebecca: Que salgamos de aquí.\nFuka: ...",
-                r,
+            "Rebecca",
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Rebecca, ¿tú qué piensas?",
+                primary = "Katya",
+                names = names,
             ),
         )
-        // Un segundo bloque sin mención también se permite (máximo dos).
-        assertEquals(
-            "Katya: hola.\nRebecca: salgamos.",
-            ScenePromptBuilder.filterReply("Katya: hola.\nRebecca: salgamos.", r),
+        // Sin pregunta no se encadena.
+        assertNull(
+            ScenePromptBuilder.nextAddressedSpeaker("Katya: Rebecca, mira esto.", primary = "Katya", names = names),
         )
-        // La persona nunca es un bloque de la respuesta.
-        val conPersona =
-            ScenePromptBuilder.restriction(
-                ScenePromptBuilder.Speaker.Character("Katya"),
-                names,
-                narrator = true,
-                personaName = "Héctor",
-                natural = true,
-            )!!
-        assertEquals(
-            "Katya: hola.",
-            ScenePromptBuilder.filterReply("Katya: hola.\nHéctor: no debería salir.", conPersona),
+        // No se encadena al que habló ni al personaje del usuario.
+        assertNull(
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Fuka, ¿tú qué piensas?",
+                primary = "Katya",
+                names = names,
+                userCharacter = "Fuka",
+            ),
         )
-        // El personaje que interpreta el usuario tampoco: si escribe como Fuka, no se escribe Fuka.
-        val comoFuka =
-            ScenePromptBuilder.restriction(
-                ScenePromptBuilder.Speaker.Character("Katya"),
-                names,
-                natural = true,
-                writingAs = "Fuka",
-            )!!
-        assertEquals(
-            "Katya: hola.",
-            ScenePromptBuilder.filterReply("Katya: hola.\nFuka: no debería salir.", comoFuka),
+        // Silenciados fuera.
+        assertNull(
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Rebecca, ¿tú qué piensas?",
+                primary = "Katya",
+                names = names,
+                muted = listOf("Rebecca"),
+            ),
         )
     }
 

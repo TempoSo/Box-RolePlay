@@ -898,6 +898,8 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     audioMessages: List<ChatMessageAudioClip> = listOf(),
     onFirstToken: (Model) -> Unit = {},
     onDone: () -> Unit = {},
+    // Texto final de la respuesta (para el encadenado automático de escenas).
+    onAssistantReply: (String) -> Unit = {},
     onError: (String) -> Unit,
     allowThinking: Boolean = false,
     // Regenerar: el mensaje del usuario ya existe (no se guarda otra vez) y la respuesta es un swipe.
@@ -1171,6 +1173,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                     assistantMsg.latencyMs.toLong(),
                     asSwipe = regenerate,
                   )
+                  onAssistantReply(assistantMsg.content)
                 }
               }
             }

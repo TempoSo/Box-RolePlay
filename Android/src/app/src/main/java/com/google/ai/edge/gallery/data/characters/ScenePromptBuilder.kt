@@ -275,6 +275,35 @@ object ScenePromptBuilder {
     }
 
     /**
+     * Encadenado automático: si [reply] hace una pregunta y nombra a otro personaje presente,
+     * devuelve ese personaje para que conteste en un mensaje nuevo. Excluye al que habló, al
+     * personaje del usuario y a los silenciados. Null = nadie a quien responder.
+     */
+    fun nextAddressedSpeaker(
+        reply: String,
+        primary: String?,
+        names: List<String>,
+        muted: List<String> = emptyList(),
+        userCharacter: String? = null,
+        talkativeness: Map<String, Int> = emptyMap(),
+        random: Random = Random.Default,
+    ): String? {
+        if (!reply.contains('?') && !reply.contains('¿')) return null
+        val silenciados = muted.map { it.trim() }.filter { it.isNotEmpty() }
+        val candidates =
+            names.distinct().filter { name ->
+                name.isNotBlank() &&
+                    !name.equals(primary, ignoreCase = true) &&
+                    !name.equals(userCharacter, ignoreCase = true) &&
+                    silenciados.none { it.equals(name, ignoreCase = true) } &&
+                    mentions(reply, name)
+            }
+        if (candidates.isEmpty()) return null
+        // Una pregunta directa puede sacar también a un personaje con charlatanería 0.
+        return pickWeighted(candidates, talkativeness, primary, random) ?: candidates.first()
+    }
+
+    /**
      * Instrucción oculta para el turno (se añade tras el mensaje del usuario). Null = no hace falta:
      * habla el usuario y la IA responde libremente.
      *
@@ -304,12 +333,6 @@ object ScenePromptBuilder {
         val known: List<String>,
         /** Texto que se concatena al prompt del turno (nunca se muestra ni se persiste). */
         val instruction: String,
-        /** Natural: hablante principal. El filtro deja una reacción breve de un segundo personaje. */
-        val naturalPrimary: String? = null,
-        /** Persona del jugador: nunca puede ser un bloque de la respuesta. */
-        val playerName: String? = null,
-        /** Personaje que interpreta el usuario en este turno; tampoco puede ser un bloque. */
-        val userCharacter: String? = null,
     )
 
     /** Restricción para un hablante concreto. [speaker] debe ser el hablante ya resuelto. */
@@ -319,8 +342,6 @@ object ScenePromptBuilder {
         narrator: Boolean = true,
         personaName: String? = null,
         muted: List<String> = emptyList(),
-        natural: Boolean = false,
-        writingAs: String? = null,
     ): TurnRestriction? {
         val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
         val allowed =
@@ -332,30 +353,9 @@ object ScenePromptBuilder {
                 Speaker.Random -> return null
             }
         val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
-        val isNaturalCharacter = natural && speaker is Speaker.Character
-        val instruction =
-            if (isNaturalCharacter) naturalTurnInstruction(speaker.name)
-            else turnInstruction(speaker, names, null) ?: return null
-        return TurnRestriction(
-            allowed = allowed,
-            known = known,
-            instruction = instruction,
-            naturalPrimary = if (isNaturalCharacter) speaker.name else null,
-            playerName = persona,
-            userCharacter = writingAs?.trim()?.takeIf { it.isNotEmpty() && !it.equals(NARRATOR, true) },
-        )
+        val instruction = turnInstruction(speaker, names, null) ?: return null
+        return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
     }
-
-    /**
-     * Instrucción de un turno Natural: el personaje elegido habla y, si se dirige a otro (o el
-     * jugador nombra a varios), ese otro puede responder brevemente. El filtro después deja como
-     * mucho dos hablantes, así no vuelve el bug de «el modelo habla por todos».
-     */
-    private fun naturalTurnInstruction(primary: String): String =
-        "(Next message: write as $primary. Then add ONE short reaction from another character " +
-            "(at most two characters total); if $primary asks someone, that character answers. Do " +
-            "not write for the user's character or their persona, do not add the $NARRATOR, and do " +
-            "not write lines for anyone else. Use the format \"$primary: text\".)"
 
     /**
      * Restricción deducida de una respuesta anterior (para regenerar/swipe): se reutiliza el primer
@@ -475,15 +475,6 @@ object ScenePromptBuilder {
      */
     fun filterReply(text: String, restriction: TurnRestriction): String {
         if (text.isEmpty() || restriction.allowed.isEmpty()) return text
-        restriction.naturalPrimary?.let { primary ->
-            return filterNaturalReply(
-                text,
-                primary,
-                restriction.known,
-                restriction.playerName,
-                restriction.userCharacter,
-            )
-        }
         val lines = text.replace("\r\n", "\n").split("\n")
         val out = StringBuilder()
         var keep = true
@@ -520,41 +511,6 @@ object ScenePromptBuilder {
             out.append(lineOut)
         }
         return out.toString().trim().replace(Regex("\n{3,}"), "\n\n")
-    }
-
-    /**
-     * Filtro del turno Natural: deja al hablante principal y, como mucho, un segundo personaje que
-     * el principal haya mencionado o que el jugador haya nombrado en su mensaje. Así Katya puede
-     * preguntar a Rebecca y Rebecca responder, sin que el modelo vuelva a escribir por todos.
-     */
-    fun filterNaturalReply(
-        text: String,
-        primary: String,
-        known: List<String>,
-        playerName: String? = null,
-        userCharacter: String? = null,
-        maxSpeakers: Int = 2,
-    ): String {
-        if (text.isBlank()) return text
-        val names = known.filterNot { it.equals(NARRATOR, ignoreCase = true) }
-        val blocks = parseSceneBlocks(text, names, personaName = null, fallbackSpeaker = primary)
-        val speakers = linkedSetOf<String>()
-        val out = mutableListOf<String>()
-        for (block in blocks) {
-            if (block.breakLine) {
-                if (out.isNotEmpty()) out += "---"
-                continue
-            }
-            val speaker = block.speaker.trim().ifEmpty { primary }
-            if (speaker.equals(NARRATOR, ignoreCase = true)) continue
-            if (playerName != null && speaker.equals(playerName, ignoreCase = true)) continue
-            if (userCharacter != null && speaker.equals(userCharacter, ignoreCase = true)) continue
-            val isPrimary = speaker.equals(primary, ignoreCase = true)
-            if (!isPrimary && speakers.size >= maxSpeakers) continue
-            speakers += speaker
-            out += "$speaker: ${block.text.trim()}"
-        }
-        return out.joinToString("\n").trim()
     }
 
     /**

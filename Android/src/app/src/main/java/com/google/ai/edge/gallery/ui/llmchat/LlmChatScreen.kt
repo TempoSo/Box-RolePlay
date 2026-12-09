@@ -326,6 +326,78 @@ fun ChatViewWrapper(
       " Write the reply in ${com.google.ai.edge.gallery.data.characters.SceneLanguage.name(sceneLanguage)}."
     else ""
 
+  // Encadenado Natural: tras la respuesta de un personaje, si pregunta a otro, ese otro recibe un
+  // turno automático en un mensaje NUEVO (como una conversación real), sin pulsar 🎲 ni enviar vacío.
+  var autoChainRemaining by remember(conversationId) { mutableStateOf(0) }
+  var autoChainText by remember { mutableStateOf<String?>(null) }
+  var autoChainModel by remember { mutableStateOf<Model?>(null) }
+  var autoChainNext by remember { mutableStateOf<String?>(null) }
+  val sceneInProgress = viewModel.uiState.collectAsState().value.inProgress
+
+  fun queueAutoChain(model: Model, reply: String) {
+    if (!sceneReplies || autoChainRemaining <= 0 || sceneNames.isEmpty()) return
+    val primary =
+      com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
+        .parseSceneBlocks(reply, sceneNames, scenePersonaName, sceneSpeaker)
+        .firstOrNull { it.speaker.isNotBlank() }
+        ?.speaker
+    val next =
+      com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.nextAddressedSpeaker(
+        reply = reply,
+        primary = primary,
+        names = sceneNames,
+        muted = sceneMuted.toList(),
+        userCharacter = sceneSpeaker,
+        talkativeness = sceneTalkativeness,
+      ) ?: return
+    autoChainRemaining -= 1
+    autoChainText = reply
+    autoChainModel = model
+    autoChainNext = next
+  }
+
+  androidx.compose.runtime.LaunchedEffect(autoChainText, sceneInProgress) {
+    val model = autoChainModel
+    val next = autoChainNext
+    if (autoChainText != null && model != null && next != null && !sceneInProgress) {
+      autoChainText = null
+      autoChainModel = null
+      autoChainNext = null
+      val restriction =
+        com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
+          speaker = com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character(next),
+          names = sceneNames,
+          narrator = sceneNarrator,
+          personaName = scenePersonaName,
+          muted = sceneMuted.toList(),
+        )
+      if (restriction != null) {
+        viewModel.generateResponse(
+          model = model,
+          input = "",
+          onFirstToken = onFirstToken,
+          onDone = { onGenerateResponseDone(model) },
+          onAssistantReply = { reply -> queueAutoChain(model, reply) },
+          onError = { errorMessage ->
+            viewModel.handleError(
+              context = context,
+              task = task,
+              model = model,
+              errorMessage = errorMessage,
+              modelManagerViewModel = modelManagerViewModel,
+            )
+          },
+          allowThinking = allowThinking,
+          promptSuffix =
+            restriction.instruction + " (The previous message addresses you directly; answer it.)" +
+              triggerLanguageSuffix,
+          sceneRestriction = restriction,
+          maxResponseTokens = maxResponseTokens,
+        )
+      }
+    }
+  }
+
   ChatView(
     task = task,
     viewModel = viewModel,
@@ -349,8 +421,12 @@ fun ChatViewWrapper(
       ) {
         com.google.ai.edge.gallery.data.characters.SceneLanguage.detect(userText)?.let { sceneLanguage = it }
       }
-      // Un turno del usuario reinicia el «pooled»: vuelven a contar todos los personajes.
-      if (hasPayload && sceneNames.isNotEmpty()) sceneSpoken = emptySet()
+      // Un turno del usuario reinicia el «pooled» y el encadenado: vuelven a contar todos.
+      if (hasPayload && sceneNames.isNotEmpty()) {
+        sceneSpoken = emptySet()
+        autoChainText = null
+        autoChainRemaining = if (sceneReplies) 2 else 0
+      }
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
       // mensaje (sin azar). Se relanza como turno forzado, igual que «Aleatorio».
       if (trigger == null && sceneNames.isNotEmpty() && !hasPayload) {
@@ -414,8 +490,6 @@ fun ChatViewWrapper(
                 narrator = sceneNarrator,
                 personaName = scenePersonaName,
                 muted = sceneMuted.toList(),
-                natural = it is com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character,
-                writingAs = sceneSpeaker,
               )
             }
       // Idioma: se manda en todos los turnos. En automático [sceneLanguage] ya es el idioma del
@@ -527,6 +601,7 @@ fun ChatViewWrapper(
           audioMessages = audioMessages,
           onFirstToken = onFirstToken,
           onDone = { onGenerateResponseDone(model) },
+          onAssistantReply = { reply -> if (!ooc) queueAutoChain(model, reply) },
           onError = { errorMessage ->
             viewModel.handleError(
               context = context,
