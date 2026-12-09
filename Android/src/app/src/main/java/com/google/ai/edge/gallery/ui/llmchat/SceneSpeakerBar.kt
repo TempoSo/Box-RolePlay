@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
@@ -47,6 +48,10 @@ fun SceneSpeakerBar(
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Los chips de Material ocupan 48 dp de alto (objetivo táctil) aunque la pastilla visible
+        // sea de 32 dp. Sin esto, el separador se alinea arriba y la línea aparece en la mitad
+        // superior; centrado, coincide con el centro de los chips.
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         item {
             AssistChip(
@@ -76,17 +81,13 @@ fun SceneSpeakerBar(
         }
         if (showMe || names.isNotEmpty()) {
             item {
+                // Al estar los ítems centrados en el LazyRow, la línea queda centrada con los chips.
                 Box(
-                    Modifier.width(1.dp).height(32.dp),
-                    contentAlignment = androidx.compose.ui.Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .height(18.dp)
-                            .background(MaterialTheme.colorScheme.outlineVariant)
-                    )
-                }
+                    Modifier
+                        .width(1.dp)
+                        .height(18.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
             }
         }
         if (showMe) {

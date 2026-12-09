@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Escena: separador realmente centrado con los chips
+
+- **Rama**: `desarrollo`.
+- **Qué**: el separador entre Aleatorio/Narrador/Sugerir y los hablantes seguía viéndose desplazado hacia arriba (la línea terminaba a la mitad del chip). La causa no era la caja de la línea: los chips de Material ocupan **48 dp de alto** por el objetivo táctil aunque la pastilla visible sea de 32 dp, y el `LazyRow` alineaba sus ítems **arriba**. Ahora el `LazyRow` usa `verticalAlignment = Alignment.CenterVertically` y el separador es una sola caja de 18 dp centrada por el propio `LazyRow`.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el fix anterior centraba la línea dentro de una caja de 32 dp, pero la caja seguía pegada al borde superior de los 48 dp del chip; por eso el resultado visual no cambiaba.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**70 suites, 444 pruebas, 0 fallos**). APK release arm64 (**542.407.497 B**, MD5 `c740b5be78daeb0306db6e282485392b`, sin `testOnly`) en https://gofile.io/d/StlZsF5K.
+
 ### 2026-12-08 — Contexto por modelo: recomendado por RAM, slider 1024–10240 y texto 512–32768
 
 - **Rama**: `desarrollo`.
