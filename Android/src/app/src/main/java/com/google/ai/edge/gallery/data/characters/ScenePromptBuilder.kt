@@ -33,9 +33,9 @@ object ScenePromptBuilder {
         object Narrator : Speaker()
         /** Habla el propio usuario (su persona). */
         object User : Speaker()
-        class Character(val name: String) : Speaker()
+        data class Character(val name: String) : Speaker()
         /** La IA escribe un turno como la persona del usuario (Layla permite elegirla como hablante). */
-        class Persona(val name: String) : Speaker()
+        data class Persona(val name: String) : Speaker()
     }
 
     fun build(
@@ -47,9 +47,21 @@ object ScenePromptBuilder {
         narrator: Boolean = true,
         persona: Member? = null,
         muted: List<String> = emptyList(),
+        language: String = SceneLanguage.AUTO,
     ): String {
         val user = userName.trim().ifEmpty { CharacterPromptBuilder.DEFAULT_USER_NAME }
+        // El ejemplo del formato usa un nombre real: con "Name:" literal el modelo copiaba
+        // "Name: Rory:" y el detector de encabezados no reconocía a nadie.
+        val exampleName =
+            members.firstOrNull()?.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Character"
         val parts = mutableListOf<String>()
+        val languageLine =
+            if (language == SceneLanguage.AUTO) {
+                "Reply in the language $user writes in."
+            } else {
+                "Write ALL narration and dialogue in ${SceneLanguage.name(language)}, even if the " +
+                    "character descriptions or the player's messages are in another language."
+            }
         val title = sceneName.trim()
         parts += "This is a multi-character roleplay" + if (title.isNotEmpty()) " called \"$title\"." else "."
         CharacterPromptBuilder.applyMacros(scenePrompt, "", user).trim().takeIf { it.isNotEmpty() }
@@ -57,11 +69,11 @@ object ScenePromptBuilder {
 
         val lines = members.map { m ->
             val name = m.name.trim().ifEmpty { "Character" }
-            fun r(t: String) = CharacterPromptBuilder.applyMacros(t, name, user).trim()
+            // Join compacto: la ficha entera (XML, W++, etiquetas o prosa) se resume a ~600 chars.
+            val summary = SceneCardSummary.of(m.description, m.personality, name, user)
             buildString {
                 append("- $name")
-                r(m.description).takeIf { it.isNotEmpty() }?.let { append(": $it") }
-                r(m.personality).takeIf { it.isNotEmpty() }?.let { append(" Personality: $it") }
+                summary.takeIf { it.isNotEmpty() }?.let { append(": $it") }
             }
         }
         if (lines.isNotEmpty()) parts += "Characters you control:\n" + lines.joinToString("\n")
@@ -102,12 +114,12 @@ object ScenePromptBuilder {
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". You may write as $user only when the turn explicitly asks for it; otherwise never speak, " +
                 "think or act for $user. Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"Name: text\". " +
+                "like \"$exampleName: text\". " +
                 (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
                 "Only write for the characters listed, for the $NARRATOR when allowed, " +
-                "or for $user when the turn asks for it. If a message from the User starts with \"Name:\" " +
-                "(the User is speaking as that name), never write lines for that same name in your reply; " +
-                "answer as the others. Reply in the language $user writes in."
+                "or for $user when the turn asks for it. If a message from the User starts with a speaker's " +
+                "name and a colon (the User is speaking as that name), never write lines for that same " +
+                "name in your reply; answer as the others. $languageLine"
         } else {
             userDescription.trim().takeIf { it.isNotEmpty() }
                 ?.let { parts += "Information about $user: ${CharacterPromptBuilder.applyMacros(it, "", user)}" }
@@ -118,14 +130,14 @@ object ScenePromptBuilder {
                     "The User is $user."
                 }
             parts += "$intro Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"Name: text\". " +
+                "like \"$exampleName: text\". " +
                 (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
                 "Only write for the characters listed" +
                 (if (narrator) " and the $NARRATOR" else "") +
                 ". Never speak, think or act for $user. " +
-                "If a message from the User starts with \"Name:\" (the User is speaking as that name), " +
-                "never write lines for that same name in your reply; answer as the others. " +
-                "Reply in the language $user writes in."
+                "If a message from the User starts with a speaker's name and a colon (the User is " +
+                "speaking as that name), never write lines for that same name in your reply; answer " +
+                "as the others. $languageLine"
         }
         return parts.joinToString("\n\n")
     }
@@ -194,6 +206,61 @@ object ScenePromptBuilder {
     }
 
     /**
+     * ¿El texto menciona a [name] como palabra completa? No distingue mayúsculas ni tildes, y evita
+     * que «Ana» case dentro de «Anabel».
+     */
+    fun mentions(text: String, name: String): Boolean {
+        val needle = matchKey(name)
+        if (needle.isEmpty()) return false
+        val haystack = matchKey(text)
+        return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(needle) + "(?![\\p{L}\\p{N}])")
+            .containsMatchIn(haystack)
+    }
+
+    private fun matchKey(text: String): String =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase()
+            .trim()
+
+    /**
+     * Elige **un solo** hablante para contestar al mensaje del usuario (Natural). Prioridad:
+     * 1) los personajes nombrados en el texto (aunque tengan charlatanería 0, si no están
+     * silenciados), 2) un personaje por peso de charlatanería, evitando al último que habló,
+     * 3) el narrador si está activo. [writingAs] es el hablante con el que escribe el usuario:
+     * no puede responder él mismo. Null = nadie puede responder.
+     */
+    fun naturalSpeaker(
+        text: String,
+        names: List<String>,
+        narrator: Boolean = true,
+        muted: List<String> = emptyList(),
+        talkativeness: Map<String, Int> = emptyMap(),
+        writingAs: String? = null,
+        last: String? = null,
+        random: Random = Random.Default,
+    ): Speaker? {
+        val silenciados = muted.map { it.trim() }.filter { it.isNotEmpty() }
+        fun disponible(name: String) =
+            silenciados.none { it.equals(name, ignoreCase = true) } &&
+                !name.equals(writingAs, ignoreCase = true)
+
+        val candidates = names.distinct().filter { it.isNotBlank() && disponible(it) }
+        val mentioned = candidates.filter { mentions(text, it) }
+        if (mentioned.isNotEmpty()) {
+            return Speaker.Character(pickWeighted(mentioned, talkativeness, null, random) ?: mentioned.first())
+        }
+        val asksNarrator =
+            narrator &&
+                !NARRATOR.equals(writingAs, ignoreCase = true) &&
+                NARRATOR_ALIASES.any { mentions(text, it) }
+        if (asksNarrator) return Speaker.Narrator
+        val picked = pickWeighted(candidates, talkativeness, last, random)
+        if (picked != null) return Speaker.Character(picked)
+        return if (narrator && !NARRATOR.equals(writingAs, ignoreCase = true)) Speaker.Narrator else null
+    }
+
+    /**
      * Instrucción oculta para el turno (se añade tras el mensaje del usuario). Null = no hace falta:
      * habla el usuario y la IA responde libremente.
      *
@@ -244,55 +311,6 @@ object ScenePromptBuilder {
             }
         val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
         val instruction = turnInstruction(speaker, names, null) ?: return null
-        return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
-    }
-
-    /**
-     * Restricción cuando escribe el usuario: la IA contesta como los demás. [speaker] es el hablante
-     * elegido en la barra de escena (null = la persona del usuario: la IA no puede escribir por ella).
-     * El texto que el usuario ya firmó con `Nombre:` no debe repetirse en la respuesta.
-     */
-    fun userTurnRestriction(
-        speaker: String?,
-        names: List<String>,
-        narrator: Boolean = true,
-        personaName: String? = null,
-        muted: List<String> = emptyList(),
-    ): TurnRestriction? {
-        val persona = personaName?.trim()?.takeIf { it.isNotEmpty() }
-        val known = (names + listOfNotNull(persona) + NARRATOR).distinct()
-        val silenciados = muted.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        val hablantes = names.distinct().filterNot { n -> silenciados.any { it.equals(n, ignoreCase = true) } }
-        val who = speaker?.trim()?.takeIf { it.isNotEmpty() }
-        if (who == null) {
-            // El usuario escribió como su persona: la IA responde como los personajes, nunca por ella.
-            if (persona == null) return null
-            val allowed = hablantes + (if (narrator) listOf(NARRATOR) else emptyList())
-            if (allowed.isEmpty()) return null
-            val list = allowed.joinToString(", ")
-            val instruction =
-                "(Next message: the User already wrote as $persona. Do not write any line as $persona. " +
-                    "Write ONLY as $list, one single response, each block starting with \"Name:\".)"
-            return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
-        }
-        val isNarrator = who.equals(NARRATOR, ignoreCase = true)
-        // Nunca se permite repetir al hablante del usuario ni a los silenciados.
-        val allowed =
-            if (isNarrator) hablantes
-            else
-                hablantes.filterNot { it.equals(who, ignoreCase = true) } +
-                    (if (narrator) listOf(NARRATOR) else emptyList())
-        if (allowed.isEmpty()) return null
-        val list = allowed.joinToString(", ")
-        val instruction =
-            if (isNarrator) {
-                "(Next message: the User already wrote as the $NARRATOR. Do not narrate. Write ONLY as the " +
-                    "characters of the scene ($list), one single response, each block starting with " +
-                    "\"Name:\". Do not write as the $NARRATOR.)"
-            } else {
-                "(Next message: the User already wrote as $who. Do not write any line as $who. Write ONLY " +
-                    "as $list, one single response, each block starting with \"Name:\".)"
-            }
         return TurnRestriction(allowed = allowed, known = known, instruction = instruction)
     }
 
@@ -366,7 +384,10 @@ object ScenePromptBuilder {
             buffer.setLength(0)
         }
         for (raw in text.replace("\r\n", "\n").split("\n")) {
-            val trimmed = raw.trim()
+            // El modelo copia el ejemplo del prompt y escribe "Name: Rory: ..."; se limpia antes de
+            // trocear para que el texto visible no arrastre el prefijo.
+            val line = stripNamePrefix(raw, known)
+            val trimmed = line.trim()
             if (trimmed == "---") {
                 flush()
                 blocks += SceneBlock("", "", breakLine = true)
@@ -374,27 +395,27 @@ object ScenePromptBuilder {
                 enCorchetes = false
                 continue
             }
-            val header = headerSpeaker(raw, known)
+            val header = headerSpeaker(line, known)
             if (header != null) {
                 flush()
                 speaker = header
                 enCorchetes = false
-                val colon = raw.indexOf(':')
-                val rest = if (colon >= 0) raw.substring(colon + 1).trimStart() else ""
+                val colon = line.indexOf(':')
+                val rest = if (colon >= 0) line.substring(colon + 1).trimStart() else ""
                 buffer.append(rest.removePrefix("**").trimStart())
             } else if (enCorchetes) {
                 if (buffer.isNotEmpty()) buffer.append('\n')
-                buffer.append(raw)
+                buffer.append(line)
                 if (trimmed.endsWith("]")) enCorchetes = false
             } else if (trimmed.startsWith("[")) {
                 // Bloque de narrador suelto: [El viento cruza la sala.]
                 flush()
                 speaker = NARRATOR
-                buffer.append(raw)
+                buffer.append(line)
                 enCorchetes = !trimmed.endsWith("]")
             } else {
                 if (buffer.isNotEmpty()) buffer.append('\n')
-                buffer.append(raw)
+                buffer.append(line)
             }
         }
         flush()
@@ -416,19 +437,54 @@ object ScenePromptBuilder {
         val lines = text.replace("\r\n", "\n").split("\n")
         val out = StringBuilder()
         var keep = true
+        val narratorAllowed = restriction.allowed.any { it.equals(NARRATOR, ignoreCase = true) }
+        var inNarrator = false
         for (line in lines) {
-            val name = headerSpeaker(line, restriction.known)
+            val trimmed = line.trim()
+            // Si el narrador no está permitido, sus bloques `[...]` también se tiran: el filtro no
+            // debe dejar narración cuando la restricción pide un solo personaje.
+            if (!narratorAllowed && (inNarrator || trimmed.startsWith("["))) {
+                inNarrator = !trimmed.endsWith("]")
+                continue
+            }
+            val cleaned = stripNamePrefix(line, restriction.known)
+            val name = headerSpeaker(cleaned, restriction.known)
             if (name != null) keep = restriction.allowed.any { it.equals(name, ignoreCase = true) }
             if (!keep) continue
-            if (line.isBlank() && out.isNotEmpty() && out.endsWith("\n\n")) continue
+            if (cleaned.isBlank() && out.isNotEmpty() && out.endsWith("\n\n")) continue
             if (out.isNotEmpty()) out.append('\n')
-            out.append(line)
+            out.append(cleaned)
         }
         return out.toString().trim().replace(Regex("\n{3,}"), "\n\n")
     }
 
     /** Nombre del hablante si la línea empieza por `Nombre:` (también `**Nombre:**`) y es conocido. */
     private fun headerSpeaker(line: String, known: List<String>): String? {
+        directHeader(line, known)?.let { return it }
+        val cleaned = stripNamePrefix(line, known)
+        if (cleaned != line) directHeader(cleaned, known)?.let { return it }
+        return knownHeaderOnly(cleaned, known)
+    }
+
+    /**
+     * Quita un `Name:`/`Nombre:` delante del hablante real (`Name: Rory: ...`), que es lo que copia
+     * el modelo del ejemplo del prompt. Solo se quita si detrás hay un hablante conocido.
+     */
+    private fun stripNamePrefix(line: String, known: List<String>): String {
+        val plain = line.replace("*", "")
+        val stripped = NAME_PREFIX.replace(plain, "")
+        if (stripped == plain) return line
+        val hasHeader = directHeader(stripped, known) != null || knownHeaderOnly(stripped, known) != null
+        return if (hasHeader) stripped else line
+    }
+
+    /** La línea es exactamente un nombre conocido (con dos puntos opcional), no una frase. */
+    private fun knownHeaderOnly(text: String, known: List<String>): String? {
+        val clean = text.replace("*", "").trim().trimEnd(':').trim()
+        return known.firstOrNull { it.equals(clean, ignoreCase = true) }
+    }
+
+    private fun directHeader(line: String, known: List<String>): String? {
         // `**Ana:**` y `**Ana**:` son equivalentes: se ignoran los `*` para detectar el encabezado.
         val match = HEADER.find(line.replace("*", "")) ?: return null
         val name = match.groupValues[1].trim()
@@ -447,4 +503,7 @@ object ScenePromptBuilder {
 
     /** `Nombre:` al principio de la línea, con `*` opcionales de markdown. */
     private val HEADER = Regex("^\\s*\\*{0,2}([\\p{L}\\p{N}][\\p{L}\\p{N}' ._-]{0,39})\\*{0,2}:(\\s|$)")
+
+    /** El modelo copia el ejemplo del prompt: `Name: Rory: ...` / `Nombre: Rory: ...`. */
+    private val NAME_PREFIX = Regex("^\\s*(Name|Nombre)\\s*:\\s*", RegexOption.IGNORE_CASE)
 }

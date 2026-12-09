@@ -13,6 +13,7 @@ import com.google.ai.edge.gallery.data.characters.RawMemoryStore
 import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.characters.Scenario
 import com.google.ai.edge.gallery.data.characters.ScenarioStore
+import com.google.ai.edge.gallery.data.characters.SceneLanguage
 import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 import com.google.ai.edge.gallery.data.local.dao.ConversationDao
 import com.google.ai.edge.gallery.data.local.dao.PersonaDao
@@ -92,9 +93,28 @@ class ChatRepository @Inject constructor(
     }
 
     /**
-     * Reconstruye el prompt de una escena cuando cambia la persona: enlaza la persona activa si la
-     * conversación no tenía ninguna, o cae a «the player» si no hay persona o la enlazada se borró.
-     * Se hace una sola vez; el marcador evita reescribirlo en cada apertura.
+     * Idioma efectivo de la escena: el fijado en el editor o, en `auto`, el del último mensaje del
+     * jugador, el del prompt de escena/persona o el del dispositivo. Así el turno vacío (🎲, enviar
+     * sin texto) no se va al inglés solo porque las fichas estén en inglés.
+     */
+    suspend fun sceneLanguage(conversationId: String): String {
+        val conv = conversationDao.getConversationById(conversationId) ?: return SceneLanguage.AUTO
+        if (!conv.characterId.startsWith("scene:")) return SceneLanguage.AUTO
+        val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return SceneLanguage.AUTO
+        if (scenario.language != SceneLanguage.AUTO) return scenario.language
+        val messages = messageDao.getMessagesForConversationSync(conversationId)
+        val lastUser = messages.lastOrNull { it.role == "user" && it.content.isNotBlank() }?.content.orEmpty()
+        val persona = scenePersona(conversationId)?.description.orEmpty()
+        return SceneLanguage.detect(lastUser)
+            ?: SceneLanguage.detect(scenario.prompt + " " + persona)
+            ?: java.util.Locale.getDefault().language.takeIf { it == "es" || it == "en" }
+            ?: "es"
+    }
+
+    /**
+     * Reconstruye el prompt de una escena cuando cambia la persona, los silenciados, el idioma o el
+     * enlace de la persona: la enlaza si faltaba o cae a «the player» si se borró. Se hace una sola
+     * vez; el marcador evita reescribirlo en cada apertura.
      */
     suspend fun rebuildScenePrompt(conversationId: String): String? {
         val conv = conversationDao.getConversationById(conversationId) ?: return null
@@ -115,8 +135,16 @@ class ChatRepository @Inject constructor(
                 else personaDao.getActive()
             } else null
         val expected = if (persona != null) "The player's persona:" else "The player has no name set"
+        // Versión del prompt: los chats antiguos guardaban el ejemplo literal `"Name: text"` y las
+        // fichas enteras; al abrirlos se reconstruyen una vez con el resumen compacto.
+        val promptIsCurrent = !conv.systemPrompt.contains("like \"Name: text\"")
+        val expectedLanguage =
+            if (scenario.language == SceneLanguage.AUTO) "Reply in the language"
+            else "Write ALL narration and dialogue in ${SceneLanguage.name(scenario.language)}"
         val upToDate =
-            conv.systemPrompt.contains(expected) &&
+            promptIsCurrent &&
+                conv.systemPrompt.contains(expected) &&
+                conv.systemPrompt.contains(expectedLanguage) &&
                 (persona == null || conv.personaId == persona.id) &&
                 mutedUpToDate
         if (upToDate) return null
@@ -130,6 +158,7 @@ class ChatRepository @Inject constructor(
                 narrator = scenario.narrator,
                 persona = persona?.let { ScenePromptBuilder.Member(it.name, it.description) },
                 muted = mutedNames,
+                language = scenario.language,
             )
         updateConversation(conv.copy(systemPrompt = prompt, personaId = persona?.id ?: ""))
         return prompt

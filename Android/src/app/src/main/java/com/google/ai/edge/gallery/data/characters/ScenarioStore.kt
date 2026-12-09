@@ -45,6 +45,8 @@ data class Scenario(
     val usePersona: Boolean = true,
     /** BUG-033: true = el modelo contesta al enviar un mensaje (comportamiento antiguo). */
     val replyToUser: Boolean = false,
+    /** Idioma de la escena: [SceneLanguage.AUTO] sigue al jugador; `es`/`en` lo fuerzan. */
+    val language: String = SceneLanguage.AUTO,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
@@ -72,6 +74,7 @@ object ScenarioJson {
                         put("narrator", s.narrator)
                         put("usePersona", s.usePersona)
                         put("replyToUser", s.replyToUser)
+                        put("language", s.language)
                         put("updatedAt", s.updatedAt)
                     }
                 )
@@ -102,6 +105,9 @@ object ScenarioJson {
                     narrator = o["narrator"]?.jsonPrimitive?.boolean ?: true,
                     usePersona = o["usePersona"]?.jsonPrimitive?.booleanOrNull ?: true,
                     replyToUser = o["replyToUser"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    language =
+                        (o["language"]?.jsonPrimitive?.contentOrNull ?: SceneLanguage.AUTO)
+                            .takeIf { it in SceneLanguage.choices } ?: SceneLanguage.AUTO,
                     updatedAt = o["updatedAt"]?.jsonPrimitive?.long ?: 0L,
                 )
             }

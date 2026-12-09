@@ -283,6 +283,10 @@ fun ChatViewWrapper(
   var sceneSpoken by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
   // Charlatanería por nombre (0-100); vacío = todos 50.
   var sceneTalkativeness by remember(conversationId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+  // Idioma: [sceneLanguageOption] es lo que dice la escena (auto/es/en) y [sceneLanguage] el
+  // efectivo (auto ya resuelto) para forzar el idioma en los turnos sin texto.
+  var sceneLanguageOption by remember(conversationId) { mutableStateOf(com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO) }
+  var sceneLanguage by remember(conversationId) { mutableStateOf(com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO) }
   var sceneReplies by remember(conversationId) { mutableStateOf(false) }
   var localTrigger by remember { mutableStateOf<SendMessageTrigger?>(null) }
   androidx.compose.runtime.LaunchedEffect(conversationId) {
@@ -303,12 +307,24 @@ fun ChatViewWrapper(
       sceneTalkativeness =
         if (conversationId == null) emptyMap()
         else runCatching { viewModel.sceneTalkativeness(conversationId) }.getOrDefault(emptyMap())
+      sceneLanguageOption = options.language
+      sceneLanguage =
+        if (conversationId == null) com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO
+        else
+          runCatching { viewModel.sceneLanguage(conversationId) }
+            .getOrDefault(com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO)
       // Sin persona no existe «Yo»: se empieza escribiendo como el narrador o el primer personaje.
       if (!options.usePersona && sceneSpeaker == null) {
         sceneSpeaker = if (options.narrator) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR else sceneNames.firstOrNull()
       }
     }
   }
+
+  // Los turnos sin texto (🎲, sugerir, enviar vacío) no dan idioma al modelo: se fuerza aquí.
+  val triggerLanguageSuffix =
+    if (sceneLanguage != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO)
+      " Write the reply in ${com.google.ai.edge.gallery.data.characters.SceneLanguage.name(sceneLanguage)}."
+    else ""
 
   ChatView(
     task = task,
@@ -319,13 +335,20 @@ fun ChatViewWrapper(
       val trigger = localTrigger?.takeIf { it.model.name == model.name }
       if (trigger != null) localTrigger = null
       val hasPayload = rawMessages.any { !(it is ChatMessageText && it.content.isBlank()) }
+      val userText =
+        rawMessages.filterIsInstance<ChatMessageText>().firstOrNull { it.content.isNotBlank() }?.content
       // OOC: `((texto))` es una pregunta fuera de personaje; responde el modelo sin seguir la escena.
       val ooc =
         sceneNames.isNotEmpty() &&
-          rawMessages
-            .filterIsInstance<ChatMessageText>()
-            .firstOrNull { it.content.isNotBlank() }
-            ?.let { com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.isOoc(it.content) } == true
+          userText?.let { com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.isOoc(it) } == true
+      // En automático, el idioma de la escena sigue al último mensaje del jugador; así los turnos
+      // vacíos posteriores (🎲, enviar sin texto) no vuelven al idioma de las fichas.
+      if (
+        sceneLanguageOption == com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO &&
+          userText != null
+      ) {
+        com.google.ai.edge.gallery.data.characters.SceneLanguage.detect(userText)?.let { sceneLanguage = it }
+      }
       // Un turno del usuario reinicia el «pooled»: vuelven a contar todos los personajes.
       if (hasPayload && sceneNames.isNotEmpty()) sceneSpoken = emptySet()
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
@@ -355,28 +378,60 @@ fun ChatViewWrapper(
             )
           if (forced != null) {
             localTrigger =
-              SendMessageTrigger(model = model, messages = emptyList(), promptSuffix = forced.instruction, restriction = forced)
+              SendMessageTrigger(
+                model = model,
+                messages = emptyList(),
+                promptSuffix = forced.instruction + triggerLanguageSuffix,
+                restriction = forced,
+              )
           }
         }
         return@ChatView
       }
-      // BUG-003/004: si escribes como el narrador o un personaje, la IA contesta como los demás.
+      // Natural: al responder a tu mensaje contesta UN solo personaje (el que nombres o, si no,
+      // uno por charlatanería). Nunca habla por todos: eso era el bug del modo libre.
+      val naturalSpeaker =
+        if (trigger == null && sceneNames.isNotEmpty() && !ooc && sceneReplies && userText != null)
+          com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.naturalSpeaker(
+            text = userText,
+            names = sceneNames,
+            narrator = sceneNarrator,
+            muted = sceneMuted.toList(),
+            talkativeness = sceneTalkativeness,
+            writingAs = sceneSpeaker,
+            last = lastRandomSpeaker,
+          )
+        else null
       // La restricción se inyecta al prompt del turno, nunca como mensaje ni se persiste.
       val restriction =
         trigger?.restriction
           ?: if (sceneNames.isEmpty() || ooc) null
           else
-            com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.userTurnRestriction(
-              speaker = sceneSpeaker,
-              names = sceneNames,
-              narrator = sceneNarrator,
-              personaName = scenePersonaName,
-              muted = sceneMuted.toList(),
-            )
+            naturalSpeaker?.let {
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
+                speaker = it,
+                names = sceneNames,
+                narrator = sceneNarrator,
+                personaName = scenePersonaName,
+                muted = sceneMuted.toList(),
+              )
+            }
+      // Idioma: con uno fijo se manda siempre; en automático solo cuando el turno no trae texto
+      // (vacío, 🎲, sugerir) y hay que evitar que el modelo caiga al inglés de las fichas.
+      val languageSuffix =
+        if (!ooc &&
+          sceneLanguage != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO &&
+          (sceneLanguageOption != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO ||
+            userText.isNullOrBlank())
+        )
+          " Write the reply in ${com.google.ai.edge.gallery.data.characters.SceneLanguage.name(sceneLanguage)}."
+        else ""
       val promptSuffix =
-        trigger?.promptSuffix
-          ?: if (ooc) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.OOC_INSTRUCTION
-          else restriction?.instruction
+        when {
+          trigger != null -> trigger.promptSuffix
+          ooc -> com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.OOC_INSTRUCTION
+          else -> restriction?.instruction?.let { it + languageSuffix }
+        }
       // Escena: el texto del usuario lleva delante el nombre del hablante elegido (o el de su persona).
       // OOC va sin firma: es una pregunta fuera de la escena.
       val speakerPrefix =
@@ -400,12 +455,39 @@ fun ChatViewWrapper(
       // BUG-033: en una escena lo que escribes es contexto: se guarda y se ve, pero el modelo no
       // responde (habla quien tú elijas con «Aleatorio» o enviando vacío). El texto llega al motor
       // dentro del siguiente turno. OOC es la excepción: pregunta fuera de personaje y sí responde.
-      if (trigger == null && sceneNames.isNotEmpty() && !sceneReplies && !ooc && messages.all { it is ChatMessageText }) {
+      // Con «responder a mis mensajes» responde Natural: un solo personaje; si no hay ninguno
+      // disponible, el mensaje queda como contexto y se avisa.
+      val noResponder =
+        trigger == null &&
+          sceneNames.isNotEmpty() &&
+          !ooc &&
+          sceneReplies &&
+          userText != null &&
+          naturalSpeaker == null
+      if (
+        trigger == null &&
+          sceneNames.isNotEmpty() &&
+          (!sceneReplies || noResponder) &&
+          !ooc &&
+          messages.all { it is ChatMessageText }
+      ) {
+        if (noResponder) {
+          android.widget.Toast.makeText(
+            context,
+            "Nadie puede responder: silenciados o con charlatanería 0. Elige un personaje y envía vacío.",
+            android.widget.Toast.LENGTH_LONG,
+          ).show()
+        }
         for (message in messages) {
           viewModel.addMessage(model = model, message = message)
           if (message is ChatMessageText && message.content.isNotBlank()) viewModel.saveContextMessage(model, message.content)
         }
         return@ChatView
+      }
+      // Natural: recuerda quién respondió para no repetirlo en el turno siguiente.
+      if (naturalSpeaker is com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character) {
+        lastRandomSpeaker = naturalSpeaker.name
+        sceneSpoken = sceneSpoken + naturalSpeaker.name
       }
       for (message in messages) {
         viewModel.addMessage(model = model, message = message)
@@ -546,7 +628,7 @@ fun ChatViewWrapper(
                 SendMessageTrigger(
                   model = model,
                   messages = emptyList(),
-                  promptSuffix = instruction,
+                  promptSuffix = instruction + triggerLanguageSuffix,
                   restriction = restriction,
                 )
             }
@@ -589,7 +671,7 @@ fun ChatViewWrapper(
                 SendMessageTrigger(
                   model = model,
                   messages = emptyList(),
-                  promptSuffix = restriction?.instruction,
+                  promptSuffix = restriction?.instruction?.let { it + triggerLanguageSuffix },
                   restriction = restriction,
                 )
             } else {

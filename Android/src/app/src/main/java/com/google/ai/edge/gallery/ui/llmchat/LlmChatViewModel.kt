@@ -739,6 +739,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   suspend fun sceneTalkativeness(conversationId: String): Map<String, Int> =
     chatRepository.sceneTalkativeness(conversationId)
 
+  /** Idioma efectivo de la escena (auto resuelto por el último mensaje, el prompt o el dispositivo). */
+  suspend fun sceneLanguage(conversationId: String): String =
+    chatRepository.sceneLanguage(conversationId)
+
   suspend fun getConversationById(conversationId: String) =
     chatRepository.getConversationById(conversationId)
 

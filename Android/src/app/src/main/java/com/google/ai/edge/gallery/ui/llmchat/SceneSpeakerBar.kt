@@ -79,6 +79,7 @@ fun SceneSpeakerBar(
                     description = "Habla la escena (narrador)",
                     icon = Icons.Rounded.AutoStories,
                     selected = selected == ScenePromptBuilder.NARRATOR,
+                    enabled = enabled,
                     onClick = { onSelect(ScenePromptBuilder.NARRATOR) },
                 )
             }
@@ -108,6 +109,7 @@ fun SceneSpeakerBar(
                 FilterChip(
                     selected = selected == null,
                     onClick = { onSelect(null) },
+                    enabled = enabled,
                     label = { Text(personaName?.trim()?.takeIf { it.isNotEmpty() } ?: "Yo") },
                 )
             }
@@ -116,6 +118,7 @@ fun SceneSpeakerBar(
             FilterChip(
                 selected = selected == n,
                 onClick = { onSelect(n) },
+                enabled = enabled,
                 label = { Text(n) },
                 trailingIcon =
                     if (n in muted) {

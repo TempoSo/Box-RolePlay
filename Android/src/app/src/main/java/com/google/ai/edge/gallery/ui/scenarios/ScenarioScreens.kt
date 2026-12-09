@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.data.characters.Scenario
+import com.google.ai.edge.gallery.data.characters.SceneLanguage
 import com.google.ai.edge.gallery.data.characters.RoleplayModelResolver
 import com.google.ai.edge.gallery.data.characters.toStringList
 import kotlin.math.roundToInt
@@ -168,6 +170,7 @@ fun ScenarioEditorScreen(
     var muted by remember { mutableStateOf(existing?.mutedParticipantIds?.toSet() ?: emptySet()) }
     var talkativeness by remember { mutableStateOf(existing?.talkativeness ?: emptyMap()) }
     var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: false) }
+    var language by remember { mutableStateOf(existing?.language ?: SceneLanguage.AUTO) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
@@ -252,9 +255,26 @@ fun ScenarioEditorScreen(
                 BoxActionCard(
                     icon = Icons.Rounded.PlayArrow,
                     title = "El modelo responde a mis mensajes",
-                    subtitle = "Apagado: lo que escribes solo queda como contexto; habla quien tú elijas (Aleatorio o enviar vacío)",
+                    subtitle =
+                        "Encendido: al enviar responde un solo personaje (el que nombres o uno según su charlatanería). " +
+                            "Apagado: solo queda como contexto; habla quien tú elijas (Aleatorio o enviar vacío)",
                     onClick = { replyToUser = !replyToUser },
                     trailing = { Switch(checked = replyToUser, onCheckedChange = { replyToUser = it }) },
+                )
+                BoxSectionLabel("Idioma de la escena")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SceneLanguage.choices.forEach { code ->
+                        FilterChip(
+                            selected = language == code,
+                            onClick = { language = code },
+                            label = { Text(SceneLanguage.label(code)) },
+                        )
+                    }
+                }
+                Text(
+                    "Automático sigue tu idioma y el de la escena. Fijar uno fuerza narración y diálogo en ese idioma aunque las fichas estén en otro.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     "En el chat, escribe (( … )) para hablar con el modelo fuera de personaje (OOC) sin continuar la escena.",
@@ -285,6 +305,7 @@ fun ScenarioEditorScreen(
                                 narrator = narrator,
                                 usePersona = usePersona && hasPersona,
                                 replyToUser = replyToUser,
+                                language = language,
                             )
                         )
                         onBack()

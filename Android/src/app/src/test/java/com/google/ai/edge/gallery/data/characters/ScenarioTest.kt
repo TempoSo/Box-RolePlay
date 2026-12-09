@@ -76,18 +76,64 @@ class ScenarioTest {
         assertEquals("Akiko: uno\ndos", ScenePromptBuilder.filterReply(multi, r))
     }
 
-    @Test fun userTurnRestrictionExcludesUserSpeaker() {
-        val r = ScenePromptBuilder.userTurnRestriction("Akiko", listOf("KIP", "Akiko"))!!
-        assertEquals(listOf("KIP", ScenePromptBuilder.NARRATOR), r.allowed)
-        assertTrue(r.instruction.contains("Do not write any line as Akiko"))
-        val raw = "KIP: hola.\nAkiko: no debería salir.\nNarrator: el viento sopla."
-        assertEquals("KIP: hola.\nNarrator: el viento sopla.", ScenePromptBuilder.filterReply(raw, r))
+    @Test fun naturalPicksOneSpeaker() {
+        val names = listOf("KIP", "Akiko")
+        // Mención: responde el nombrado, aunque su charlatanería sea 0.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("KIP"),
+            ScenePromptBuilder.naturalSpeaker(
+                "KIP, ¿qué ves?",
+                names,
+                talkativeness = mapOf("KIP" to 0, "Akiko" to 100),
+                random = Random(1),
+            ),
+        )
+        // Sin mención: manda el peso; el que está a 0 no sale.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("Akiko"),
+            ScenePromptBuilder.naturalSpeaker(
+                "¿qué pasa?",
+                names,
+                talkativeness = mapOf("KIP" to 0, "Akiko" to 100),
+                random = Random(1),
+            ),
+        )
+        // El hablante con el que escribe el usuario no puede responder.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("KIP"),
+            ScenePromptBuilder.naturalSpeaker(
+                "hola",
+                names,
+                writingAs = "Akiko",
+                talkativeness = mapOf("KIP" to 100, "Akiko" to 100),
+                random = Random(1),
+            ),
+        )
+        // Mencionar al narrador lo elige a él.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Narrator,
+            ScenePromptBuilder.naturalSpeaker("Narrador, describe la sala", names),
+        )
+        // Sin nadie disponible cae al narrador; sin narrador, no responde nadie.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Narrator,
+            ScenePromptBuilder.naturalSpeaker("hola", names, talkativeness = mapOf("KIP" to 0, "Akiko" to 0)),
+        )
+        assertNull(
+            ScenePromptBuilder.naturalSpeaker(
+                "hola",
+                names,
+                narrator = false,
+                talkativeness = mapOf("KIP" to 0, "Akiko" to 0),
+            )
+        )
+    }
 
-        val narrator = ScenePromptBuilder.userTurnRestriction(ScenePromptBuilder.NARRATOR, listOf("KIP", "Akiko"))!!
-        assertEquals(listOf("KIP", "Akiko"), narrator.allowed)
-
-        // "Yo": habla el usuario como su persona, sin restricción.
-        assertNull(ScenePromptBuilder.userTurnRestriction(null, listOf("KIP")))
+    @Test fun mentionsAreWholeWordsWithoutAccents() {
+        assertTrue(ScenePromptBuilder.mentions("KIP, ¿qué ves?", "KIP"))
+        assertTrue(ScenePromptBuilder.mentions("tóhru sonríe", "Tohru"))
+        assertFalse(ScenePromptBuilder.mentions("Anabel llega", "Ana"))
+        assertFalse(ScenePromptBuilder.mentions("", "Ana"))
     }
 
     @Test fun personaHasNameAndCanBeACharacterTurn() {
@@ -107,13 +153,6 @@ class ScenarioTest {
         assertEquals(listOf("Héctor"), personaTurn.allowed)
         assertTrue(personaTurn.instruction.contains("player's persona"))
 
-        val userTurn =
-            ScenePromptBuilder.userTurnRestriction(null, listOf("Ana", "Luis"), narrator = true, personaName = "Héctor")!!
-        assertEquals(listOf("Ana", "Luis", ScenePromptBuilder.NARRATOR), userTurn.allowed)
-        assertTrue(userTurn.instruction.contains("Do not write any line as Héctor"))
-        val raw = "Ana: hola.\nHéctor: no debería salir.\nNarrator: llueve."
-        assertEquals("Ana: hola.\nNarrator: llueve.", ScenePromptBuilder.filterReply(raw, userTurn))
-
         val reply = ScenePromptBuilder.restrictionForReply("Héctor: hola.", listOf("Ana", "Luis"), true, "Héctor")!!
         assertEquals(listOf("Héctor"), reply.allowed)
     }
@@ -130,15 +169,22 @@ class ScenarioTest {
         val prompt = ScenePromptBuilder.build("", "", members, "", narrator = true, muted = listOf("Luis"))
         assertTrue(prompt.contains("Muted characters (present but do not write for them): Luis."))
 
-        val turn =
-            ScenePromptBuilder.userTurnRestriction(
-                null,
+        // Natural: el silenciado no entra aunque tenga charlatanería alta.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("Ana"),
+            ScenePromptBuilder.naturalSpeaker(
+                "hola",
                 listOf("Ana", "Luis"),
-                narrator = true,
-                personaName = "Héctor",
                 muted = listOf("Luis"),
-            )!!
-        assertEquals(listOf("Ana", ScenePromptBuilder.NARRATOR), turn.allowed)
+                talkativeness = mapOf("Luis" to 100),
+                random = Random(1),
+            ),
+        )
+        // Si solo queda el silenciado, no habla: cae al narrador.
+        assertEquals(
+            ScenePromptBuilder.Speaker.Narrator,
+            ScenePromptBuilder.naturalSpeaker("hola", listOf("Luis"), muted = listOf("Luis")),
+        )
 
         // Forzar a un personaje silenciado sigue funcionando (Force Talk).
         val forced =
@@ -290,5 +336,54 @@ class ScenarioTest {
         assertTrue(ScenarioJson.decode(old).single().talkativeness.isEmpty())
         val outOfRange = """[{"id":"1","name":"A","talkativeness":{"x":500,"y":-3}}]"""
         assertEquals(mapOf("x" to 100, "y" to 0), ScenarioJson.decode(outOfRange).single().talkativeness)
+    }
+
+    // El modelo copia "Name: Rory:" del ejemplo del prompt: hay que reconocerlo y limpiarlo.
+    @Test fun namePrefixCopiedFromPromptIsUnderstood() {
+        val r = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Character("Rory"), listOf("Rory", "Katya"))!!
+        val raw = "Name: Rory: ¡Hola!\nName: Katya: no debería salir.\nName: Rory: otra línea."
+        assertEquals("Rory: ¡Hola!\nRory: otra línea.", ScenePromptBuilder.filterReply(raw, r))
+        val blocks = ScenePromptBuilder.parseSceneBlocks("Name: Rory: hola.\nName: Katya: ey.", listOf("Rory", "Katya"))
+        assertEquals(listOf("Rory" to "hola.", "Katya" to "ey."), blocks.map { it.speaker to it.text })
+        // Nombre en su propia línea, sin segundo dos puntos.
+        val soloNombre = ScenePromptBuilder.parseSceneBlocks("Name: Rory\nHola.", listOf("Rory"))
+        assertEquals("Rory", soloNombre.first().speaker)
+        assertEquals("Hola.", soloNombre.first().text)
+    }
+
+    // El filtro no debe dejar narración cuando el turno es de un solo personaje.
+    @Test fun filterDropsNarratorWhenNotAllowed() {
+        val r = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Character("Rory"), listOf("Rory", "Katya"))!!
+        assertEquals(
+            "Rory: hola.",
+            ScenePromptBuilder.filterReply("Rory: hola.\n[El viento sopla.]\nKatya: ey.", r),
+        )
+        val narrator = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Narrator, listOf("Rory", "Katya"))!!
+        assertEquals("[El viento sopla.]", ScenePromptBuilder.filterReply("[El viento sopla.]\nRory: hola.", narrator))
+    }
+
+    @Test fun sceneLanguageIsForcedInPrompt() {
+        val es = ScenePromptBuilder.build("", "", members, "Héctor", language = "es")
+        assertTrue(es.contains("Write ALL narration and dialogue in Spanish"))
+        assertFalse(es.contains("Reply in the language Héctor writes in"))
+        val auto = ScenePromptBuilder.build("", "", members, "Héctor")
+        assertTrue(auto.contains("Reply in the language Héctor writes in"))
+    }
+
+    @Test fun detectsSpanishAndEnglish() {
+        assertEquals("es", SceneLanguage.detect("Hola, ¿cómo estás? El viento sopla y la puerta está abierta."))
+        assertEquals("en", SceneLanguage.detect("Hello, how are you? The wind is blowing and the door is open."))
+        assertNull(SceneLanguage.detect("..."))
+        assertEquals("Spanish", SceneLanguage.name("es"))
+    }
+
+    @Test fun scenarioLanguageRoundTrips() {
+        val s = Scenario(id = "1", name = "A", language = "es", updatedAt = 1L)
+        assertEquals("es", ScenarioJson.decode(ScenarioJson.encode(listOf(s))).single().language)
+        assertEquals(SceneLanguage.AUTO, ScenarioJson.decode("""[{"id":"1","name":"A"}]""").single().language)
+        assertEquals(
+            SceneLanguage.AUTO,
+            ScenarioJson.decode("""[{"id":"1","name":"A","language":"xx"}]""").single().language,
+        )
     }
 }
