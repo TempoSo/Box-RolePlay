@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.data.characters.Scenario
 import com.google.ai.edge.gallery.data.characters.RoleplayModelResolver
 import com.google.ai.edge.gallery.data.characters.toStringList
+import kotlin.math.roundToInt
 import com.google.ai.edge.gallery.ui.common.TagChips
 import com.google.ai.edge.gallery.ui.home.BoxActionCard
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
@@ -164,6 +166,7 @@ fun ScenarioEditorScreen(
     var narrator by remember { mutableStateOf(existing?.narrator ?: true) }
     var usePersona by remember(hasPersona) { mutableStateOf(hasPersona && (existing?.usePersona ?: true)) }
     var muted by remember { mutableStateOf(existing?.mutedParticipantIds?.toSet() ?: emptySet()) }
+    var talkativeness by remember { mutableStateOf(existing?.talkativeness ?: emptyMap()) }
     var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: false) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
@@ -208,7 +211,9 @@ fun ScenarioEditorScreen(
                     title = if (participants.isEmpty()) "Elegir personajes de la biblioteca" else "Cambiar personajes",
                     subtitle = if (participants.isEmpty()) "Añade al menos un personaje para dar vida a la escena"
                     else characters.filter { it.id in participants }.joinToString(", ") {
-                        if (it.id in muted) "🔇 ${it.name}" else it.name
+                        val mute = if (it.id in muted) "🔇 " else ""
+                        val weight = talkativeness[it.id] ?: 50
+                        mute + it.name + if (weight != 50) " ($weight %)" else ""
                     },
                     onClick = { showPicker = true },
                     dashed = participants.isEmpty(),
@@ -272,6 +277,11 @@ fun ScenarioEditorScreen(
                                 tags = tagText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
                                 participantIds = participants,
                                 mutedParticipantIds = muted.filter { it in participants },
+                                talkativeness =
+                                  talkativeness
+                                    .filterKeys { it in participants }
+                                    .filterValues { it != 50 }
+                                    .mapValues { it.value.coerceIn(0, 100) },
                                 narrator = narrator,
                                 usePersona = usePersona && hasPersona,
                                 replyToUser = replyToUser,
@@ -294,25 +304,58 @@ fun ScenarioEditorScreen(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (characters.isEmpty()) {
                         Text("Aún no tienes personajes. Créalos o impórtalos en «Personajes».")
+                    } else {
+                        Text(
+                            "«Habla» decide quién sale al pulsar Aleatorio. 0 % = solo cuando lo fuerces con su chip.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     characters.forEach { c ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = c.id in picked,
-                                onCheckedChange = { on ->
-                                    picked = if (on) picked + c.id else picked - c.id
-                                    if (!on) muted = muted - c.id
-                                },
-                            )
-                            Text(c.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = c.id in picked,
+                                    onCheckedChange = { on ->
+                                        picked = if (on) picked + c.id else picked - c.id
+                                        if (!on) {
+                                            muted = muted - c.id
+                                            talkativeness = talkativeness - c.id
+                                        }
+                                    },
+                                )
+                                Text(c.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (c.id in picked) {
+                                    IconButton(onClick = { muted = if (c.id in muted) muted - c.id else muted + c.id }) {
+                                        Icon(
+                                            imageVector = if (c.id in muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                            contentDescription = if (c.id in muted) "Quitar silencio a ${c.name}" else "Silenciar a ${c.name}",
+                                        )
+                                    }
+                                }
+                            }
                             if (c.id in picked) {
-                                IconButton(onClick = { muted = if (c.id in muted) muted - c.id else muted + c.id }) {
-                                    Icon(
-                                        imageVector = if (c.id in muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                                        contentDescription = if (c.id in muted) "Quitar silencio a ${c.name}" else "Silenciar a ${c.name}",
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Habla", style = MaterialTheme.typography.labelSmall)
+                                    Slider(
+                                        value = (talkativeness[c.id] ?: 50).toFloat(),
+                                        onValueChange = { v ->
+                                            talkativeness =
+                                                talkativeness + (c.id to v.roundToInt().coerceIn(0, 100))
+                                        },
+                                        valueRange = 0f..100f,
+                                        steps = 9,
+                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                                    )
+                                    Text(
+                                        "${talkativeness[c.id] ?: 50} %",
+                                        style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
                             }
@@ -324,6 +367,7 @@ fun ScenarioEditorScreen(
                 TextButton(onClick = {
                     participants = characters.map { it.id }.filter { it in picked }
                     muted = muted.filter { it in picked }.toSet()
+                    talkativeness = talkativeness.filterKeys { it in picked }
                     showPicker = false
                 }) { Text("Listo") }
             },

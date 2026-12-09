@@ -735,6 +735,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   suspend fun sceneMutedNames(conversationId: String): List<String> =
     chatRepository.sceneMutedNames(conversationId)
 
+  /** Charlatanería por nombre de personaje (0-100); los que no aparecen usan 50. */
+  suspend fun sceneTalkativeness(conversationId: String): Map<String, Int> =
+    chatRepository.sceneTalkativeness(conversationId)
+
   suspend fun getConversationById(conversationId: String) =
     chatRepository.getConversationById(conversationId)
 

@@ -163,6 +163,36 @@ object ScenePromptBuilder {
         return pool[random.nextInt(pool.size)]
     }
 
+    /** Charlatanería de un personaje sin valor propio (0-100). */
+    const val DEFAULT_TALKATIVENESS = 50
+
+    /**
+     * Elige al azar con peso de charlatanería (0-100): un 100 habla el doble de a menudo que un 50.
+     * Los de peso 0 no salen al azar (solo se les fuerza con su chip). Se evita repetir al último
+     * si hay más de uno con peso. Devuelve null si nadie puede hablar al azar.
+     */
+    fun pickWeighted(
+        names: List<String>,
+        talkativeness: Map<String, Int>,
+        last: String? = null,
+        random: Random = Random.Default,
+    ): String? {
+        val weighted =
+            names.map { it to (talkativeness[it] ?: DEFAULT_TALKATIVENESS).coerceIn(0, 100) }
+                .filter { it.second > 0 }
+        if (weighted.isEmpty()) return null
+        val pool =
+            if (weighted.size > 1) weighted.filterNot { it.first.equals(last, ignoreCase = true) }
+            else weighted
+        val usable = pool.ifEmpty { weighted }
+        var roll = random.nextInt(usable.sumOf { it.second })
+        for ((name, weight) in usable) {
+            if (roll < weight) return name
+            roll -= weight
+        }
+        return usable.last().first
+    }
+
     /**
      * Instrucción oculta para el turno (se añade tras el mensaje del usuario). Null = no hace falta:
      * habla el usuario y la IA responde libremente.

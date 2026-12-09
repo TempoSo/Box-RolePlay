@@ -11,12 +11,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,6 +35,11 @@ data class Scenario(
     val participantIds: List<String> = emptyList(),
     /** Personajes presentes pero silenciados: no hablan ni entran en el aleatorio. */
     val mutedParticipantIds: List<String> = emptyList(),
+    /**
+     * Charlatanería por id de personaje (0-100). 0 = solo habla si lo fuerzas con su chip;
+     * ausente = 50. El 🎲 y el modo Natural la usan para elegir quién habla.
+     */
+    val talkativeness: Map<String, Int> = emptyMap(),
     val narrator: Boolean = true,
     /** BUG-035: false = el usuario no aporta su persona; escribe como un personaje o el narrador. */
     val usePersona: Boolean = true,
@@ -54,6 +61,14 @@ object ScenarioJson {
                         put("tags", buildJsonArray { s.tags.forEach { add(JsonPrimitive(it)) } })
                         put("participants", buildJsonArray { s.participantIds.forEach { add(JsonPrimitive(it)) } })
                         put("muted", buildJsonArray { s.mutedParticipantIds.forEach { add(JsonPrimitive(it)) } })
+                        if (s.talkativeness.isNotEmpty()) {
+                            put(
+                                "talkativeness",
+                                buildJsonObject {
+                                    s.talkativeness.forEach { (id, value) -> put(id, value.coerceIn(0, 100)) }
+                                },
+                            )
+                        }
                         put("narrator", s.narrator)
                         put("usePersona", s.usePersona)
                         put("replyToUser", s.replyToUser)
@@ -77,6 +92,13 @@ object ScenarioJson {
                     tags = strings("tags"),
                     participantIds = strings("participants"),
                     mutedParticipantIds = strings("muted"),
+                    talkativeness =
+                        (o["talkativeness"] as? JsonObject)
+                            ?.mapNotNull { (key, value) ->
+                                value.jsonPrimitive.intOrNull?.let { key to it.coerceIn(0, 100) }
+                            }
+                            ?.toMap()
+                            ?: emptyMap(),
                     narrator = o["narrator"]?.jsonPrimitive?.boolean ?: true,
                     usePersona = o["usePersona"]?.jsonPrimitive?.booleanOrNull ?: true,
                     replyToUser = o["replyToUser"]?.jsonPrimitive?.booleanOrNull ?: false,

@@ -281,6 +281,8 @@ fun ChatViewWrapper(
   var scenePersonaName by remember(conversationId) { mutableStateOf<String?>(null) }
   var sceneMuted by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
   var sceneSpoken by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
+  // Charlatanería por nombre (0-100); vacío = todos 50.
+  var sceneTalkativeness by remember(conversationId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
   var sceneReplies by remember(conversationId) { mutableStateOf(false) }
   var localTrigger by remember { mutableStateOf<SendMessageTrigger?>(null) }
   androidx.compose.runtime.LaunchedEffect(conversationId) {
@@ -298,6 +300,9 @@ fun ChatViewWrapper(
       sceneMuted =
         if (conversationId == null) emptySet()
         else runCatching { viewModel.sceneMutedNames(conversationId) }.getOrDefault(emptyList()).toSet()
+      sceneTalkativeness =
+        if (conversationId == null) emptyMap()
+        else runCatching { viewModel.sceneTalkativeness(conversationId) }.getOrDefault(emptyMap())
       // Sin persona no existe «Yo»: se empieza escribiendo como el narrador o el primer personaje.
       if (!options.usePersona && sceneSpeaker == null) {
         sceneSpeaker = if (options.narrator) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR else sceneNames.firstOrNull()
@@ -547,11 +552,24 @@ fun ChatViewWrapper(
             }
           },
           onRandom = {
-            val base = sceneNames.filter { it != sceneSpeaker && it !in sceneMuted }
-            val fresh = base.filter { it !in sceneSpoken }
-            val pool = fresh.ifEmpty { base }
+            // Pooled: primero los que no han hablado desde tu último mensaje; el peso de
+            // charlatanería decide entre ellos. Los de 0 solo hablan si los fuerzas con su chip.
+            val eligible =
+              sceneNames.filter {
+                it != sceneSpeaker &&
+                  it !in sceneMuted &&
+                  (sceneTalkativeness[it]
+                    ?: com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
+                      .DEFAULT_TALKATIVENESS) > 0
+              }
+            val fresh = eligible.filter { it !in sceneSpoken }
+            val pool = fresh.ifEmpty { eligible }
             val pick =
-              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.pickRandom(pool, lastRandomSpeaker)
+              com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.pickWeighted(
+                pool,
+                sceneTalkativeness,
+                lastRandomSpeaker,
+              )
             if (pick != null) {
               lastRandomSpeaker = pick
               sceneSpoken = sceneSpoken + pick
@@ -575,7 +593,11 @@ fun ChatViewWrapper(
                   restriction = restriction,
                 )
             } else {
-              android.widget.Toast.makeText(context, "Todos los personajes están silenciados.", android.widget.Toast.LENGTH_SHORT).show()
+              android.widget.Toast.makeText(
+                context,
+                "Nadie puede hablar al azar: silenciados o con charlatanería 0. Elige un personaje y envía vacío.",
+                android.widget.Toast.LENGTH_LONG,
+              ).show()
             }
           },
         )

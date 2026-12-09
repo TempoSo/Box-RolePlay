@@ -74,6 +74,24 @@ class ChatRepository @Inject constructor(
     }
 
     /**
+     * Charlatanería por nombre de personaje (0-100). Los que no tengan valor usan 50, así que el
+     * mapa solo trae los que se han cambiado.
+     */
+    suspend fun sceneTalkativeness(conversationId: String): Map<String, Int> {
+        val conv = conversationDao.getConversationById(conversationId) ?: return emptyMap()
+        if (!conv.characterId.startsWith("scene:")) return emptyMap()
+        val scenario = scenarioStore.get(conv.characterId.removePrefix("scene:")) ?: return emptyMap()
+        if (scenario.talkativeness.isEmpty()) return emptyMap()
+        return scenario.participantIds
+            .mapNotNull { id ->
+                val weight = scenario.talkativeness[id] ?: return@mapNotNull null
+                val name = characterDao.getById(id)?.name ?: return@mapNotNull null
+                name to weight.coerceIn(0, 100)
+            }
+            .toMap()
+    }
+
+    /**
      * Reconstruye el prompt de una escena cuando cambia la persona: enlaza la persona activa si la
      * conversación no tenía ninguna, o cae a «the player» si no hay persona o la enlazada se borró.
      * Se hace una sola vez; el marcador evita reescribirlo en cada apertura.

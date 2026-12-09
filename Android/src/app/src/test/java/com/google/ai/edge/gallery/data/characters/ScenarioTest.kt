@@ -247,4 +247,48 @@ class ScenarioTest {
         assertFalse(ScenePromptBuilder.isOoc("KIP: ((hola))"))
         assertTrue(ScenePromptBuilder.OOC_INSTRUCTION.contains("out of character"))
     }
+
+    // Charlatanería: 0 = nunca al azar, ausente = 50, el peso decide y se evita repetir al último.
+    @Test fun talkativenessWeightsTheRandomPick() {
+        val names = listOf("Ana", "Luis", "Kip")
+        // Un 0 no sale nunca al azar; los demás usan 50 por defecto.
+        repeat(50) {
+            assertNotEquals("Kip", ScenePromptBuilder.pickWeighted(names, mapOf("Kip" to 0), null, Random(it)))
+        }
+        // Todos a 0: nadie puede hablar al azar (se fuerza con su chip).
+        assertNull(ScenePromptBuilder.pickWeighted(names, names.associateWith { 0 }))
+        // 100 frente a 0: siempre el de 100, sin importar el orden de la lista.
+        repeat(50) {
+            assertEquals(
+                "Ana",
+                ScenePromptBuilder.pickWeighted(names, mapOf("Ana" to 100, "Luis" to 0, "Kip" to 0), null, Random(it)),
+            )
+        }
+        // Se evita repetir al que habló en último lugar si hay más de uno con peso.
+        repeat(50) {
+            assertEquals(
+                "Luis",
+                ScenePromptBuilder.pickWeighted(listOf("Ana", "Luis"), mapOf("Ana" to 50, "Luis" to 50), "Ana", Random(it)),
+            )
+        }
+        // Peso ausente = 50; fuera de rango se recorta (negativo = 0).
+        assertEquals("Solo", ScenePromptBuilder.pickWeighted(listOf("Solo"), emptyMap()))
+        assertNull(ScenePromptBuilder.pickWeighted(listOf("Solo"), mapOf("Solo" to -5)))
+        var ana = 0
+        repeat(1000) {
+            if (ScenePromptBuilder.pickWeighted(listOf("A", "B"), mapOf("A" to 99, "B" to 1), null, Random(it)) == "A") ana++
+        }
+        assertTrue("A debería ganar casi siempre: $ana", ana > 900)
+    }
+
+    // La charlatanería se guarda en el JSON de la escena y las escenas antiguas leen un mapa vacío.
+    @Test fun talkativenessRoundTrips() {
+        val s = Scenario(id = "1", name = "A", talkativeness = mapOf("x" to 70, "y" to 0), updatedAt = 1L)
+        val back = ScenarioJson.decode(ScenarioJson.encode(listOf(s))).single()
+        assertEquals(mapOf("x" to 70, "y" to 0), back.talkativeness)
+        val old = """[{"id":"1","name":"A","prompt":"","tags":[],"participants":[],"narrator":true,"updatedAt":1}]"""
+        assertTrue(ScenarioJson.decode(old).single().talkativeness.isEmpty())
+        val outOfRange = """[{"id":"1","name":"A","talkativeness":{"x":500,"y":-3}}]"""
+        assertEquals(mapOf("x" to 100, "y" to 0), ScenarioJson.decode(outOfRange).single().talkativeness)
+    }
 }

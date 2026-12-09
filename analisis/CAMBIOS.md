@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: charlatanería por personaje en el aleatorio
+
+- **Rama**: `desarrollo`.
+- **Qué**: cada personaje de la escena tiene ahora una **charlatanería 0–100** (50 por defecto). El botón 🎲 y el *pooled* eligen con peso: un 100 sale el doble que un 50 y un **0 solo habla si lo fuerzas con su chip**. Si nadie puede (todos a 0 o silenciados), 🎲 avisa en vez de elegir a alguien. Se guarda en el JSON de la escena (`talkativeness` por id de personaje, solo valores distintos de 50); las escenas antiguas leen un mapa vacío y se comportan como todos al 50. En el selector de participantes hay un deslizador «Habla» por personaje y el resumen de la escena muestra el porcentaje cuando no es 50.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenarioStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/local/ChatRepository.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenarioScreens.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el azar plano no reflejaba personalidad (el tímido y el charlatán salían igual). Con pesos la escena se siente más viva sin tocar prompts ni la caché de prefijo, y es la base para el modo Natural.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**70 suites, 447 pruebas, 0 fallos**; nuevas `talkativenessWeightsTheRandomPick` y `talkativenessRoundTrips`). APK release arm64 (**542.423.881 B**, MD5 `7f04e4bbb5b12f9277aa22b4d41ef881`, sin `testOnly`) en https://gofile.io/d/SEHopEPM.
+
 ### 2026-12-09 — Escena: OOC con `(( … ))`
 
 - **Rama**: `desarrollo`.
