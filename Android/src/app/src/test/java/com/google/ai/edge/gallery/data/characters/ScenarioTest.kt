@@ -279,6 +279,8 @@ class ScenarioTest {
         assertTrue(s.usePersona)
         assertFalse(s.replyToUser)
         assertTrue(s.mutedParticipantIds.isEmpty())
+        // Una escena nueva responde por defecto con Natural (un solo personaje).
+        assertTrue(Scenario(id = "nueva").replyToUser)
         val flipped = Scenario(id = "2", name = "B", usePersona = false, replyToUser = true, updatedAt = 3L)
         assertEquals(listOf(flipped), ScenarioJson.decode(ScenarioJson.encode(listOf(flipped))))
     }

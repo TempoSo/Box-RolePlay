@@ -43,8 +43,8 @@ data class Scenario(
     val narrator: Boolean = true,
     /** BUG-035: false = el usuario no aporta su persona; escribe como un personaje o el narrador. */
     val usePersona: Boolean = true,
-    /** BUG-033: true = el modelo contesta al enviar un mensaje (comportamiento antiguo). */
-    val replyToUser: Boolean = false,
+    /** true = al enviar responde un solo personaje (Natural); false = tu mensaje es solo contexto. */
+    val replyToUser: Boolean = true,
     /** Idioma de la escena: [SceneLanguage.AUTO] sigue al jugador; `es`/`en` lo fuerzan. */
     val language: String = SceneLanguage.AUTO,
     val updatedAt: Long = System.currentTimeMillis(),

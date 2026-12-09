@@ -46,7 +46,7 @@
 
 - **Rama**: `desarrollo`.
 - **Qué**:
-  - **Natural (un solo hablante)**: al responder a un mensaje contesta **un único personaje**. Se elige por mención en el texto, luego por charlatanería (evitando al último) y, si no hay nadie, por el narrador. Se elimina `userTurnRestriction`, el camino que pedía al modelo hablar por todos y que producía el bug de varios personajes y los `Name: Rory:`.
+  - **Natural (un solo hablante)**: al responder a un mensaje contesta **un único personaje**. Se elige por mención en el texto, luego por charlatanería (evitando al último) y, si no hay nadie, por el narrador. Se elimina `userTurnRestriction`, el camino que pedía al modelo hablar por todos y que producía el bug de varios personajes y los `Name: Rory:`. Las **escenas nuevas** responden así por defecto; las antiguas conservan su ajuste guardado (se activa con el interruptor).
   - **Resumen de fichas**: nuevo `SceneCardSummary` que detecta el formato real de las tarjetas (líneas `Clave: valor`, XML `<concept>…`, W++ `[Character(…)]` o prosa) y resume a **600 caracteres**: conserva la prosa de `Description`, la personalidad y algo de apariencia; descarta `Name:`, género, ropa, ocupación y notas. Con las cuatro fichas reales de chub el prompt de escena baja de ~11.500 a ~3.800 caracteres.
   - **Prompt**: el ejemplo de formato usa un nombre real de la escena (`Rory: text`) en vez de `"Name: text"`; la frase de «el usuario escribe como X» ya no enseña el literal `Name:`.
   - **Parser**: reconoce `Name: Rory: …`, `Nombre: Rory: …`, `Name: **Rory:** …` y `Name: Rory` en su propia línea, y quita el prefijo antes de trocear/pintar (también en mensajes ya guardados).
@@ -55,7 +55,7 @@
   - **Chips**: el narrador, la persona y los personajes también se bloquean mientras el modelo genera (antes solo Aleatorio/Sugerir recibían `enabled`; era el motivo de que Narrador quedara activo).
 - **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SceneCardSummary.kt` (nuevo), `.../SceneLanguage.kt` (nuevo), `.../ScenePromptBuilder.kt`, `.../ScenarioStore.kt`, `.../data/local/ChatRepository.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `.../ui/llmchat/LlmChatScreen.kt`, `.../ui/llmchat/SceneSpeakerBar.kt`, `.../ui/scenarios/ScenarioScreens.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `.../SceneCardSummaryTest.kt` (nuevo), `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
 - **Por qué**: el modo libre era un bug (el modelo hablaba por todos y copiaba `Name:`); las fichas enteras se comían el contexto y enseñaban XML/W++; el turno vacío caía al inglés; y los chips de selección no se bloqueaban como los de acción.
-- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 459 pruebas, 0 fallos**; nuevas de resumen, Natural, menciones, `Name:`, narrador bloqueado, idioma y JSON). APK release arm64 (**542.456.649 B**, MD5 `25b44d831e79401e2ec3362f453f7599`, sin `testOnly`) en https://gofile.io/d/YP4XxmGL.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 459 pruebas, 0 fallos**; nuevas de resumen, Natural, menciones, `Name:`, narrador bloqueado, idioma y JSON). APK release arm64 (**542.456.649 B**, MD5 `005e4bc7a68c3771f3d3803ca9c571cf`, sin `testOnly`) en https://gofile.io/d/vNYPKWVk.
 
 ### 2026-12-09 — Escena: charlatanería por personaje en el aleatorio
 

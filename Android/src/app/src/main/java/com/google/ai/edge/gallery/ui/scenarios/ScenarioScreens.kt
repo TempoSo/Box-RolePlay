@@ -169,7 +169,7 @@ fun ScenarioEditorScreen(
     var usePersona by remember(hasPersona) { mutableStateOf(hasPersona && (existing?.usePersona ?: true)) }
     var muted by remember { mutableStateOf(existing?.mutedParticipantIds?.toSet() ?: emptySet()) }
     var talkativeness by remember { mutableStateOf(existing?.talkativeness ?: emptyMap()) }
-    var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: false) }
+    var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: true) }
     var language by remember { mutableStateOf(existing?.language ?: SceneLanguage.AUTO) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
