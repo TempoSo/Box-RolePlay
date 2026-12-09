@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: OOC con `(( … ))`
+
+- **Rama**: `desarrollo`.
+- **Qué**: en una escena, un mensaje envuelto en dobles paréntesis (`((haz que entre un ladrón))`) se trata como **fuera de personaje**: se guarda sin la firma del hablante, no lleva restricción de escena y **fuerza respuesta** aunque «El modelo responde a mis mensajes» esté apagado. Al prompt se le añade una instrucción oculta para que conteste breve, fuera de personaje y sin escribir líneas de personajes. La respuesta se pinta como texto normal (no se trocea por `Nombre:` ni se convierte en narración), emparejándola con el mensaje OOC anterior. El editor de escena avisa del formato. En el chat 1 a 1 no cambia nada.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatPanel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/SceneMessageText.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenarioScreens.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: `[]` es del narrador y `*…*` de las acciones, así que faltaba una forma de hablar con el modelo sin romper la escena (ajustar el rumbo, pedir un recuento, cambiar el tono). Es el OOC de SillyTavern.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**70 suites, 445 pruebas, 0 fallos**; nueva prueba `oocIsDoubleParentheses`). APK release arm64 (**542.423.881 B**, MD5 `de3418866d54e3d6975b75b73daab5b6`, sin `testOnly`) en https://gofile.io/d/o8vRnkm8.
+
 ### 2026-12-09 — Documentación: corregido el uso de `[]` frente a `*acción*`
 
 - **Rama**: `desarrollo`.

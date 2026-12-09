@@ -40,14 +40,27 @@ fun SceneMessageText(
   message: ChatMessageText,
   names: List<String>,
   personaName: String?,
+  ooc: Boolean = false,
 ) {
+  val bodyColor =
+    if (message.side == ChatSide.USER) Color.White else MaterialTheme.colorScheme.onSurface
+  // Fuera de personaje (OOC): texto normal, sin trocear por hablante ni tratarlo como narración.
+  if (ooc) {
+    SelectionContainer {
+      MarkdownText(
+        text = message.content,
+        modifier = Modifier.padding(12.dp),
+        textColor = bodyColor.copy(alpha = 0.85f),
+        linkColor = bodyColor,
+      )
+    }
+    return
+  }
   val fallback = if (message.side == ChatSide.USER) (personaName ?: "the player") else ScenePromptBuilder.NARRATOR
   val blocks =
     remember(message.content, names, personaName) {
       ScenePromptBuilder.parseSceneBlocks(message.content, names, personaName, fallback)
     }
-  val bodyColor =
-    if (message.side == ChatSide.USER) Color.White else MaterialTheme.colorScheme.onSurface
   SelectionContainer {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       blocks.forEachIndexed { index, block ->

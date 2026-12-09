@@ -314,6 +314,13 @@ fun ChatViewWrapper(
       val trigger = localTrigger?.takeIf { it.model.name == model.name }
       if (trigger != null) localTrigger = null
       val hasPayload = rawMessages.any { !(it is ChatMessageText && it.content.isBlank()) }
+      // OOC: `((texto))` es una pregunta fuera de personaje; responde el modelo sin seguir la escena.
+      val ooc =
+        sceneNames.isNotEmpty() &&
+          rawMessages
+            .filterIsInstance<ChatMessageText>()
+            .firstOrNull { it.content.isNotBlank() }
+            ?.let { com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.isOoc(it.content) } == true
       // Un turno del usuario reinicia el «pooled»: vuelven a contar todos los personajes.
       if (hasPayload && sceneNames.isNotEmpty()) sceneSpoken = emptySet()
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
@@ -352,7 +359,7 @@ fun ChatViewWrapper(
       // La restricción se inyecta al prompt del turno, nunca como mensaje ni se persiste.
       val restriction =
         trigger?.restriction
-          ?: if (sceneNames.isEmpty()) null
+          ?: if (sceneNames.isEmpty() || ooc) null
           else
             com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.userTurnRestriction(
               speaker = sceneSpeaker,
@@ -361,15 +368,21 @@ fun ChatViewWrapper(
               personaName = scenePersonaName,
               muted = sceneMuted.toList(),
             )
-      val promptSuffix = trigger?.promptSuffix ?: restriction?.instruction
+      val promptSuffix =
+        trigger?.promptSuffix
+          ?: if (ooc) com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.OOC_INSTRUCTION
+          else restriction?.instruction
       // Escena: el texto del usuario lleva delante el nombre del hablante elegido (o el de su persona).
+      // OOC va sin firma: es una pregunta fuera de la escena.
       val speakerPrefix =
-        when {
-          sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrator: "
-          sceneSpeaker != null -> "$sceneSpeaker: "
-          sceneUsesPersona && !scenePersonaName.isNullOrBlank() -> "$scenePersonaName: "
-          else -> null
-        }
+        if (ooc) null
+        else
+          when {
+            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrator: "
+            sceneSpeaker != null -> "$sceneSpeaker: "
+            sceneUsesPersona && !scenePersonaName.isNullOrBlank() -> "$scenePersonaName: "
+            else -> null
+          }
       val messages =
         if (sceneNames.isEmpty() || speakerPrefix == null) rawMessages
         else
@@ -381,8 +394,8 @@ fun ChatViewWrapper(
           }
       // BUG-033: en una escena lo que escribes es contexto: se guarda y se ve, pero el modelo no
       // responde (habla quien tú elijas con «Aleatorio» o enviando vacío). El texto llega al motor
-      // dentro del siguiente turno.
-      if (trigger == null && sceneNames.isNotEmpty() && !sceneReplies && messages.all { it is ChatMessageText }) {
+      // dentro del siguiente turno. OOC es la excepción: pregunta fuera de personaje y sí responde.
+      if (trigger == null && sceneNames.isNotEmpty() && !sceneReplies && !ooc && messages.all { it is ChatMessageText }) {
         for (message in messages) {
           viewModel.addMessage(model = model, message = message)
           if (message is ChatMessageText && message.content.isNotBlank()) viewModel.saveContextMessage(model, message.content)

@@ -236,4 +236,15 @@ class ScenarioTest {
         val flipped = Scenario(id = "2", name = "B", usePersona = false, replyToUser = true, updatedAt = 3L)
         assertEquals(listOf(flipped), ScenarioJson.decode(ScenarioJson.encode(listOf(flipped))))
     }
+
+    // OOC: `((texto))` es una pregunta fuera de personaje; los paréntesis simples no.
+    @Test fun oocIsDoubleParentheses() {
+        assertTrue(ScenePromptBuilder.isOoc("((haz que llueva))"))
+        assertTrue(ScenePromptBuilder.isOoc("  (( ¿puedo hablar contigo? ))\n"))
+        assertFalse(ScenePromptBuilder.isOoc("(haz que llueva)"))
+        assertFalse(ScenePromptBuilder.isOoc("((("))
+        assertFalse(ScenePromptBuilder.isOoc("(())"))
+        assertFalse(ScenePromptBuilder.isOoc("KIP: ((hola))"))
+        assertTrue(ScenePromptBuilder.OOC_INSTRUCTION.contains("out of character"))
+    }
 }

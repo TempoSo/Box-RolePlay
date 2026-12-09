@@ -104,6 +104,7 @@ import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 import com.google.ai.edge.gallery.ui.common.AudioAnimation
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
 import com.google.ai.edge.gallery.ui.common.FloatingBanner
@@ -309,6 +310,8 @@ fun ChatPanel(
           itemsIndexed(messages) { index, message ->
             val imageHistoryCurIndex = remember { mutableIntStateOf(0) }
             var showCopyButton by remember { mutableStateOf(false) }
+            // OOC: `(( ... ))` del usuario y la respuesta que le sigue se pintan como texto normal.
+            val ooc = sceneMode && isSceneOoc(messages, index)
             var hAlign: Alignment.Horizontal = Alignment.End
             var backgroundColor: Color = MaterialTheme.customColors.userBubbleBgColor
             var hardCornerAtLeftOrRight = false
@@ -443,7 +446,12 @@ fun ChatPanel(
                       // Text
                       is ChatMessageText ->
                         if (sceneMode) {
-                          SceneMessageText(message = message, names = sceneNames, personaName = scenePersonaName)
+                          SceneMessageText(
+                            message = message,
+                            names = sceneNames,
+                            personaName = scenePersonaName,
+                            ooc = ooc,
+                          )
                         } else {
                           MessageBodyText(message = message, inProgress = uiState.inProgress)
                         }
@@ -906,4 +914,21 @@ private suspend fun scrollToBottom(listState: LazyListState, animate: Boolean = 
       listState.scrollToItem(itemCount - 1, scrollOffset = 1000000)
     }
   }
+}
+
+/**
+ * Un mensaje está fuera de personaje (OOC) si es `(( ... ))` o si es la respuesta de la IA al
+ * mensaje OOC inmediatamente anterior. Se evalúa solo en escenas; el chat 1 a 1 no cambia.
+ */
+private fun isSceneOoc(messages: List<ChatMessage>, index: Int): Boolean {
+  val message = messages.getOrNull(index) as? ChatMessageText ?: return false
+  if (ScenePromptBuilder.isOoc(message.content)) return true
+  if (message.side != ChatSide.AGENT) return false
+  for (i in index - 1 downTo 0) {
+    val previous = messages[i]
+    if (previous is ChatMessageText) {
+      return previous.side == ChatSide.USER && ScenePromptBuilder.isOoc(previous.content)
+    }
+  }
+  return false
 }

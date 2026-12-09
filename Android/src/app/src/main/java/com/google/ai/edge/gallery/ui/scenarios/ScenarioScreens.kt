@@ -251,6 +251,12 @@ fun ScenarioEditorScreen(
                     onClick = { replyToUser = !replyToUser },
                     trailing = { Switch(checked = replyToUser, onCheckedChange = { replyToUser = it }) },
                 )
+                Text(
+                    "En el chat, escribe (( … )) para hablar con el modelo fuera de personaje (OOC) sin continuar la escena.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
                 androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 8.dp))
             }
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

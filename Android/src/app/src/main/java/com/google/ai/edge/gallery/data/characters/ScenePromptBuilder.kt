@@ -9,6 +9,21 @@ import kotlin.random.Random
 object ScenePromptBuilder {
     const val NARRATOR = "Narrator"
 
+    /**
+     * Instrucción oculta de un turno fuera de personaje: el usuario escribe `((texto))` para hablar
+     * con el modelo sin continuar la escena (ajustes, aclaraciones). El texto no se muestra.
+     */
+    const val OOC_INSTRUCTION =
+        "(This message is out of character (OOC). Answer it briefly, out of character and in the " +
+            "language of the message. Do not continue the scene, do not write any character or " +
+            "narrator lines and do not use the scene format.)"
+
+    /** `((texto))` = mensaje fuera de personaje; los corchetes simples no cuentan. */
+    fun isOoc(text: String): Boolean {
+        val t = text.trim()
+        return t.length > 4 && t.startsWith("((") && t.endsWith("))")
+    }
+
     class Member(val name: String, val description: String = "", val personality: String = "")
 
     /** Quién habla en el siguiente turno. */
