@@ -276,7 +276,7 @@ _(El resto del Bloque 1 — LiteRT — quedó cubierto por la prueba 4.5 del Blo
 ### Bloque 2 — Re-pruebas tras corregir bugs (ver [`BUGS.md`](BUGS.md))
 - [x] **2.41 Biblioteca de voces — ✅ OK (21/11, BUG-041):** «todo funciona» (subir/grabar, nombre, etiquetas, buscador, probar y borrar). Queda pulir opcionalmente la grabación como archivo, los nombres migrados y exportar/importar con la copia.
 - [x] **2.42 Copia inteligente — ✅ OK (21/11, BUG-042):** un personaje idéntico no se duplica; si cambia (p. ej. `{{char}}` al inicio de la descripción) se conserva el original y se crea una copia nueva. Verificado en el móvil con el caso Akiko; 14/14 tests JVM en verde.
-- [ ] Narración `[]`: implementar y probar que el narrador escribe `Narrador: [texto]` y los personajes pueden usar `[acción]` dentro de su bloque.
+- [ ] Narración `[]`: comprobar que el narrador escribe `Narrador: [texto]` y que las acciones de personajes y persona usan `*acción*` (cursiva), no corchetes; `[]` es solo del narrador.
 
 ### Bloque 3 — Voz: re-pruebas tras cargar un modelo (desbloqueo: importar carpeta `es` de haex-space, ver arriba)
 - [ ] 3.2 "Texto a voz" sin LLM: ¿suena?, segundos hasta la 1.ª frase, botón parar.

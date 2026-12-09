@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Documentación: corregido el uso de `[]` frente a `*acción*`
+
+- **Rama**: `desarrollo`.
+- **Qué**: el checklist decía que los personajes podían usar `[acción]` en su bloque. Se corrige: en el formato de escena (igual que en SillyTavern) las acciones y pensamientos van entre asteriscos (`*acción*`, cursiva) y los corchetes `[...]` son **solo** del narrador; `"diálogo"` va en texto normal. El prompt y el parser ya funcionaban así.
+- **Archivos**: `analisis/PLAN_PRUEBAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: evitar que el checklist pida un comportamiento que no es el de SillyTavern ni el del código.
+- **Verificación**: sin cambios de código; `ScenePromptBuilder` ya pide `*action*` a personajes y persona y reserva `[...]` al narrador (`ScenePromptBuilder.kt:63-68`), y `SceneMessageText` solo quita corchetes en bloques de narrador.
+
 ### 2026-12-08 — Escena: chips de acción compactos con nombre al mantener pulsado
 
 - **Rama**: `desarrollo`.
