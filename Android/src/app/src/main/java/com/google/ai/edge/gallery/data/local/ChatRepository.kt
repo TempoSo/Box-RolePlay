@@ -136,8 +136,11 @@ class ChatRepository @Inject constructor(
             } else null
         val expected = if (persona != null) "The player's persona:" else "The player has no name set"
         // Versión del prompt: los chats antiguos guardaban el ejemplo literal `"Name: text"` y las
-        // fichas enteras; al abrirlos se reconstruyen una vez con el resumen compacto.
-        val promptIsCurrent = !conv.systemPrompt.contains("like \"Name: text\"")
+        // fichas enteras; al abrirlos se reconstruyen una vez con el resumen compacto. Sin persona,
+        // además, el prompt viejo inventaba un «player» aparte; la redacción nueva lo evita.
+        val promptIsCurrent =
+            !conv.systemPrompt.contains("like \"Name: text\"") &&
+                (persona != null || !conv.systemPrompt.contains("The player has no name set"))
         val expectedLanguage =
             if (scenario.language == SceneLanguage.AUTO) "Reply in the language"
             else "Write ALL narration and dialogue in ${SceneLanguage.name(scenario.language)}"

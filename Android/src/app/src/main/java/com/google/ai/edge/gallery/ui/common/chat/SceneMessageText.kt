@@ -42,8 +42,8 @@ fun SceneMessageText(
   personaName: String?,
   ooc: Boolean = false,
 ) {
-  val bodyColor =
-    if (message.side == ChatSide.USER) Color.White else MaterialTheme.colorScheme.onSurface
+  // En escena todos los bloques comparten color de texto; el nombre sigue teniendo su color.
+  val bodyColor = MaterialTheme.colorScheme.onSurface
   // Fuera de personaje (OOC): texto normal, sin trocear por hablante ni tratarlo como narración.
   if (ooc) {
     SelectionContainer {
@@ -77,7 +77,6 @@ fun SceneMessageText(
             color =
               when {
                 block.narrator -> bodyColor.copy(alpha = 0.7f)
-                message.side == ChatSide.USER -> Color.White
                 isPersona -> MaterialTheme.colorScheme.primary
                 else -> sceneColor(block.speaker)
               },

@@ -414,16 +414,15 @@ fun ChatViewWrapper(
                 narrator = sceneNarrator,
                 personaName = scenePersonaName,
                 muted = sceneMuted.toList(),
+                natural = it is com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character,
+                writingAs = sceneSpeaker,
               )
             }
-      // Idioma: con uno fijo se manda siempre; en automático solo cuando el turno no trae texto
-      // (vacío, 🎲, sugerir) y hay que evitar que el modelo caiga al inglés de las fichas.
+      // Idioma: se manda en todos los turnos. En automático [sceneLanguage] ya es el idioma del
+      // último mensaje (o el de la escena si no hay texto), así el modelo no cae al inglés de las
+      // fichas cuando el system prompt no basta.
       val languageSuffix =
-        if (!ooc &&
-          sceneLanguage != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO &&
-          (sceneLanguageOption != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO ||
-            userText.isNullOrBlank())
-        )
+        if (!ooc && sceneLanguage != com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO)
           " Write the reply in ${com.google.ai.edge.gallery.data.characters.SceneLanguage.name(sceneLanguage)}."
         else ""
       val promptSuffix =

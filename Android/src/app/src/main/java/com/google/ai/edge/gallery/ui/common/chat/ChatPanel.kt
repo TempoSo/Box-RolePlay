@@ -341,8 +341,10 @@ fun ChatPanel(
               backgroundColor = Color.Transparent
             }
             if (sceneMode && message.side == ChatSide.USER) {
-              // En escena no hay «tu lado»: el turno del usuario va con los demás, a la izquierda.
+              // En escena no hay «tu lado»: el turno del usuario va con los demás, a la izquierda y
+              // con el mismo color de burbuja que la IA (estilo guion, sin el tinte de 1 a 1).
               hAlign = Alignment.Start
+              backgroundColor = MaterialTheme.customColors.agentBubbleBgColor
               hardCornerAtLeftOrRight = true
               extraPaddingStart = 0.dp
               extraPaddingEnd = 48.dp

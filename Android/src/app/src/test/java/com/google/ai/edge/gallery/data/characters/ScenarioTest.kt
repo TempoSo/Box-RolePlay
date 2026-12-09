@@ -39,8 +39,10 @@ class ScenarioTest {
             "the player",
             narrator = true,
         )
-        assertTrue(p.contains("Conoce a the player."))
-        assertTrue(p.contains("The player has no name set; refer to them as \"the player\"."))
+        assertTrue(p.contains("Conoce a the user."))
+        assertTrue(p.contains("The user has no fixed persona"))
+        assertTrue(p.contains("Do not invent or mention a separate \"player\""))
+        assertFalse(p.contains("The player has no name set"))
         assertFalse(p.contains("The player's persona"))
     }
 
@@ -369,7 +371,7 @@ class ScenarioTest {
         assertTrue(es.contains("Write ALL narration and dialogue in Spanish"))
         assertFalse(es.contains("Reply in the language Héctor writes in"))
         val auto = ScenePromptBuilder.build("", "", members, "Héctor")
-        assertTrue(auto.contains("Reply in the language Héctor writes in"))
+        assertTrue(auto.contains("Reply in the language the user writes in"))
     }
 
     @Test fun detectsSpanishAndEnglish() {
@@ -386,6 +388,88 @@ class ScenarioTest {
         assertEquals(
             SceneLanguage.AUTO,
             ScenarioJson.decode("""[{"id":"1","name":"A","language":"xx"}]""").single().language,
+        )
+    }
+
+    // El modelo a veces escribe "Narrador: Fuka Shikuzaki: ...": debe quedar como Fuka, no como narrador.
+    @Test fun narratorWrappedSpeakerIsUnderstood() {
+        val blocks = ScenePromptBuilder.parseSceneBlocks("Narrador: Fuka Shikuzaki: hola.", listOf("Fuka Shikuzaki"))
+        assertEquals("Fuka Shikuzaki", blocks.first().speaker)
+        assertEquals("hola.", blocks.first().text)
+        val r = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Character("Fuka Shikuzaki"), listOf("Fuka Shikuzaki"))!!
+        assertEquals("Fuka Shikuzaki: hola.", ScenePromptBuilder.filterReply("Narrador: Fuka Shikuzaki: hola.", r))
+    }
+
+    // Natural: el personaje al que se dirige el principal (o que nombra el jugador) también responde.
+    @Test fun naturalKeepsTwoSpeakers() {
+        val names = listOf("Katya", "Rebecca", "Fuka")
+        val r =
+            ScenePromptBuilder.restriction(
+                ScenePromptBuilder.Speaker.Character("Katya"),
+                names,
+                natural = true,
+            )!!
+        assertEquals("Katya", r.naturalPrimary)
+        // Principal + un segundo; el tercero se cae.
+        assertEquals(
+            "Katya: ¿Qué piensas, Rebecca?\nRebecca: Que salgamos de aquí.",
+            ScenePromptBuilder.filterReply(
+                "Katya: ¿Qué piensas, Rebecca?\nRebecca: Que salgamos de aquí.\nFuka: ...",
+                r,
+            ),
+        )
+        // Un segundo bloque sin mención también se permite (máximo dos).
+        assertEquals(
+            "Katya: hola.\nRebecca: salgamos.",
+            ScenePromptBuilder.filterReply("Katya: hola.\nRebecca: salgamos.", r),
+        )
+        // La persona nunca es un bloque de la respuesta.
+        val conPersona =
+            ScenePromptBuilder.restriction(
+                ScenePromptBuilder.Speaker.Character("Katya"),
+                names,
+                narrator = true,
+                personaName = "Héctor",
+                natural = true,
+            )!!
+        assertEquals(
+            "Katya: hola.",
+            ScenePromptBuilder.filterReply("Katya: hola.\nHéctor: no debería salir.", conPersona),
+        )
+        // El personaje que interpreta el usuario tampoco: si escribe como Fuka, no se escribe Fuka.
+        val comoFuka =
+            ScenePromptBuilder.restriction(
+                ScenePromptBuilder.Speaker.Character("Katya"),
+                names,
+                natural = true,
+                writingAs = "Fuka",
+            )!!
+        assertEquals(
+            "Katya: hola.",
+            ScenePromptBuilder.filterReply("Katya: hola.\nFuka: no debería salir.", comoFuka),
+        )
+    }
+
+    @Test fun suggestionDoesNotEchoTheInstruction() {
+        val i = ScenePromptBuilder.suggestionInstruction("Héctor", true)!!
+        assertFalse(i.contains("Describe the immediate scene and propose"))
+        assertTrue(i.contains("do not repeat", ignoreCase = true))
+    }
+
+    // El bloque meta de Sugerir ("El Narrador describe...") no debe quedar en el chat.
+    @Test fun suggestionMetaBlockIsDropped() {
+        val r = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Narrator, listOf("Rory"))!!
+        val raw =
+            "[El aire está cargado.]\n" +
+                "Narrator: [El Narrador describe la escena y propone una acción para Héctor: Héctor se acerca.]"
+        // La meta desaparece, pero la acción que llevaba detrás se conserva.
+        assertEquals(
+            "[El aire está cargado.]\n[Héctor se acerca.]",
+            ScenePromptBuilder.filterReply(raw, r),
+        )
+        assertEquals(
+            "[El aire está cargado.]",
+            ScenePromptBuilder.filterReply("[El aire está cargado.]\nNarrator: [El Narrador describe la escena.]", r),
         )
     }
 }

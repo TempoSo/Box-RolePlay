@@ -99,4 +99,27 @@ class SceneCardSummaryTest {
         assertTrue("el prompt no debe pasar de ~3k caracteres", prompt.length < 3000)
         assertFalse(prompt.contains("Name:", ignoreCase = true))
     }
+
+    // W++ sin comillas (Lara Lightland): no debe llegar crudo al prompt.
+    @Test
+    fun wppWithoutQuotesIsParsed() {
+        val description =
+            "Appearance(long flowing blond hair + black glasses + green eyes) Age(23) " +
+                "Description(Lara is easily carried away + has leadership skills + likes to tease people) " +
+                "Goals(find a cure)"
+        val summary = SceneCardSummary.of(description, "", "Lara Lightland")
+        assertFalse(summary.contains("Appearance("))
+        assertFalse(summary.contains(" + "))
+        assertTrue(summary.contains("Lara is easily carried away"))
+        assertTrue(summary.length <= SceneCardSummary.MAX_CHARS)
+    }
+
+    @Test
+    fun manyCharactersShareTheBudget() {
+        val members =
+            (1..8).map { ScenePromptBuilder.Member("P$it", "Description: " + "palabra ".repeat(500), "") }
+        val prompt = ScenePromptBuilder.build("", "", members, "Héctor")
+        assertTrue("el prompt con 8 fichas no debe pasar de ~8k", prompt.length < 8000)
+        assertTrue(prompt.contains("- P8"))
+    }
 }

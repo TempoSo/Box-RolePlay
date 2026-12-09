@@ -42,6 +42,31 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: sin persona no hay «player» fantasma, presupuesto de fichas y W++ sin comillas
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Sin persona**: cuando `usePersona=false` y el usuario escribe como un personaje (p. ej. Fuka), el prompt ya no presenta un «player» aparte. Dice que el usuario interpreta a uno de los personajes, que su mensaje empieza por su nombre, y que el narrador se refiera **al personaje que interpreta**. Las macros `{{user}}` de las fichas se resuelven como «the user» en ese caso. El filtro Natural (`userCharacter`) nunca deja bloques del personaje que escribe el usuario.
+  - **Presupuesto de fichas**: `SceneCardSummary` reparte **5.500 caracteres** entre todos los personajes (900 máx, 300 mín por ficha). Con 8 personajes salen ~687 cada uno y el prompt completo baja a ~4.700 caracteres (~1.180 tokens) en vez de crecer sin límite.
+  - **W++ sin comillas**: se detecta `Clave(valor + valor)` aunque no lleve comillas (Lara Lightland) y se separa por `+`; ya no llega `Appearance(...)` crudo al prompt. La detección no confunde prosa como `is (`/`time (` (antes Fuka se resumía a 0).
+  - **Idioma en cada turno**: el sufijo `Write the reply in X` se manda siempre (no solo en turnos vacíos); en automático usa el idioma detectado del último mensaje. Evita que el modelo conteste en inglés aunque las fichas estén en inglés.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `.../SceneCardSummary.kt`, `.../data/local/ChatRepository.kt`, `.../ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `.../SceneCardSummaryTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario desactivó la persona e interpretaba a Fuka, pero el narrador seguía mencionando «el jugador»; además, al añadir 8 personajes, una tarjeta W++ sin comillas llegaba cruda y el prompt crecía demasiado.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 465 pruebas, 0 fallos**; nuevas de W++, presupuesto con 8 fichas, personaje del usuario y texto sin persona). APK release arm64 (**542.473.033 B**, MD5 `fa51f2207079bb81d1a0a82057ba1c3f`, sin `testOnly`) en https://gofile.io/d/1gf75r0R.
+
+### 2026-12-09 — Escena: más ficha, multivoz natural, estilo único y arreglos de Sugerir/Narrador
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Más ficha**: el resumen de escena sube de 600 a **900 caracteres**. En tarjetas etiquetadas conserva descripción, personalidad, apariencia, rasgos y cita; en XML añade fondo y lore; en W++ incluye cuerpo/ropa. Sigue muy por debajo de la ficha completa (las cuatro tarjetas reales pasan de ~11.500 a ~5.000 caracteres de prompt) y sin `Name:` ni XML.
+  - **Natural multivoz**: el personaje principal puede ir acompañado de **una reacción breve de otro personaje** (máximo dos hablantes). El filtro deja al principal y a un segundo, tira al resto y nunca deja bloques de la persona. Así Katya puede preguntar a Rebecca y Rebecca responder en el mismo turno, sin volver al modo libre que hablaba por todos.
+  - **Estilo de escena**: los mensajes del usuario dejan de usar el color/tinte de 1 a 1; todos los bloques de la escena comparten la burbuja de la IA y el color de texto. El nombre de cada hablante conserva su color.
+  - **Sugerir**: instrucción reescrita para que el narrador no anuncie lo que hace. Si el modelo escribe un bloque meta («El Narrador describe…»), se elimina; si la acción venía detrás de los dos puntos, se conserva solo esa acción.
+  - **`Narrador: Fuka Shikuzaki:`**: se interpreta como un bloque de Fuka (y se limpia el prefijo), no como narración. También se arregla en mensajes ya guardados.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `.../SceneCardSummary.kt`, `.../ui/llmchat/LlmChatScreen.kt`, `.../ui/llmchat/SceneSpeakerBar.kt`, `.../ui/common/chat/ChatPanel.kt`, `.../ui/common/chat/SceneMessageText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario pidió más ficha, que la escena se sienta de grupo (no un solo personaje), que sus mensajes no parezcan de 1 a 1, y reportó el meta-texto de Sugerir y el `Narrador: Fuka:`.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 463 pruebas, 0 fallos**; nuevas de multivoz, persona fuera, meta de Sugerir y `Narrador: Fuka:`). APK release arm64 (**542.473.033 B**, MD5 `262c2d61b0ee42913c57488c608bb29d`, sin `testOnly`) en https://gofile.io/d/CQuzRWhe.
+
 ### 2026-12-09 — Escena: Natural de un solo hablante, resumen de fichas, idioma y chips
 
 - **Rama**: `desarrollo`.

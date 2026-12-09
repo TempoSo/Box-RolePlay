@@ -14,7 +14,14 @@ package com.google.ai.edge.gallery.data.characters
  */
 object SceneCardSummary {
     /** Tope del resumen por personaje (~150 tokens). */
-    const val MAX_CHARS = 600
+    const val MAX_CHARS = 900
+
+    /** Presupuesto total para todas las fichas de una escena: con muchos personajes se reparte. */
+    const val TOTAL_CHARS = 5_500
+
+    /** Cuánto puede ocupar cada ficha en una escena de [count] personajes. */
+    fun budgetFor(count: Int): Int =
+        if (count <= 0) MAX_CHARS else (TOTAL_CHARS / count).coerceIn(300, MAX_CHARS)
 
     /** Tope del campo `personality` cuando se añade aparte. */
     private const val PERSONALITY_CHARS = 150
@@ -57,13 +64,28 @@ object SceneCardSummary {
         )
 
     /** Secciones que aportan identidad a una escena; el resto (ropa, género, notas) se descarta. */
-    private val XML_KEYS = listOf("description", "concept", "personality", "second_life", "appearance")
+    private val XML_KEYS =
+        listOf(
+            "description",
+            "concept",
+            "personality",
+            "second_life",
+            "appearance",
+            "background",
+            "additional_lore",
+        )
 
     /**
      * Devuelve el resumen de una ficha. [description] y [personality] son los campos tal cual los
      * guarda la app; [name]/[user] se usan para resolver `{{char}}`/`{{user}}`.
      */
-    fun of(description: String, personality: String, name: String, user: String = "the player"): String {
+    fun of(
+        description: String,
+        personality: String,
+        name: String,
+        user: String = "the player",
+        maxChars: Int = MAX_CHARS,
+    ): String {
         val charName = name.trim().ifEmpty { "Character" }
         val userName = user.trim().ifEmpty { "the player" }
         fun resolve(text: String): String =
@@ -74,13 +96,13 @@ object SceneCardSummary {
         val (format, sections) = parse(desc)
         val body =
             when (format) {
-                Format.LABELED -> labeledBody(sections)
-                Format.XML -> xmlBody(sections)
-                Format.WPP -> wppBody(sections)
-                Format.PROSE -> cut(sections.firstOrNull()?.second.orEmpty(), MAX_CHARS)
+                Format.LABELED -> labeledBody(sections, maxChars)
+                Format.XML -> xmlBody(sections, maxChars)
+                Format.WPP -> wppBody(sections, maxChars)
+                Format.PROSE -> cut(sections.firstOrNull()?.second.orEmpty(), maxChars)
             }
-        val extra = personalityPart(body, pers)
-        return cut((body + extra).trim(), MAX_CHARS).replace(Regex("…+"), "…")
+        val extra = personalityPart(body, pers, maxChars)
+        return cut((body + extra).trim(), maxChars).replace(Regex("…+"), "…")
     }
 
     // --- Detección y extracción de secciones ---------------------------------------------------
@@ -99,7 +121,8 @@ object SceneCardSummary {
 
     private fun isWpp(text: String): Boolean =
         text.contains("[Character(", ignoreCase = true) ||
-            Regex("""[A-Za-z_]\w*\s*\(\s*\"""").containsMatchIn(text)
+            // Sin espacio antes del paréntesis: evita confundir prosa como "is (" o "time (".
+            Regex("""[A-Za-z_]\w*\(""").findAll(text).count() >= 3
 
     private fun xmlSections(text: String): List<Pair<String, String>> =
         XML.findAll(text)
@@ -178,12 +201,17 @@ object SceneCardSummary {
             val inner = text.substring(cursor + 1, end)
             val quoted = QUOTED.findAll(inner).map { it.groupValues[1] }.toList()
             val key = ident.value.lowercase()
-            if (key != "character" && quoted.isNotEmpty()) {
-                // La descripción son frases; la personalidad, etiquetas.
+            if (key != "character") {
+                // W++ con comillas (`"a" + "b"`) o sin ellas (`a + b`), como muchas tarjetas de chub.
                 val separator = if (key == "description") ". " else ", "
-                var value = quoted.joinToString(separator)
+                val pieces = if (quoted.isNotEmpty()) quoted else inner.split("+").map { it.trim() }
+                var value =
+                    pieces
+                        .filter { it.isNotEmpty() }
+                        .map { it.replaceFirstChar { c -> if (c.isLowerCase()) c.uppercase() else c.toString() } }
+                        .joinToString(separator)
                 if (key == "description" && value.isNotEmpty() && value.last() !in ".!?") value += "."
-                out += key to clean(value)
+                if (value.isNotBlank()) out += key to clean(value)
             }
             index = end + 1
         }
@@ -197,7 +225,7 @@ object SceneCardSummary {
      * se añaden personalidad y apariencia si queda sitio. Género, ropa, ocupación o `Quote` no
      * aportan identidad y solo gastan contexto.
      */
-    private fun labeledBody(sections: List<Pair<String, String>>): String {
+    private fun labeledBody(sections: List<Pair<String, String>>, maxChars: Int): String {
         val primary =
             listOf("description", "concept", "personality", "appearance")
                 .firstOrNull { key -> sections.any { it.first == key && it.second.length > 60 } }
@@ -206,12 +234,20 @@ object SceneCardSummary {
                 ?: sections.maxByOrNull { it.second.length }?.second
                 ?: return ""
         val buffer = StringBuilder()
-        addPiece(buffer, cut(main, MAX_CHARS * 7 / 10))
-        for (key in listOf("personality", "appearance")) {
+        // Más de la mitad para la prosa principal; el resto se reparte entre carácter, aspecto,
+        // rasgos y la cita (si la hay), que es lo que da voz al personaje.
+        addPiece(buffer, cut(main, maxChars * 55 / 100))
+        for (key in listOf("personality", "appearance", "features", "quote")) {
             if (key == primary) continue
             val text = sections.firstOrNull { it.first == key }?.second ?: continue
-            val label = if (key == "personality") "Personality: " else "Appearance: "
-            val room = MAX_CHARS - buffer.length - 1 - label.length
+            val label =
+                when (key) {
+                    "personality" -> "Personality: "
+                    "appearance" -> "Appearance: "
+                    "features" -> "Features: "
+                    else -> "Quote: "
+                }
+            val room = maxChars - buffer.length - 1 - label.length
             if (room > 40) addPiece(buffer, label + cut(text, room))
         }
         return buffer.toString()
@@ -222,42 +258,49 @@ object SceneCardSummary {
      * apariencia). Así Katya conserva a la vez su identidad, su carácter y su lado de asesina,
      * en vez de gastar los 600 caracteres en `<concept>`.
      */
-    private fun xmlBody(sections: List<Pair<String, String>>): String {
+    private fun xmlBody(sections: List<Pair<String, String>>, maxChars: Int): String {
         val ordered =
             sections.filter { it.first in XML_KEYS }.sortedBy { XML_KEYS.indexOf(it.first) }
                 .ifEmpty { sections }
         val buffer = StringBuilder()
         val seen = mutableSetOf<String>()
         for ((_, text) in ordered) {
-            if (buffer.length >= MAX_CHARS - 20) break
+            if (buffer.length >= maxChars - 20) break
             val sentence = firstSentence(text, 200)
             if (sentence.isNotEmpty() && seen.add(normalize(sentence))) addPiece(buffer, sentence)
         }
         for ((_, text) in ordered) {
-            if (buffer.length >= MAX_CHARS - 20) break
+            if (buffer.length >= maxChars - 20) break
             val first = firstSentence(text, 200)
             val rest = text.trim().removePrefix(first).trim()
             if (rest.isEmpty()) continue
-            val room = MAX_CHARS - buffer.length - 1
+            val room = maxChars - buffer.length - 1
             if (room > 40) addPiece(buffer, cut(rest, room))
         }
         return buffer.toString()
     }
 
     /** W++: descripción y personalidad; cuerpo, ropa y gustos solo gastan contexto. */
-    private fun wppBody(sections: List<Pair<String, String>>): String {
+    private fun wppBody(sections: List<Pair<String, String>>, maxChars: Int): String {
         val buffer = StringBuilder()
         sections.firstOrNull { it.first == "description" }?.second?.let {
-            addPiece(buffer, cut(it, MAX_CHARS - 80))
+            addPiece(buffer, cut(it, maxChars - 80))
         }
-        sections.firstOrNull { it.first == "personality" }?.second?.let {
-            val label = "Personality: "
-            val room = MAX_CHARS - buffer.length - 1 - label.length
-            if (room > 40) addPiece(buffer, label + cut(it, room))
+        for (key in listOf("personality", "appearance", "body", "clothes")) {
+            val text = sections.firstOrNull { it.first == key }?.second ?: continue
+            val label =
+                when (key) {
+                    "personality" -> "Personality: "
+                    "appearance" -> "Appearance: "
+                    "body" -> "Appearance: "
+                    else -> "Clothes: "
+                }
+            val room = maxChars - buffer.length - 1 - label.length
+            if (room > 40) addPiece(buffer, label + cut(text, room))
         }
         if (buffer.isEmpty()) {
             sections.firstOrNull { it.first == "body" }?.second?.let {
-                addPiece(buffer, cut(it, MAX_CHARS))
+                addPiece(buffer, cut(it, maxChars))
             }
         }
         return buffer.toString()
@@ -265,7 +308,7 @@ object SceneCardSummary {
 
     // --- Utilidades ----------------------------------------------------------------------------
 
-    private fun personalityPart(body: String, personality: String): String {
+    private fun personalityPart(body: String, personality: String, maxChars: Int): String {
         val p = clean(personality)
         if (p.isEmpty()) return ""
         val bodyNorm = normalize(body)
@@ -274,7 +317,7 @@ object SceneCardSummary {
             bodyNorm.contains(normalize(p)) ||
                 (tags.size > 1 && tags.all { bodyNorm.contains(normalize(it)) })
         if (already) return ""
-        return " Personality: " + cut(p, PERSONALITY_CHARS)
+        return " Personality: " + cut(p, minOf(PERSONALITY_CHARS, maxChars / 6))
     }
 
     private fun firstSentence(text: String, limit: Int): String {
