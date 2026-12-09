@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-08 — Escena: chips de acción compactos con nombre al mantener pulsado
+
+- **Rama**: `desarrollo`.
+- **Qué**: los tres controles de escena (`Aleatorio`, `Narrador`, `Sugerir`) ocupaban casi toda la fila con icono + texto. Ahora muestran **solo el icono** en un chip compacto; al mantener pulsado aparece un globo de Material con el nombre y una frase corta de qué hace («Que responda alguien al azar», «Habla la escena (narrador)», «El narrador propone una acción»). El icono conserva `contentDescription` con el nombre, así que TalkBack lo lee igual. De paso, el icono de silenciado pasa a la variante `AutoMirrored` (la anterior estaba obsoleta).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/SceneSpeakerBar.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: dejar sitio a la persona y a los personajes en la barra; el nombre sigue disponible sin ocupar ancho fijo.
+- **Verificación**: `:app:compileDebugKotlin` sin avisos en el archivo y `:app:testDebugUnitTest` en verde (**70 suites, 444 pruebas, 0 fallos**). APK release arm64 (**542.423.881 B**, MD5 `258d42e7f0675c07e28f27a317406c42`, sin `testOnly`) en https://gofile.io/d/wiKUZ0yu.
+
 ### 2026-12-08 — Escena: separador realmente centrado con los chips
 
 - **Rama**: `desarrollo`.
