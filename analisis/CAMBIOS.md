@@ -47,14 +47,14 @@
 - **Rama**: `desarrollo`.
 - **Qué**:
   - Natural vuelve a **un hablante por mensaje**: el modelo escribe solo al personaje elegido y el filtro tira cualquier otro bloque.
-  - Después de esa respuesta, si el personaje **pregunta** (`?`/`¿`) y **nombra** a otro personaje presente, la app genera **automáticamente** un turno para ese personaje en un **mensaje nuevo**, sin pulsar 🎲 ni enviar vacío. Así Raven pide a Fuka que despierte a Rebecca y le pregunte qué pasó; Fuka contesta y Rebecca responde sola en su propio mensaje.
+  - Después de esa respuesta, si el personaje **se dirige a otro por su nombre** (pregunta, vocativo u orden como «Rebecca, ven aquí»), la app genera **automáticamente** un turno para ese personaje en un **mensaje nuevo**, sin pulsar 🎲 ni enviar vacío. Así Raven pide a Fuka que despierte a Rebecca y le pregunte qué pasó; Fuka contesta y Rebecca responde sola en su propio mensaje.
   - Si nombras a varios personajes en tu mensaje, el principal es **el primero al que te diriges** («Fuka, despierta a Rebecca» → Fuka), no el de mayor charlatanería.
   - Límite de **2 respuestas encadenadas** por mensaje del usuario. Se excluyen silenciados, el que acaba de hablar y el personaje que interpreta el usuario. Una pregunta directa puede sacar también a un personaje con charlatanería 0.
   - El turno automático lleva la instrucción «el mensaje anterior se dirige a ti; responde» y el filtro de un solo hablante.
   - Se retira el multivoz que metía dos personajes en el mismo mensaje (build anterior).
 - **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `.../ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
 - **Por qué**: el usuario quiere una conversación real: cada personaje en su burbuja/mensaje y el aludido responde solo, no dos bloques dentro del mismo mensaje.
-- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 466 pruebas, 0 fallos**; nuevas `autoChainFindsWhoIsAsked` y `naturalPicksTheFirstAddressed`). APK release arm64 (**542.473.033 B**, MD5 `34a9aaeb12563dd492b473cbc59d42a0`, sin `testOnly`) en https://gofile.io/d/ATqpG0D8.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 466 pruebas, 0 fallos**; nuevas `autoChainFindsWhoIsAsked` y `naturalPicksTheFirstAddressed`). APK release arm64 (**542.473.033 B**, MD5 `13710bd1158fa83bd2220baecf1b68ef`, sin `testOnly`) en https://gofile.io/d/OUSLqp6k.
 
 ### 2026-12-09 — Escena: sin persona no hay «player» fantasma, presupuesto de fichas y W++ sin comillas
 

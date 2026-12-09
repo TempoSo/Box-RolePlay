@@ -411,9 +411,39 @@ class ScenarioTest {
                 names = names,
             ),
         )
-        // Sin pregunta no se encadena.
+        // Una orden directa también cuenta: «Rebecca, ven aquí».
+        assertEquals(
+            "Rebecca",
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Rebecca, ven aquí en este instante.",
+                primary = "Katya",
+                names = names,
+            ),
+        )
+        assertEquals(
+            "Rebecca",
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Ven aquí ahora, Rebecca.",
+                primary = "Katya",
+                names = names,
+            ),
+        )
+        // Sin coma también: «Rebecca ven aquí».
+        assertEquals(
+            "Rebecca",
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Rebecca ven aquí en este instante",
+                primary = "Katya",
+                names = names,
+            ),
+        )
+        // Una mención de pasada no encadena.
         assertNull(
-            ScenePromptBuilder.nextAddressedSpeaker("Katya: Rebecca, mira esto.", primary = "Katya", names = names),
+            ScenePromptBuilder.nextAddressedSpeaker(
+                "Katya: Ayer vi a Rebecca en el bar.",
+                primary = "Katya",
+                names = names,
+            ),
         )
         // No se encadena al que habló ni al personaje del usuario.
         assertNull(

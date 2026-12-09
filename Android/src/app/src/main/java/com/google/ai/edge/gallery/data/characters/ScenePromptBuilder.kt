@@ -295,7 +295,6 @@ object ScenePromptBuilder {
         talkativeness: Map<String, Int> = emptyMap(),
         random: Random = Random.Default,
     ): String? {
-        if (!reply.contains('?') && !reply.contains('¿')) return null
         val silenciados = muted.map { it.trim() }.filter { it.isNotEmpty() }
         val candidates =
             names.distinct().filter { name ->
@@ -303,11 +302,29 @@ object ScenePromptBuilder {
                     !name.equals(primary, ignoreCase = true) &&
                     !name.equals(userCharacter, ignoreCase = true) &&
                     silenciados.none { it.equals(name, ignoreCase = true) } &&
-                    mentions(reply, name)
+                    vocative(reply, name)
             }
         if (candidates.isEmpty()) return null
-        // Una pregunta directa puede sacar también a un personaje con charlatanería 0.
+        // Una pregunta u orden directa puede sacar también a un personaje con charlatanería 0.
         return pickWeighted(candidates, talkativeness, primary, random) ?: candidates.first()
+    }
+
+    /**
+     * ¿El texto se dirige a [name] por su nombre? Detecta vocativos y órdenes («Rebecca, ven aquí»,
+     * «Ven aquí, Rebecca.»), no una mención de pasada («ayer vi a Rebecca en el bar»).
+     */
+    private fun vocative(text: String, name: String): Boolean {
+        val n = matchKey(name)
+        if (n.isEmpty()) return false
+        val t = matchKey(text)
+        val escaped = Regex.escape(n)
+        val start = Regex("""(^|[:.!?…]\s*|\n)\s*$escaped\s*,""")
+        val end = Regex(""",\s*$escaped\s*([.!?…]|$)""")
+        val imperative =
+            Regex(
+                """(^|[:.!?…]\s*|\n)\s*$escaped\s+(ven|ve|mira|espera|despierta|dime|cuéntame|escucha|sal|entra|corre|sígueme|contesta|come|look|wait|wake|tell|listen|go|stop|help)\b"""
+            )
+        return start.containsMatchIn(t) || end.containsMatchIn(t) || imperative.containsMatchIn(t)
     }
 
     /**
