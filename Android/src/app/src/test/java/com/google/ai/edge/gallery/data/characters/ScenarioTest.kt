@@ -457,4 +457,23 @@ class ScenarioTest {
             ScenePromptBuilder.filterReply("[El aire está cargado.]\nNarrator: [El Narrador describe la escena.]", r),
         )
     }
+
+    // Si nombras a varios, responde el primero al que te diriges (Fuka, no Rebecca).
+    @Test fun naturalPicksTheFirstAddressed() {
+        val names = listOf("Raven", "Fuka", "Rebecca")
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("Fuka"),
+            ScenePromptBuilder.naturalSpeaker(
+                "Raven: Fuka, despierta a Rebecca y pregúntale qué pasó ayer.",
+                names,
+                writingAs = "Raven",
+                talkativeness = mapOf("Fuka" to 10, "Rebecca" to 100),
+                random = Random(1),
+            ),
+        )
+        assertEquals(
+            ScenePromptBuilder.Speaker.Character("Rebecca"),
+            ScenePromptBuilder.naturalSpeaker("Rebecca, ¿tú qué crees?", names),
+        )
+    }
 }

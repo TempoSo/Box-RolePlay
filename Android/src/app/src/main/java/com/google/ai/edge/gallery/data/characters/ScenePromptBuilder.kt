@@ -262,7 +262,14 @@ object ScenePromptBuilder {
         val candidates = names.distinct().filter { it.isNotBlank() && disponible(it) }
         val mentioned = candidates.filter { mentions(text, it) }
         if (mentioned.isNotEmpty()) {
-            return Speaker.Character(pickWeighted(mentioned, talkativeness, null, random) ?: mentioned.first())
+            // Si nombras a varios, contesta el primero al que te diriges: «Fuka, despierta a
+            // Rebecca» elige a Fuka, no a Rebecca.
+            val key = matchKey(text)
+            val first =
+                mentioned.minByOrNull { name ->
+                    key.indexOf(matchKey(name)).let { if (it < 0) Int.MAX_VALUE else it }
+                } ?: mentioned.first()
+            return Speaker.Character(first)
         }
         val asksNarrator =
             narrator &&

@@ -341,6 +341,8 @@ fun ChatViewWrapper(
         .parseSceneBlocks(reply, sceneNames, scenePersonaName, sceneSpeaker)
         .firstOrNull { it.speaker.isNotBlank() }
         ?.speaker
+    // El sugerir del narrador no debe encadenar personajes.
+    if (primary.equals(com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR, ignoreCase = true)) return
     val next =
       com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.nextAddressedSpeaker(
         reply = reply,
@@ -372,6 +374,8 @@ fun ChatViewWrapper(
           muted = sceneMuted.toList(),
         )
       if (restriction != null) {
+        lastRandomSpeaker = next
+        sceneSpoken = sceneSpoken + next
         viewModel.generateResponse(
           model = model,
           input = "",
