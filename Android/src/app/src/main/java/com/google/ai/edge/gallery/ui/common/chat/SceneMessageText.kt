@@ -83,13 +83,9 @@ fun SceneMessageText(
           )
         }
         if (block.narrator) {
-          val narratorText =
-            block.text
-              .trim()
-              .removeSurrounding("[", "]")
-              .trim()
-              .lines()
-              .joinToString("\n") { it.trim().removeSurrounding("*").trim() }
+          // Se conservan los corchetes del narrador: el usuario los escribe y son su marca de
+          // narración; antes se quitaban al pintar y parecía que se habían perdido.
+          val narratorText = block.text.trim().lines().joinToString("\n") { it.trim() }
           Text(
             narratorText.ifEmpty { block.text },
             style = MaterialTheme.typography.bodyMedium,

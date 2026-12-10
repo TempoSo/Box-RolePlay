@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-10 — Escena: el narrador conserva sus corchetes al pintar
+
+- **Rama**: `desarrollo`.
+- **Qué**: `SceneMessageText` ya no hace `removeSurrounding("[", "]")` en los bloques del narrador. Los `[...]` se ven en cursiva, tanto los del modelo como los que escribe el usuario (`Narrador: [De pronto…]`). Los `[acción]` de un personaje siguen convirtiéndose a `*acción*`; los enlaces markdown se respetan. Se actualiza el checklist.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/SceneMessageText.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario escribió una línea de narrador con corchetes y la app los ocultaba al pintar; parecía que el narrador se había roto. El texto se guardaba bien, como mostró el export, pero la vista los quitaba.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**). APK release arm64 (**542.489.417 B**, MD5 `86fd3f7e7b47a5551395073d5f8e3a42`, sin `testOnly`) en https://gofile.io/d/O35n2WOa.
+
 ### 2026-12-09 — Escena: fuerza la reconstrucción del prompt y ejemplo de corchetes
 
 - **Rama**: `desarrollo`.
