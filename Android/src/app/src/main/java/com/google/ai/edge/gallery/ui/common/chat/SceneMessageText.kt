@@ -97,7 +97,11 @@ fun SceneMessageText(
             color = bodyColor.copy(alpha = 0.9f),
           )
         } else {
-          MarkdownText(text = block.text, textColor = bodyColor, linkColor = bodyColor)
+          MarkdownText(
+            text = ScenePromptBuilder.normalizeCharacterBrackets(block.text),
+            textColor = bodyColor,
+            linkColor = bodyColor,
+          )
         }
       }
     }

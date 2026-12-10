@@ -24,6 +24,15 @@ object ScenePromptBuilder {
         return t.length > 4 && t.startsWith("((") && t.endsWith("))")
     }
 
+    private val CHARACTER_BRACKETS = Regex("""\[([^\]\n]+)\](?!\()""")
+
+    /**
+     * Los personajes a veces escriben sus acciones entre corchetes (`Rachel: [sonríe]`). En nuestro
+     * formato los corchetes son solo del narrador: se convierten en cursiva (`*sonríe*`).
+     */
+    fun normalizeCharacterBrackets(text: String): String =
+        CHARACTER_BRACKETS.replace(text) { "*${it.groupValues[1]}*" }
+
     class Member(val name: String, val description: String = "", val personality: String = "")
 
     /** Quién habla en el siguiente turno. */
@@ -87,25 +96,15 @@ object ScenePromptBuilder {
             parts += "Muted characters (present but do not write for them): " + mutedNames.joinToString(", ") + "."
         }
         if (narrator) parts += "You may also write as the $NARRATOR to describe the setting, events and actions."
-        val quien =
-            if (persona != null) persona.name.trim().ifEmpty { user }
-            else "the character the user is playing"
         parts +=
             buildString {
-                append("Writing format:\n")
+                append("Format:\n")
+                append("- Each line starts with the speaker's name and a colon: \"$exampleName: text\".\n")
+                append("- Character actions and thoughts: *action*. Dialogue: \"spoken words\".\n")
                 if (narrator) {
-                    append("- The Narrator writes inside square brackets: [description]. It is an omniscient observer: ")
-                    append("it describes the setting, time, weather, off-screen events and the observable actions and ")
-                    append("consequences of the characters. It never writes dialogue, inner thoughts or decisions for ")
-                    append("any character or for $quien.\n")
+                    append("- Only the $NARRATOR uses square brackets: [description]. Characters never use [ ].\n")
                 }
-                append("- Character and persona actions/thoughts: *action*.\n")
-                append("- Dialogue: \"spoken words\".\n")
                 append("- A scene break is --- on its own line.")
-                if (narrator) {
-                    append("\n- Only when the user explicitly asks for a suggestion may the Narrator propose ONE ")
-                    append("concrete action for $quien inside [ ... ], without dialogue or inner thoughts.")
-                }
             }
         if (persona != null) {
             val name = persona.name.trim().ifEmpty { user }
@@ -117,40 +116,24 @@ object ScenePromptBuilder {
                 }
             val detail = if (detailParts.isEmpty()) "" else ". " + detailParts.joinToString(". ")
             parts += "The player's persona: $name$detail"
-            parts += "The player controls $user. You control the characters listed" +
+            parts += "The player plays $user. Never write for $user; write only for the characters listed" +
                 (if (narrator) " and the $NARRATOR" else "") +
-                ". You may write as $user only when the turn explicitly asks for it; otherwise never speak, " +
-                "think or act for $user. Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"$exampleName: text\". " +
-                (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
-                "Only write for the characters listed, for the $NARRATOR when allowed, " +
-                "or for $user when the turn asks for it. If a message from the User starts with a speaker's " +
-                "name and a colon (the User is speaking as that name), never write lines for that same " +
-                "name in your reply; answer as the others. $languageLine"
+                ". $languageLine"
         } else {
             val anonymous = anonymousUser
             if (!anonymous) {
                 userDescription.trim().takeIf { it.isNotEmpty() }
                     ?.let { parts += "Information about $user: ${CharacterPromptBuilder.applyMacros(it, "", user)}" }
+                parts += "The User is $user. Never write for $user; write only for the characters listed" +
+                    (if (narrator) " and the $NARRATOR" else "") +
+                    ". $languageLine"
+            } else {
+                parts += "The user has no fixed persona: they play one of the characters listed, and their " +
+                    "message starts with that character's name. Never write for the character the user is " +
+                    "playing; write only for the other characters" +
+                    (if (narrator) " and the $NARRATOR" else "") +
+                    ". Do not invent or mention a separate \"player\". $languageLine"
             }
-            val intro =
-                if (anonymous) {
-                    "The user has no fixed persona: they play one of the characters listed, and their " +
-                        "message starts with that character's name. Do not invent or mention a separate " +
-                        "\"player\"; refer to the user only through the character they are playing."
-                } else {
-                    "The User is $user."
-                }
-            val whoUser = if (anonymous) "the character the user is playing" else user
-            parts += "$intro Write every message as lines that start with the speaker's name and a colon, " +
-                "like \"$exampleName: text\". " +
-                (if (narrator) "A standalone $NARRATOR block may be written as [ ... ] without a name. " else "") +
-                "Only write for the characters listed" +
-                (if (narrator) " and the $NARRATOR" else "") +
-                ". Never speak, think or act for $whoUser. " +
-                "If a message from the User starts with a speaker's name and a colon (the User is " +
-                "speaking as that name), never write lines for that same name in your reply; answer " +
-                "as the others. $languageLine"
         }
         return parts.joinToString("\n\n")
     }
@@ -504,6 +487,7 @@ object ScenePromptBuilder {
         var keep = true
         val narratorAllowed = restriction.allowed.any { it.equals(NARRATOR, ignoreCase = true) }
         var inNarrator = false
+        var characterBlock = false
         for (line in lines) {
             val trimmed = line.trim()
             // Si el narrador no está permitido, sus bloques `[...]` también se tiran: el filtro no
@@ -514,10 +498,16 @@ object ScenePromptBuilder {
             }
             val cleaned = stripNamePrefix(line, restriction.known)
             val parts = headerParts(cleaned, restriction.known)
+            if (parts != null) characterBlock = parts.first != NARRATOR
+            else if (trimmed.startsWith("[")) characterBlock = false
             val lineOut =
-                if (parts == null) cleaned
-                else if (parts.first == NARRATOR) cleaned
-                else "${parts.first}: ${parts.second}".trimEnd()
+                if (parts == null) {
+                    if (characterBlock) normalizeCharacterBrackets(cleaned) else cleaned
+                } else if (parts.first == NARRATOR) {
+                    cleaned
+                } else {
+                    "${parts.first}: ${normalizeCharacterBrackets(parts.second)}".trimEnd()
+                }
             if (parts != null) keep = restriction.allowed.any { it.equals(parts.first, ignoreCase = true) }
             if (!keep) continue
             // El modelo a veces repite la instrucción de Sugerir como si fuera narración. Si la

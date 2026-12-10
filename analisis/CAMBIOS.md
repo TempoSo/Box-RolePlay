@@ -42,6 +42,16 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: prompt simplificado y corchetes solo del narrador
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Prompt más simple y corto**: el bloque de formato pasa a cuatro líneas (nombre y dos puntos; acciones `*…*`; diálogo `"…"`; `[...]` solo narrador; `---`) y la identidad a dos o tres frases sin repetir reglas. Se quita del system prompt la línea de sugerencia (el botón la manda aparte) y la regla duplicada de «si el usuario escribe como X». Con 8 fichas el prompt baja a ~5.000 caracteres en total y el modelo tiene menos cosas que mezclar.
+  - **`[]` solo narrador**: el prompt lo dice explícito («Characters never use [ ]»). Si el modelo escribe una acción de personaje entre corchetes (`Rachel: [sonríe]`), el filtro la convierte a `*sonríe*` al guardar y el pintado también normaliza los mensajes antiguos; los enlaces `[texto](url)` se respetan. Los bloques `[...]` del narrador se mantienen.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `.../ui/common/chat/SceneMessageText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el prompt anterior era largo y repetía reglas, y el modelo usaba `[...]` para acciones de personaje; el usuario pidió algo más simple y que los corchetes sean solo del narrador.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 467 pruebas, 0 fallos**; nueva `characterBracketsBecomeActions`). APK release arm64 (**542.473.033 B**, MD5 `ae5ddf4c41a412a49039173c74a6ffd1`, sin `testOnly`) en https://gofile.io/d/V9P8zp54.
+
 ### 2026-12-09 — Escena: encadenado automático en mensajes separados (adiós al multivoz de un bloque)
 
 - **Rama**: `desarrollo`.

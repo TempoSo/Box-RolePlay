@@ -22,7 +22,7 @@ class ScenarioTest {
         assertTrue(p.contains("- Luis: Un ladrón."))
         assertTrue(p.contains("Narrator"))
         assertTrue(p.contains("Information about Héctor: Un curioso."))
-        assertTrue(p.contains("Never speak, think or act for Héctor"))
+        assertTrue(p.contains("Never write for Héctor"))
     }
 
     @Test fun noNarrator() {
@@ -142,7 +142,7 @@ class ScenarioTest {
         val persona = ScenePromptBuilder.Member("Héctor", "Un curioso.")
         val prompt = ScenePromptBuilder.build("Noche", "", members, "Héctor", "", narrator = true, persona = persona)
         assertTrue(prompt.contains("The player's persona: Héctor. Un curioso."))
-        assertTrue(prompt.contains("You may write as Héctor only when the turn explicitly asks for it"))
+        assertTrue(prompt.contains("The player plays Héctor"))
         assertFalse(prompt.contains("Information about Héctor"))
 
         val personaTurn =
@@ -235,7 +235,7 @@ class ScenarioTest {
                 narrator = true,
                 persona = ScenePromptBuilder.Member("Héctor", ""),
             )
-        assertTrue(prompt.contains("Writing format"))
+        assertTrue(prompt.contains("Format"))
         assertTrue(prompt.contains("square brackets"))
         assertTrue(prompt.contains("*action*"))
         assertTrue(prompt.contains("---"))
@@ -504,6 +504,23 @@ class ScenarioTest {
         assertEquals(
             ScenePromptBuilder.Speaker.Character("Rebecca"),
             ScenePromptBuilder.naturalSpeaker("Rebecca, ¿tú qué crees?", names),
+        )
+    }
+
+    // Los personajes no usan corchetes: sus [acciones] se convierten en *acciones*.
+    @Test fun characterBracketsBecomeActions() {
+        val r = ScenePromptBuilder.restriction(ScenePromptBuilder.Speaker.Character("Rachel"), listOf("Rachel", "Rebecca"))!!
+        assertEquals(
+            "Rachel: *Sintiendo un rubor, se ajusta el vestido.* \"No lo sé.\"",
+            ScenePromptBuilder.filterReply(
+                "Rachel: [Sintiendo un rubor, se ajusta el vestido.] \"No lo sé.\"",
+                r,
+            ),
+        )
+        // Un enlace markdown no se toca.
+        assertEquals(
+            "Rachel: *sonríe* [texto](url)",
+            ScenePromptBuilder.filterReply("Rachel: [sonríe] [texto](url)", r),
         )
     }
 }
