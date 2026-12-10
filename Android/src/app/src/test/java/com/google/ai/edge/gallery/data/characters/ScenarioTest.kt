@@ -237,6 +237,7 @@ class ScenarioTest {
             )
         assertTrue(prompt.contains("Format"))
         assertTrue(prompt.contains("square brackets"))
+        assertTrue(prompt.contains("characters never use [ ]"))
         assertTrue(prompt.contains("*action*"))
         assertTrue(prompt.contains("---"))
 

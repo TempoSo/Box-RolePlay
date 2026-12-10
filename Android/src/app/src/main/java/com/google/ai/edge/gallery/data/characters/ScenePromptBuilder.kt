@@ -101,6 +101,7 @@ object ScenePromptBuilder {
                 append("Format:\n")
                 append("- Each line starts with the speaker's name and a colon: \"$exampleName: text\".\n")
                 append("- Character actions and thoughts: *action*. Dialogue: \"spoken words\".\n")
+                append("- Example: $exampleName: *smiles* \"Hello.\" (characters never use [ ]).\n")
                 if (narrator) {
                     append("- Only the $NARRATOR uses square brackets: [description]. Characters never use [ ].\n")
                 }

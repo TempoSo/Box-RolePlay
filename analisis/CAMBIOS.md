@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: fuerza la reconstrucción del prompt y ejemplo de corchetes
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - El prompt guardado de una escena se considera viejo si no contiene la marca del formato nuevo (`Format:\n- Each line`) y el ejemplo `characters never use [ ]`. Al abrir la escena se reconstruye **una vez**; una escena nueva ya nace con el prompt simplificado.
+  - Se añade al formato una línea de ejemplo negativo: `Ejemplo: Nombre: *sonríe* "Hola."` y «characters never use [ ]», para que los modelos pequeños no copien el estilo del narrador.
+  - Si aun así el modelo escribe `[acción]` en un bloque de personaje, el filtro y el pintado lo convierten a `*acción*` (ya estaba); el problema de verlo en crudo era que la app instalada era anterior a ese cambio.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenePromptBuilder.kt`, `.../data/local/ChatRepository.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: el usuario borró y recreó la escena, pero seguía viendo el prompt viejo y los `[]`; el APK instalado no tenía todavía el prompt simplificado. Además, las escenas existentes no se reconstruían porque el chequeo de versión no detectaba el cambio de formato.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**). APK release arm64 (**542.489.417 B**, MD5 `fdc2faa68cbaeabbe11ace56c8576ef8`, sin `testOnly`) en https://gofile.io/d/sK9zfWEL.
+
 ### 2026-12-09 — Escena: turnos de grupo configurables (0–3) con encadenado
 
 - **Rama**: `desarrollo`.
