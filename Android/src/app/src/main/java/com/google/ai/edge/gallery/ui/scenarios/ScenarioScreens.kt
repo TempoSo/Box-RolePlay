@@ -171,6 +171,7 @@ fun ScenarioEditorScreen(
     var talkativeness by remember { mutableStateOf(existing?.talkativeness ?: emptyMap()) }
     var replyToUser by remember { mutableStateOf(existing?.replyToUser ?: true) }
     var language by remember { mutableStateOf(existing?.language ?: SceneLanguage.AUTO) }
+    var groupTurns by remember { mutableStateOf(existing?.groupTurns ?: 1) }
     var participants by remember { mutableStateOf(existing?.participantIds ?: emptyList()) }
     var showPicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
@@ -276,6 +277,21 @@ fun ScenarioEditorScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                BoxSectionLabel("Turnos de grupo tras mi mensaje")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (0..3).forEach { n ->
+                        FilterChip(
+                            selected = groupTurns == n,
+                            onClick = { groupTurns = n },
+                            label = { Text("$n") },
+                        )
+                    }
+                }
+                Text(
+                    "Con «El modelo responde a mis mensajes» activo: 0 = solo responde el principal; 1–3 = después reaccionan otros por su cuenta en mensajes nuevos y se encadenan hasta ese máximo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     "En el chat, escribe (( … )) para hablar con el modelo fuera de personaje (OOC) sin continuar la escena.",
                     style = MaterialTheme.typography.bodySmall,
@@ -306,6 +322,7 @@ fun ScenarioEditorScreen(
                                 usePersona = usePersona && hasPersona,
                                 replyToUser = replyToUser,
                                 language = language,
+                                groupTurns = groupTurns.coerceIn(0, 3),
                             )
                         )
                         onBack()

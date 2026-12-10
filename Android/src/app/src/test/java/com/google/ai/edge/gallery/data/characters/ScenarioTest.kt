@@ -281,6 +281,7 @@ class ScenarioTest {
         assertTrue(s.usePersona)
         assertFalse(s.replyToUser)
         assertTrue(s.mutedParticipantIds.isEmpty())
+        assertEquals(1, s.groupTurns)
         // Una escena nueva responde por defecto con Natural (un solo personaje).
         assertTrue(Scenario(id = "nueva").replyToUser)
         val flipped = Scenario(id = "2", name = "B", usePersona = false, replyToUser = true, updatedAt = 3L)
@@ -521,6 +522,16 @@ class ScenarioTest {
         assertEquals(
             "Rachel: *sonríe* [texto](url)",
             ScenePromptBuilder.filterReply("Rachel: [sonríe] [texto](url)", r),
+        )
+    }
+
+    @Test fun groupTurnsRoundTripsAndDefaultsToOne() {
+        val s = Scenario(id = "1", name = "A", groupTurns = 3, updatedAt = 1L)
+        assertEquals(3, ScenarioJson.decode(ScenarioJson.encode(listOf(s))).single().groupTurns)
+        assertEquals(1, ScenarioJson.decode("""[{"id":"1","name":"A"}]""").single().groupTurns)
+        assertEquals(
+            3,
+            ScenarioJson.decode("""[{"id":"1","name":"A","groupTurns":9}]""").single().groupTurns,
         )
     }
 }

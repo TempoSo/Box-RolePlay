@@ -287,6 +287,8 @@ fun ChatViewWrapper(
   // efectivo (auto ya resuelto) para forzar el idioma en los turnos sin texto.
   var sceneLanguageOption by remember(conversationId) { mutableStateOf(com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO) }
   var sceneLanguage by remember(conversationId) { mutableStateOf(com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO) }
+  // Turnos de grupo tras un mensaje del usuario (0-3), configurables por escena.
+  var sceneGroupTurns by remember(conversationId) { mutableStateOf(1) }
   var sceneReplies by remember(conversationId) { mutableStateOf(false) }
   var localTrigger by remember { mutableStateOf<SendMessageTrigger?>(null) }
   androidx.compose.runtime.LaunchedEffect(conversationId) {
@@ -308,6 +310,7 @@ fun ChatViewWrapper(
         if (conversationId == null) emptyMap()
         else runCatching { viewModel.sceneTalkativeness(conversationId) }.getOrDefault(emptyMap())
       sceneLanguageOption = options.language
+      sceneGroupTurns = options.groupTurns.coerceIn(0, 3)
       sceneLanguage =
         if (conversationId == null) com.google.ai.edge.gallery.data.characters.SceneLanguage.AUTO
         else
@@ -328,14 +331,34 @@ fun ChatViewWrapper(
 
   // Encadenado Natural: tras la respuesta de un personaje, si pregunta a otro, ese otro recibe un
   // turno automático en un mensaje NUEVO (como una conversación real), sin pulsar 🎲 ni enviar vacío.
-  var autoChainRemaining by remember(conversationId) { mutableStateOf(0) }
+  var groupTurnsRemaining by remember(conversationId) { mutableStateOf(0) }
   var autoChainText by remember { mutableStateOf<String?>(null) }
   var autoChainModel by remember { mutableStateOf<Model?>(null) }
   var autoChainNext by remember { mutableStateOf<String?>(null) }
+  var autoChainAddressed by remember { mutableStateOf(false) }
   val sceneInProgress = viewModel.uiState.collectAsState().value.inProgress
 
+  fun pickNextGroupSpeaker(primary: String?): String? {
+    val eligible =
+      sceneNames.filter {
+        it != primary &&
+          it != sceneSpeaker &&
+          it !in sceneMuted &&
+          (sceneTalkativeness[it]
+            ?: com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.DEFAULT_TALKATIVENESS) > 0
+      }
+    if (eligible.isEmpty()) return null
+    val fresh = eligible.filter { it !in sceneSpoken }
+    val pool = fresh.ifEmpty { eligible }
+    return com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.pickWeighted(
+      pool,
+      sceneTalkativeness,
+      primary,
+    )
+  }
+
   fun queueAutoChain(model: Model, reply: String) {
-    if (!sceneReplies || autoChainRemaining <= 0 || sceneNames.isEmpty()) return
+    if (!sceneReplies || groupTurnsRemaining <= 0 || sceneNames.isEmpty()) return
     val primary =
       com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
         .parseSceneBlocks(reply, sceneNames, scenePersonaName, sceneSpeaker)
@@ -343,7 +366,7 @@ fun ChatViewWrapper(
         ?.speaker
     // El sugerir del narrador no debe encadenar personajes.
     if (primary.equals(com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR, ignoreCase = true)) return
-    val next =
+    val addressed =
       com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.nextAddressedSpeaker(
         reply = reply,
         primary = primary,
@@ -351,20 +374,25 @@ fun ChatViewWrapper(
         muted = sceneMuted.toList(),
         userCharacter = sceneSpeaker,
         talkativeness = sceneTalkativeness,
-      ) ?: return
-    autoChainRemaining -= 1
+      )
+    // Si no se dirige a nadie, reacciona otro por su cuenta (pooled + charlatanería).
+    val next = addressed ?: pickNextGroupSpeaker(primary) ?: return
+    groupTurnsRemaining -= 1
     autoChainText = reply
     autoChainModel = model
     autoChainNext = next
+    autoChainAddressed = addressed != null
   }
 
   androidx.compose.runtime.LaunchedEffect(autoChainText, sceneInProgress) {
     val model = autoChainModel
     val next = autoChainNext
     if (autoChainText != null && model != null && next != null && !sceneInProgress) {
+      val addressed = autoChainAddressed
       autoChainText = null
       autoChainModel = null
       autoChainNext = null
+      autoChainAddressed = false
       val restriction =
         com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.restriction(
           speaker = com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.Speaker.Character(next),
@@ -393,7 +421,9 @@ fun ChatViewWrapper(
           },
           allowThinking = allowThinking,
           promptSuffix =
-            restriction.instruction + " (The previous message addresses you directly; answer it.)" +
+            restriction.instruction +
+              (if (addressed) " (The previous message addresses you directly; answer it.)"
+               else " (React to the previous message in one or two sentences; you may address another character.)") +
               triggerLanguageSuffix,
           sceneRestriction = restriction,
           maxResponseTokens = maxResponseTokens,
@@ -429,11 +459,13 @@ fun ChatViewWrapper(
       if (hasPayload && sceneNames.isNotEmpty()) {
         sceneSpoken = emptySet()
         autoChainText = null
-        autoChainRemaining = if (sceneReplies) 2 else 0
+        groupTurnsRemaining = if (sceneReplies) sceneGroupTurns else 0
       }
       // BUG-034: enviar con el campo vacío y un hablante elegido = ese hablante escribe el siguiente
       // mensaje (sin azar). Se relanza como turno forzado, igual que «Aleatorio».
       if (trigger == null && sceneNames.isNotEmpty() && !hasPayload) {
+        // Un turno manual (🎲 o chip + vacío) también puede llevar reacciones de grupo.
+        if (sceneReplies) groupTurnsRemaining = sceneGroupTurns
         val forcedSpeaker =
           when {
             sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR ->
@@ -712,6 +744,8 @@ fun ChatViewWrapper(
             }
           },
           onRandom = {
+            // Un turno manual también puede llevar reacciones de grupo.
+            if (sceneReplies) groupTurnsRemaining = sceneGroupTurns
             // Pooled: primero los que no han hablado desde tu último mensaje; el peso de
             // charlatanería decide entre ellos. Los de 0 solo hablan si los fuerzas con su chip.
             val eligible =

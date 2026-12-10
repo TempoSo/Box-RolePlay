@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-09 — Escena: turnos de grupo configurables (0–3) con encadenado
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - Nuevo ajuste por escena **«Turnos de grupo tras mi mensaje»**: 0, 1, 2 o 3; por defecto **1**. Se guarda en `Scenario.groupTurns` (JSON) y se edita con chips en el editor.
+  - Tras tu mensaje responde el principal (como Natural) y después, hasta N turnos extra de otros personajes, cada uno en **un mensaje nuevo**. El extra se elige primero por **dirección directa** (pregunta/vocativo/orden) y, si no, por **pooled + charlatanería**, excluyendo a tu personaje, al que acaba de hablar, a los silenciados y a los de peso 0.
+  - Los extras **encadenan**: si el primero pregunta a otro, el siguiente es ese; el contador N limita cuántos turnos extra hay (con N=1 solo hay uno; con N=2/3 se puede encadenar).
+  - Los turnos manuales (🎲 o chip + vacío) también reciben los turnos de grupo configurados.
+  - Sin botón «Avanzar» (equivale a 🎲) y sin auto-mode por inactividad: se deja para más adelante.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/ScenarioStore.kt`, `.../ui/scenarios/ScenarioScreens.kt`, `.../ui/llmchat/LlmChatScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quiere que los personajes interactúen entre ellos, con 1 turno extra por defecto y posibilidad de subir a 2–3 para encadenar, sin un auto-mode descontrolado.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**; nueva `groupTurnsRoundTripsAndDefaultsToOne`). APK release arm64 (**542.489.417 B**, MD5 `8c718cda7e1061891fe6522042baedfc`, sin `testOnly`) en https://gofile.io/d/BodgjG0h.
+
 ### 2026-12-09 — Escena: prompt simplificado y corchetes solo del narrador
 
 - **Rama**: `desarrollo`.

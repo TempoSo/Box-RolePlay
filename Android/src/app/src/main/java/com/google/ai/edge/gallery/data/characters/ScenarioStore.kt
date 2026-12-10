@@ -47,6 +47,8 @@ data class Scenario(
     val replyToUser: Boolean = true,
     /** Idioma de la escena: [SceneLanguage.AUTO] sigue al jugador; `es`/`en` lo fuerzan. */
     val language: String = SceneLanguage.AUTO,
+    /** Turnos extra de otros personajes tras tu mensaje (0–3). 0 = solo responde el principal. */
+    val groupTurns: Int = 1,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
@@ -75,6 +77,7 @@ object ScenarioJson {
                         put("usePersona", s.usePersona)
                         put("replyToUser", s.replyToUser)
                         put("language", s.language)
+                        put("groupTurns", s.groupTurns.coerceIn(0, 3))
                         put("updatedAt", s.updatedAt)
                     }
                 )
@@ -108,6 +111,7 @@ object ScenarioJson {
                     language =
                         (o["language"]?.jsonPrimitive?.contentOrNull ?: SceneLanguage.AUTO)
                             .takeIf { it in SceneLanguage.choices } ?: SceneLanguage.AUTO,
+                    groupTurns = o["groupTurns"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 3) ?: 1,
                     updatedAt = o["updatedAt"]?.jsonPrimitive?.long ?: 0L,
                 )
             }
