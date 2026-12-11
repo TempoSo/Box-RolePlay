@@ -706,11 +706,15 @@ fun MessageInputText(
                   }
                 }
 
-                // Conversación manos libres (solo se pasa desde el chat de roleplay).
-                handsFreeComposable()
+                // Dictado (básico) y enviar, juntos a la derecha como en las apps grandes.
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  handsFreeComposable()
 
-                // Stop button.
-                if (inProgress && showStopButtonWhenInProgress) {
+                  // Stop button.
+                  if (inProgress && showStopButtonWhenInProgress) {
                   if (!modelInitializing && !modelPreparing) {
                     IconButton(
                       onClick = onStopButtonClicked,
@@ -719,16 +723,16 @@ fun MessageInputText(
                           containerColor = MaterialTheme.colorScheme.secondaryContainer
                         ),
                     ) {
-                      Icon(
-                        Icons.Rounded.Stop,
-                        contentDescription = stringResource(R.string.cd_stop_icon),
-                        tint = MaterialTheme.colorScheme.primary,
-                      )
+                        Icon(
+                          Icons.Rounded.Stop,
+                          contentDescription = stringResource(R.string.cd_stop_icon),
+                          tint = MaterialTheme.colorScheme.primary,
+                        )
+                      }
                     }
                   }
-                }
-                // Send button.
-                else {
+                  // Send button.
+                  else {
                   IconButton(
                     enabled =
                       !inProgress &&
@@ -765,12 +769,13 @@ fun MessageInputText(
                         disabledContainerColor = getTaskIconColor(task = task).copy(alpha = 0.3f),
                       ),
                   ) {
-                    Icon(
-                      Icons.AutoMirrored.Rounded.Send,
-                      contentDescription = stringResource(R.string.cd_send_prompt_icon),
-                      modifier = Modifier.offset(x = 2.dp),
-                      tint = Color.White,
-                    )
+                      Icon(
+                        Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = stringResource(R.string.cd_send_prompt_icon),
+                        modifier = Modifier.offset(x = 2.dp),
+                        tint = Color.White,
+                      )
+                    }
                   }
                 }
               }

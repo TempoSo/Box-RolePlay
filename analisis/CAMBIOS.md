@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-10 — Chat: dictado básico al campo y micrófono a la derecha
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Modo básico**: el micrófono del chat ahora **dicta al campo** con un toque (otro toque detiene). Los parciales aparecen en el mensaje, el texto final se queda ahí y **no se envía solo**: lo editas y pulsas Enviar como si lo hubieras escrito.
+  - Usa el motor de dictado local activo (streaming, Whisper o Parakeet). Sin modelo local avisa en vez de abrir el reconocedor del sistema en bucle. Al empezar a dictar se corta el TTS si estaba hablando.
+  - **Micrófono a la derecha**, junto al botón de enviar, en la fila de controles del campo; antes quedaba centrado. El campo de texto sigue arriba.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt`, `.../ChatPanel.kt`, `.../MessageInputText.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quiere el modo básico como WhatsApp/Gemini/Grok (dictado al campo, sin auto-envío) y los controles con el micrófono al lado, no en el centro. El modo pro (pantalla de llamada) queda para la siguiente fase.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**). APK release arm64 (**542.489.417 B**, MD5 `3b51b5cc38c90d1d5a531ffaef0beae5`, sin `testOnly`) en https://gofile.io/d/CSTV7A0g.
+
 ### 2026-12-10 — Escena: el narrador conserva sus corchetes al pintar
 
 - **Rama**: `desarrollo`.

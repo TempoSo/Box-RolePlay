@@ -823,13 +823,9 @@ fun ChatPanel(
               enabled = !uiState.inProgress && !uiState.isResettingSession,
               inProgress = uiState.inProgress,
               onPartial = { curMessage = it },
-              onTranscript = { texto ->
-                curMessage = ""
-                onSendMessage(
-                  selectedModel,
-                  listOf(ChatMessageText(content = texto, side = ChatSide.USER)),
-                )
-              },
+              onDictation = { texto -> curMessage = texto },
+              autoSend = false,
+              onTranscript = {},
             )
           }
         },

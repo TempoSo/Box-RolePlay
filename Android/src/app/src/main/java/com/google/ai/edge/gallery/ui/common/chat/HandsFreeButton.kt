@@ -54,6 +54,10 @@ fun HandsFreeButton(
   onTranscript: (String) -> Unit,
   modifier: Modifier = Modifier,
   onPartial: (String) -> Unit = {},
+  /** true = conversación manos libres (auto-envía); false = dictado al campo (no envía). */
+  autoSend: Boolean = true,
+  /** Texto final del dictado cuando [autoSend] es false. */
+  onDictation: (String) -> Unit = {},
 ) {
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
@@ -73,13 +77,28 @@ fun HandsFreeButton(
   fun usaParakeet(): Boolean =
     SttModels.engine(context) == SttEngine.PARAKEET && dictadoParakeet.disponible()
 
+  fun entregar(texto: String) {
+    if (autoSend) {
+      esperando = true
+      onTranscript(texto)
+    } else {
+      // Dictado: el texto se queda en el campo para editar o enviar; no se manda solo.
+      activo = false
+      esperando = false
+      dictadoLocal.pausar()
+      dictadoWhisper.detener()
+      dictadoParakeet.detener()
+      dictate.stopHandsFree()
+      if (texto.isNotBlank()) onDictation(texto)
+    }
+  }
+
   fun iniciarParakeet(): Boolean =
     dictadoParakeet.iniciar(
       onUtterance = { texto ->
         // El micrófono se cierra mientras el personaje piensa y habla; el modelo sigue cargado.
         dictadoParakeet.detener()
-        esperando = true
-        onTranscript(texto)
+        entregar(texto)
       },
       onError = { mensaje ->
         Log.e("AGHandsFree", mensaje)
@@ -97,8 +116,7 @@ fun HandsFreeButton(
   fun iniciarWhisper(): Boolean =
     dictadoWhisper.iniciar(
       onUtterance = { texto ->
-        esperando = true
-        onTranscript(texto)
+        entregar(texto)
       },
       onError = { mensaje ->
         Log.e("AGHandsFree", mensaje)
@@ -119,8 +137,7 @@ fun HandsFreeButton(
       onUtterance = { texto ->
         // El micrófono se cierra mientras el personaje piensa y habla: si no, se oiría a sí mismo.
         dictadoLocal.pausar()
-        esperando = true
-        onTranscript(texto)
+        entregar(texto)
       },
       onError = { mensaje ->
         Log.e("AGHandsFree", mensaje)
@@ -142,8 +159,7 @@ fun HandsFreeButton(
         if (texto.isBlank()) {
           dictate.restartListening()
         } else {
-          esperando = true
-          onTranscript(texto)
+          entregar(texto)
         }
       },
       onAmplitudeChanged = {},
@@ -157,6 +173,8 @@ fun HandsFreeButton(
 
   fun iniciar() {
     esperando = false
+    // Al dictar, si el personaje estaba hablando, se corta para no capturar su voz.
+    if (!autoSend) TtsManager.stop()
     if (usaWhisper() && iniciarWhisper()) {
       activo = true
       return
@@ -167,6 +185,17 @@ fun HandsFreeButton(
     }
     if (usaModeloLocal() && iniciarLocal()) {
       activo = true
+      return
+    }
+    if (!autoSend) {
+      // Sin modelo local no hay dictado fiable: se avisa en vez de abrir el reconocedor del sistema
+      // en bucle (el sistema es para el botón de conversación).
+      android.widget.Toast.makeText(
+        context,
+        "Dictado local no disponible: descarga un modelo en «Voz a texto».",
+        android.widget.Toast.LENGTH_LONG,
+      ).show()
+      activo = false
       return
     }
     iniciarSistema()
@@ -199,7 +228,7 @@ fun HandsFreeButton(
   }
 
   LaunchedEffect(activo, esperando, inProgress, ttsSpeaking) {
-    if (!reiniciando && HandsFreePolicy.debeReiniciar(activo, esperando, inProgress, ttsSpeaking)) {
+    if (autoSend && !reiniciando && HandsFreePolicy.debeReiniciar(activo, esperando, inProgress, ttsSpeaking)) {
       reiniciando = true
       try {
         // Pequeña pausa para no relanzar el reconocedor justo al cerrarse el anterior.
@@ -238,7 +267,10 @@ fun HandsFreeButton(
   ) {
     Icon(
       imageVector = if (activo) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-      contentDescription = if (activo) "Detener conversación manos libres" else "Conversación manos libres",
+      contentDescription =
+        if (activo) "Detener dictado"
+        else if (autoSend) "Conversación manos libres"
+        else "Dictar en el mensaje",
     )
   }
 }
