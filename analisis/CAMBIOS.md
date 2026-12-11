@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Whisper: q8_0 también en Medium y Turbo
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - Añadidos **Whisper Medium (q8_0)** (~785 MB) y **Whisper Large v3 Turbo (q8_0)** (~833 MB). Ya se pueden elegir desde la hoja de la familia como perfil «Calidad».
+  - Medium y Turbo **no tienen q5_1** en el repositorio oficial: su versión ligera es **q5_0** (~514/547 MB). Tiny, Base y Small sí tienen q5_1.
+  - **Large v3** solo existe en **f16** (~2,88 GB): no hay q5_0/q8_0 publicados. Para el perfil grande se usa **Turbo**, que sí tiene q5_0/q8_0.
+  - La recomendación para móviles de más de 12 GB pasa a **Medium q8_0**, después Small f16 y Turbo q8_0.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperCatalog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/WhisperCatalogTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: el usuario preguntó por los quants de rápido/calidad en Medium, Turbo y Large; faltaban q8_0 en Medium/Turbo y Large no tiene comprimidos.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 472 pruebas, 0 fallos**). APK release arm64 (**542.571.337 B**, MD5 `e82091e36eee876e8b3005364a736042`, sin `testOnly`) en https://gofile.io/d/FIw4VJov.
+
 ### 2026-12-11 — Modelos de voz agrupados, q8_0 y TTS por cláusulas
 
 - **Rama**: `desarrollo`.

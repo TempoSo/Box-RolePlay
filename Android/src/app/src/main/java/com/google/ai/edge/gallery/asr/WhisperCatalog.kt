@@ -94,6 +94,12 @@ object WhisperCatalog {
         size = 1_533_763_059L,
       ),
       whisper(
+        name = "Whisper Medium (q8_0)",
+        file = "ggml-medium-q8_0.bin",
+        description = "Medium casi sin pérdida (~785 MB): calidad alta para móviles con RAM.",
+        size = 823_369_779L,
+      ),
+      whisper(
         name = "Whisper Medium (q5_0)",
         file = "ggml-medium-q5_0.bin",
         description = "Medium comprimido (~514 MB): buen equilibrio en móviles de 6-8 GB.",
@@ -106,6 +112,12 @@ object WhisperCatalog {
         size = 1_624_555_275L,
       ),
       whisper(
+        name = "Whisper Large v3 Turbo (q8_0)",
+        file = "ggml-large-v3-turbo-q8_0.bin",
+        description = "Turbo casi sin pérdida (~833 MB): la mejor calidad práctica en grande.",
+        size = 874_188_075L,
+      ),
+      whisper(
         name = "Whisper Large v3 Turbo (q5_0)",
         file = "ggml-large-v3-turbo-q5_0.bin",
         description = "Turbo comprimido (~547 MB): más ligero, algo menos preciso.",
@@ -114,7 +126,7 @@ object WhisperCatalog {
       whisper(
         name = "Whisper Large v3",
         file = "ggml-large-v3.bin",
-        description = "Máxima precisión multilingüe (~2,88 GB). Solo para mucha RAM; muy lento en CPU.",
+        description = "Máxima precisión multilingüe (~2,88 GB). Solo f16: no hay versión comprimida; para eso usa Turbo.",
         size = 3_095_033_483L,
       ),
     )
@@ -183,7 +195,13 @@ object WhisperCatalog {
         ramGb <= 6 -> listOf("Base" to "q8_0", "Base" to "q5_1", "Small" to "q5_1")
         ramGb <= 8 -> listOf("Small" to "q5_1", "Base" to "q8_0", "Small" to "q8_0")
         ramGb <= 12 -> listOf("Small" to "q8_0", "Small" to "q5_1", "Medium" to "q5_0")
-        else -> listOf("Small" to "f16", "Medium" to "q5_0", "Large v3 Turbo" to "q5_0")
+        else ->
+          listOf(
+            "Medium" to "q8_0",
+            "Small" to "f16",
+            "Large v3 Turbo" to "q8_0",
+            "Medium" to "q5_0",
+          )
       }
     preference.forEach { (family, variant) -> pick(family, variant)?.let { return it } }
     return candidates.minByOrNull { familyOrder(it) }

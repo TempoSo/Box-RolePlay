@@ -39,6 +39,8 @@ class WhisperCatalogTest {
     assertTrue("ggml-tiny-q8_0.bin" in archivos)
     assertTrue("ggml-base-q8_0.bin" in archivos)
     assertTrue("ggml-small-q8_0.bin" in archivos)
+    assertTrue("ggml-medium-q8_0.bin" in archivos)
+    assertTrue("ggml-large-v3-turbo-q8_0.bin" in archivos)
     val small = WhisperCatalog.models.first { it.downloadFileName == "ggml-small-q8_0.bin" }
     assertEquals("Small", WhisperCatalog.familyOf(small))
     assertEquals("q8_0", WhisperCatalog.variantOf(small))
@@ -58,6 +60,10 @@ class WhisperCatalogTest {
     assertEquals(
       "Whisper Small (q8_0)",
       WhisperCatalog.recommendedFor(12, WhisperCatalog.models)?.name,
+    )
+    assertEquals(
+      "Whisper Medium (q8_0)",
+      WhisperCatalog.recommendedFor(16, WhisperCatalog.models)?.name,
     )
     WhisperCatalog.models.forEach { model ->
       if (WhisperCatalog.isEnglish(model)) {
