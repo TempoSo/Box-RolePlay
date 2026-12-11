@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Modelos de voz agrupados, q8_0 y TTS por cláusulas
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Pantalla de modelos agrupada**: en «Voz a texto → Modelos» las variantes Whisper se agrupan por familia (Tiny/Base/Small/Medium/Large) con una sola fila por familia; al tocarla se abre una hoja con las variantes. Se añaden **q8_0** (Tiny/Base/Small), se ocultan las «English» por defecto con un filtro, se marca la variante activa y se muestra una tarjeta **recomendada según RAM**. Añadir cuantizaciones ya no alarga la lista.
+  - **TTS en vivo de verdad**: `SpeechStreamer` ya no espera a un punto ni retiene la última frase. Empieza por la **primera cláusula** (coma/dos puntos) o por **5 palabras** si el modelo escribe un párrafo sin puntuación; luego entrega frases completas. No corta a mitad de palabra si el texto aún se está escribiendo. Esto hace que el TTS arranque en «Hola, un gusto…» en vez de esperar al bloque entero.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt`, `.../asr/WhisperCatalog.kt`, `.../data/characters/SpeechStreamer.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/WhisperCatalogTest.kt`, `.../data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el catálogo plano se volvía pesado con cada cuantización y el TTS solo hablaba al terminar el bloque; el usuario quiere equilibrio calidad/velocidad y que la voz empiece antes.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 472 pruebas, 0 fallos**; nuevas de familias/q8_0/recomendado y del streamer por cláusulas). APK release arm64 (**542.571.337 B**, MD5 `85dd3cd36c85377fa8eba00528da5a8a`, sin `testOnly`) en https://gofile.io/d/3mMEsn9q.
+- **Pendiente**: precargar Parakeet/streaming, bajar el cierre de turno a ~650 ms y precargar también el motor TTS.
+
 ### 2026-12-11 — Voz: precarga de Whisper, modelos q5_1 y orbe con la voz real
 
 - **Rama**: `desarrollo`.

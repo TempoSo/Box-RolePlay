@@ -28,6 +28,12 @@ object WhisperCatalog {
         size = 77_691_713L,
       ),
       whisper(
+        name = "Whisper Tiny (q8_0)",
+        file = "ggml-tiny-q8_0.bin",
+        description = "Tiny casi sin pérdida (~42 MB): muy rápido y fiel.",
+        size = 43_537_433L,
+      ),
+      whisper(
         name = "Whisper Tiny (q5_1)",
         file = "ggml-tiny-q5_1.bin",
         description = "Tiny comprimido (~31 MB): carga casi instantánea, algo menos preciso.",
@@ -46,6 +52,12 @@ object WhisperCatalog {
         size = 147_951_465L,
       ),
       whisper(
+        name = "Whisper Base (q8_0)",
+        file = "ggml-base-q8_0.bin",
+        description = "Base casi sin pérdida (~78 MB): buen equilibrio.",
+        size = 81_768_585L,
+      ),
+      whisper(
         name = "Whisper Base (q5_1)",
         file = "ggml-base-q5_1.bin",
         description = "Base comprimido (~57 MB): carga rápida y poco espacio.",
@@ -62,6 +74,12 @@ object WhisperCatalog {
         file = "ggml-small.bin",
         description = "Alta precisión, multilingüe (~465 MB).",
         size = 487_601_967L,
+      ),
+      whisper(
+        name = "Whisper Small (q8_0)",
+        file = "ggml-small-q8_0.bin",
+        description = "Small casi sin pérdida (~252 MB): calidad alta y menos peso que f16.",
+        size = 264_464_607L,
       ),
       whisper(
         name = "Whisper Small (q5_1)",
@@ -100,6 +118,76 @@ object WhisperCatalog {
         size = 3_095_033_483L,
       ),
     )
+
+  /** Familia de una variante: Tiny, Base, Small, Medium, Large v3 Turbo o Large v3. */
+  fun familyOf(model: Model): String {
+    val f = model.downloadFileName.lowercase()
+    return when {
+      "large-v3-turbo" in f -> "Large v3 Turbo"
+      "large-v3" in f -> "Large v3"
+      "tiny" in f -> "Tiny"
+      "base" in f -> "Base"
+      "small" in f -> "Small"
+      "medium" in f -> "Medium"
+      else -> model.name
+    }
+  }
+
+  /** Variante de una familia: f16, q8_0, q5_1, q5_0 o English. */
+  fun variantOf(model: Model): String {
+    val f = model.downloadFileName.lowercase()
+    val name = model.name.lowercase()
+    return when {
+      ".en." in f || "english" in name -> "English"
+      "q8_0" in f -> "q8_0"
+      "q5_1" in f -> "q5_1"
+      "q5_0" in f -> "q5_0"
+      else -> "f16"
+    }
+  }
+
+  fun isEnglish(model: Model): Boolean = variantOf(model) == "English"
+
+  /** Etiqueta corta de calidad para la interfaz. */
+  fun qualityLabel(model: Model): String =
+    when (variantOf(model)) {
+      "q5_1", "q5_0" -> "Rápido"
+      "q8_0" -> "Calidad"
+      "English" -> "Solo inglés"
+      else -> "Máxima"
+    }
+
+  fun familyOrder(model: Model): Int =
+    when (familyOf(model)) {
+      "Tiny" -> 0
+      "Base" -> 1
+      "Small" -> 2
+      "Medium" -> 3
+      "Large v3 Turbo" -> 4
+      "Large v3" -> 5
+      else -> 6
+    }
+
+  /**
+   * Modelo recomendado según RAM y sin variantes de solo inglés. Si no hay coincidencia exacta,
+   * cae a la variante disponible más cercana de la misma familia.
+   */
+  fun recommendedFor(ramGb: Int, models: List<Model>): Model? {
+    val candidates = models.filterNot { isEnglish(it) }
+    if (candidates.isEmpty()) return null
+    fun pick(family: String, variant: String): Model? =
+      candidates.firstOrNull { familyOf(it) == family && variantOf(it) == variant }
+    val preference =
+      when {
+        ramGb <= 4 -> listOf("Base" to "q5_1", "Tiny" to "q8_0", "Base" to "q8_0")
+        ramGb <= 6 -> listOf("Base" to "q8_0", "Base" to "q5_1", "Small" to "q5_1")
+        ramGb <= 8 -> listOf("Small" to "q5_1", "Base" to "q8_0", "Small" to "q8_0")
+        ramGb <= 12 -> listOf("Small" to "q8_0", "Small" to "q5_1", "Medium" to "q5_0")
+        else -> listOf("Small" to "f16", "Medium" to "q5_0", "Large v3 Turbo" to "q5_0")
+      }
+    preference.forEach { (family, variant) -> pick(family, variant)?.let { return it } }
+    return candidates.minByOrNull { familyOrder(it) }
+  }
 
   private fun whisper(name: String, file: String, description: String, size: Long): Model =
     Model(

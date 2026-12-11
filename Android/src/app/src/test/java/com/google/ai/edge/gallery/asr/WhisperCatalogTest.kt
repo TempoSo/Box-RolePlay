@@ -32,4 +32,37 @@ class WhisperCatalogTest {
       assertTrue(model.name, model.url.contains(model.downloadFileName))
     }
   }
+
+  @Test
+  fun q8_0DisponibleEnTinyBaseYSmall() {
+    val archivos = WhisperCatalog.models.map { it.downloadFileName }.toSet()
+    assertTrue("ggml-tiny-q8_0.bin" in archivos)
+    assertTrue("ggml-base-q8_0.bin" in archivos)
+    assertTrue("ggml-small-q8_0.bin" in archivos)
+    val small = WhisperCatalog.models.first { it.downloadFileName == "ggml-small-q8_0.bin" }
+    assertEquals("Small", WhisperCatalog.familyOf(small))
+    assertEquals("q8_0", WhisperCatalog.variantOf(small))
+    assertEquals("Calidad", WhisperCatalog.qualityLabel(small))
+  }
+
+  @Test
+  fun recomendadoSegunRamYsinIngles() {
+    assertEquals(
+      "Whisper Base (q5_1)",
+      WhisperCatalog.recommendedFor(4, WhisperCatalog.models)?.name,
+    )
+    assertEquals(
+      "Whisper Small (q5_1)",
+      WhisperCatalog.recommendedFor(8, WhisperCatalog.models)?.name,
+    )
+    assertEquals(
+      "Whisper Small (q8_0)",
+      WhisperCatalog.recommendedFor(12, WhisperCatalog.models)?.name,
+    )
+    WhisperCatalog.models.forEach { model ->
+      if (WhisperCatalog.isEnglish(model)) {
+        assertTrue(WhisperCatalog.recommendedFor(12, WhisperCatalog.models)?.name != model.name)
+      }
+    }
+  }
 }

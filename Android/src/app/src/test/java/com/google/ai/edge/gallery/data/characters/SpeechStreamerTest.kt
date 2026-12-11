@@ -18,20 +18,38 @@ class SpeechStreamerTest {
         return out
     }
 
-    @Test fun streamingEqualsWholeForAnyStepAndScope() {
+    private fun norm(s: String): String = s.replace(Regex("\\s+"), " ").trim()
+
+    @Test fun streamingTextEqualsWholeForAnyStepAndScope() {
         for (scope in SpeechScope.entries) {
-            val whole = SpeechText.chunks(SpeechText.extract(text, scope))
-            for (step in listOf(1, 3, 7, 25, 1000)) assertEquals("scope=$scope step=$step", whole, streamed(scope, step))
+            val whole = norm(SpeechText.extract(text, scope))
+            for (step in listOf(1, 3, 7, 25, 1000)) {
+                assertEquals("scope=$scope step=$step", whole, norm(streamed(scope, step).joinToString(" ")))
+            }
         }
     }
-    @Test fun nothingBeforeFirstSentenceEnds() {
-        assertTrue(SpeechStreamer(SpeechScope.ALL).push("Hola, esto aún no termina").isEmpty())
+
+    @Test fun startsWithTheFirstClause() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        assertEquals(listOf("Hola, un gusto,"), s.push("Hola, un gusto, ayudarte en esto"))
     }
-    @Test fun lastChunkIsHeldBack() {
+
+    @Test fun startsAfterAFewWordsWhenThereIsNoPunctuation() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        val out = s.push("Hola un gusto ayudarte en esto")
+        assertTrue(out.isNotEmpty())
+        assertEquals("Hola un gusto ayudarte en", out.first())
+    }
+
+    @Test fun shortTextWithoutPunctuationWaits() {
+        assertTrue(SpeechStreamer(SpeechScope.ALL).push("Hola").isEmpty())
+    }
+
+    @Test fun completeSentencesAreNotHeldBack() {
         val s = SpeechStreamer(SpeechScope.ALL)
         val a = "Esta es una primera frase bastante larga para que no se una con otra cosa. "
         val b = "Esta es la segunda frase, también larga, y por eso se queda separada de la primera. "
-        assertTrue(s.push(a).isEmpty())
+        assertEquals(1, s.push(a).size)
         assertEquals(1, s.push(a + b).size)
     }
 }
