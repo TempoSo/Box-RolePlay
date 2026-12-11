@@ -51,7 +51,7 @@
   - `WhisperTurnDictation` añade un **token por turno**: un worker viejo no entrega su resultado al turno nuevo ni marca el estado del turno actual.
 - **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTranscriber.kt`, `.../WhisperTurnDictation.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
 - **Por qué**: el usuario cambió de Whisper Small a un modelo más pequeño porque cargaba lento y la app crasheó. No era el modelo tiny: era una condición de carrera al liberar el modelo anterior mientras se transcribía.
-- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**).
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**). APK release arm64 (**542.538.569 B**, MD5 `8e40495d4b1af32ac068d9551cf00a50`, sin `testOnly`) en https://gofile.io/d/P2bsWVRu.
 
 ### 2026-12-11 — Chat: modo conversación (pro) a pantalla completa
 
