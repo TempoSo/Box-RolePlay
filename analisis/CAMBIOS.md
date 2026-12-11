@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Chat: modo conversación (pro) a pantalla completa
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - Nuevo **modo pro** desde el icono de llamada junto al micrófono del campo: pantalla completa sobre el mismo chat (no crea otra conversación), con **orbe animado**, estado (*Escuchando / Pensando / Hablando*), nombre del hablante actual y **transcripción visible por defecto** con interruptor **Minimal** que la oculta.
+  - **Auto-escucha y auto-envío**: reutiliza el bucle de manos libres; al callar se transcribe, se envía y el TTS lee la respuesta. Se fuerza `TtsManager.voiceMode` para leer aunque la lectura automática esté apagada y para usar TTS en vivo; también en el chat libre (antes solo roleplay).
+  - Controles: micrófono (el mismo botón de manos libres), altavoz on/off, teclado (vuelve al chat para escribir) y cerrar. Al salir, los mensajes siguen en el chat.
+  - En escenas muestra el **hablante actual** y espera 900 ms antes de reabrir el micrófono, para no cortar los turnos de grupo/encadenado.
+  - Límites de esta fase: una sola voz para toda la escena (voces por bloque después), sin escribir dentro del pro (el teclado vuelve al chat; la entrada simultánea voz+texto queda para después) y sin barge-in real.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/VoiceProOverlay.kt` (nuevo), `.../HandsFreeButton.kt`, `.../ChatPanel.kt`, `.../MessageInputText.kt`, `.../tts/TtsManager.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quiere dos modos: básico (dictado al campo) y pro (llamada con orbe y auto-envío), empezando por el básico ya hecho.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**).
+
 ### 2026-12-10 — Chat: dictado básico al campo y micrófono a la derecha
 
 - **Rama**: `desarrollo`.

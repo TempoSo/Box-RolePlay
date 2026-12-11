@@ -989,7 +989,8 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                 if (perfFirstAt == 0L) perfFirstAt = System.currentTimeMillis()
                 perfChunks++
               }
-              if (isRoleplayChat && partialResult.isNotEmpty() && partialThinkingResult.isNullOrEmpty()) {
+              if ((isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
+                partialResult.isNotEmpty() && partialThinkingResult.isNullOrEmpty()) {
                 if (!liveTried) {
                   liveTried = true
                   liveOn = com.google.ai.edge.gallery.tts.TtsManager.liveBegin()
@@ -1162,7 +1163,8 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
                 // Box: Persist assistant response to encrypted DB
                 val assistantMsg = getLastMessageWithTypeAndSide(model, ChatMessageType.TEXT, ChatSide.AGENT)
-                if (isRoleplayChat && assistantMsg is ChatMessageText && assistantMsg.content.isNotEmpty()) {
+                if ((isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
+                  assistantMsg is ChatMessageText && assistantMsg.content.isNotEmpty()) {
                   if (liveOn) com.google.ai.edge.gallery.tts.TtsManager.liveEnd(assistantMsg.content)
                   else com.google.ai.edge.gallery.tts.TtsManager.autoSpeak(assistantMsg.content)
                 }

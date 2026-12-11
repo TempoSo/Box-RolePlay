@@ -44,10 +44,13 @@ object TtsManager {
   /** Contexto de la app, para la lectura automática desde el ViewModel (que no tiene Context). */
   @Volatile var appContext: Context? = null
 
+  /** Modo conversación (pro): lee siempre, aunque la lectura automática esté apagada. */
+  @Volatile var voiceMode: Boolean = false
+
   /** Lee la respuesta si la lectura automática está activada (llamado al terminar de generar). */
   fun autoSpeak(message: String) {
     val ctx = appContext ?: return
-    if (TtsSettingsStore(ctx).autoRead()) speak(ctx, message)
+    if (voiceMode || TtsSettingsStore(ctx).autoRead()) speak(ctx, message)
   }
 
   /** Personaje del chat abierto (para elegir su voz). */
@@ -225,7 +228,7 @@ object TtsManager {
   fun liveEnabled(): Boolean {
     val ctx = appContext ?: return false
     val st = TtsSettingsStore(ctx)
-    return st.autoRead() && st.streamWhileGenerating()
+    return (voiceMode || st.autoRead()) && (voiceMode || st.streamWhileGenerating())
   }
 
   /** Empieza una lectura en vivo; devuelve false si no está activada o falta voz/modelo. */

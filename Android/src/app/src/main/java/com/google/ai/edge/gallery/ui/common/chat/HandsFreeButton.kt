@@ -58,6 +58,12 @@ fun HandsFreeButton(
   autoSend: Boolean = true,
   /** Texto final del dictado cuando [autoSend] es false. */
   onDictation: (String) -> Unit = {},
+  /** Arranca solo al entrar (modo pro). */
+  autoStart: Boolean = false,
+  /** Espera antes de volver a escuchar; en modo pro cubre los turnos de grupo/encadenado. */
+  restartDelayMs: Long = 350,
+  /** Avisa si el micrófono está escuchando o parado. */
+  onActiveChanged: (Boolean) -> Unit = {},
 ) {
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
@@ -85,6 +91,7 @@ fun HandsFreeButton(
       // Dictado: el texto se queda en el campo para editar o enviar; no se manda solo.
       activo = false
       esperando = false
+      onActiveChanged(false)
       dictadoLocal.pausar()
       dictadoWhisper.detener()
       dictadoParakeet.detener()
@@ -104,6 +111,7 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        onActiveChanged(false)
         dictadoParakeet.detener()
       },
       onStatus = { mensaje ->
@@ -122,6 +130,7 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        onActiveChanged(false)
         dictadoWhisper.detener()
       },
       onStatus = { mensaje ->
@@ -143,6 +152,7 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        onActiveChanged(false)
         dictadoLocal.detener()
         onPartial("")
       },
@@ -166,6 +176,7 @@ fun HandsFreeButton(
       onError = {
         activo = false
         esperando = false
+        onActiveChanged(false)
         dictate.stopHandsFree()
       },
     )
@@ -177,14 +188,17 @@ fun HandsFreeButton(
     if (!autoSend) TtsManager.stop()
     if (usaWhisper() && iniciarWhisper()) {
       activo = true
+      onActiveChanged(true)
       return
     }
     if (usaParakeet() && iniciarParakeet()) {
       activo = true
+      onActiveChanged(true)
       return
     }
     if (usaModeloLocal() && iniciarLocal()) {
       activo = true
+      onActiveChanged(true)
       return
     }
     if (!autoSend) {
@@ -196,15 +210,18 @@ fun HandsFreeButton(
         android.widget.Toast.LENGTH_LONG,
       ).show()
       activo = false
+      onActiveChanged(false)
       return
     }
     iniciarSistema()
     activo = true
+    onActiveChanged(true)
   }
 
   fun parar() {
     activo = false
     esperando = false
+    onActiveChanged(false)
     dictadoLocal.detener()
     dictadoWhisper.detener()
     dictadoParakeet.detener()
@@ -227,13 +244,24 @@ fun HandsFreeButton(
     }
   }
 
+  LaunchedEffect(autoStart) {
+    if (autoStart && !activo) {
+      if (tienePermiso(context)) iniciar() else permisoLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+  }
+
   LaunchedEffect(activo, esperando, inProgress, ttsSpeaking) {
     if (autoSend && !reiniciando && HandsFreePolicy.debeReiniciar(activo, esperando, inProgress, ttsSpeaking)) {
       reiniciando = true
       try {
-        // Pequeña pausa para no relanzar el reconocedor justo al cerrarse el anterior.
-        delay(350)
-        iniciar()
+        // Pequeña pausa para no relanzar el reconocedor justo al cerrarse el anterior. En modo
+        // pro se espera un poco más para dejar arrancar los turnos de grupo/encadenado.
+        delay(restartDelayMs)
+        if (inProgress || ttsSpeaking) {
+          // Otro personaje ha empezado a hablar; no se abre el micrófono.
+        } else {
+          iniciar()
+        }
       } finally {
         reiniciando = false
       }
@@ -248,7 +276,10 @@ fun HandsFreeButton(
         if (evento == Lifecycle.Event.ON_STOP && activo) parar()
       }
     lifecycleOwner.lifecycle.addObserver(observer)
-    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+      parar()
+    }
   }
 
   IconButton(

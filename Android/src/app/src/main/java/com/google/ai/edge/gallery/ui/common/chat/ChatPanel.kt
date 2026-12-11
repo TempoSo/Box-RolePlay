@@ -99,6 +99,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.BuiltInTaskId
@@ -186,6 +188,8 @@ fun ChatPanel(
     }
 
   var curMessage by remember { mutableStateOf("") } // Correct state
+  var voicePro by remember { mutableStateOf(false) }
+  var dictating by remember { mutableStateOf(false) }
   val focusManager = LocalFocusManager.current
 
   // Remember the LazyListState to control scrolling
@@ -817,6 +821,10 @@ fun ChatPanel(
         allowImageOnlySend = allowImageOnlySend,
         showStopButtonWhenInProgress = showStopButtonInInputWhenInProgress,
         onImageLimitExceeded = { showImageLimitBanner = true },
+        onVoiceProClicked =
+          if (viewModel.supportsMessageTools && !dictating) {
+            { voicePro = true }
+          } else null,
         handsFreeComposable = {
           if (viewModel.supportsMessageTools) {
             HandsFreeButton(
@@ -826,6 +834,7 @@ fun ChatPanel(
               onDictation = { texto -> curMessage = texto },
               autoSend = false,
               onTranscript = {},
+              onActiveChanged = { dictating = it },
             )
           }
         },
@@ -900,6 +909,26 @@ fun ChatPanel(
         onBenchmarkClicked(selectedModel, message, warmUpIterations, benchmarkIterations)
       },
     )
+  }
+
+  // Modo conversación (pro): pantalla completa sobre el mismo chat.
+  if (voicePro) {
+    Dialog(
+      onDismissRequest = { voicePro = false },
+      properties =
+        DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      VoiceProOverlay(
+        model = selectedModel,
+        messages = messages,
+        inProgress = uiState.inProgress,
+        onSendMessage = { list -> onSendMessage(selectedModel, list) },
+        onClose = { voicePro = false },
+        sceneMode = sceneMode,
+        sceneNames = sceneNames,
+        scenePersonaName = scenePersonaName,
+      )
+    }
   }
 }
 

@@ -69,6 +69,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FlipCameraAndroid
 import androidx.compose.material.icons.rounded.History
@@ -185,6 +186,8 @@ fun MessageInputText(
   allowImageOnlySend: Boolean = false,
   // Chat de roleplay: botón de conversación manos libres, inyectado por ChatPanel.
   handsFreeComposable: @Composable () -> Unit = {},
+  /** Abre el modo conversación (pro); null = no mostrar el botón. */
+  onVoiceProClicked: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -711,6 +714,17 @@ fun MessageInputText(
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                  if (onVoiceProClicked != null) {
+                    IconButton(
+                      onClick = onVoiceProClicked,
+                      enabled = !inProgress && !isResettingSession,
+                    ) {
+                      Icon(
+                        Icons.Rounded.Call,
+                        contentDescription = "Modo conversación",
+                      )
+                    }
+                  }
                   handsFreeComposable()
 
                   // Stop button.
