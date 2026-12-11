@@ -53,7 +53,7 @@
   - Límites de esta fase: una sola voz para toda la escena (voces por bloque después), sin escribir dentro del pro (el teclado vuelve al chat; la entrada simultánea voz+texto queda para después) y sin barge-in real.
 - **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/VoiceProOverlay.kt` (nuevo), `.../HandsFreeButton.kt`, `.../ChatPanel.kt`, `.../MessageInputText.kt`, `.../tts/TtsManager.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
 - **Por qué**: el usuario quiere dos modos: básico (dictado al campo) y pro (llamada con orbe y auto-envío), empezando por el básico ya hecho.
-- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**).
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**). APK release arm64 (**542.522.185 B**, MD5 `06ccf9441d039eb0d8828262b765fbeb`, sin `testOnly`) en https://gofile.io/d/qV2UOo54.
 
 ### 2026-12-10 — Chat: dictado básico al campo y micrófono a la derecha
 
