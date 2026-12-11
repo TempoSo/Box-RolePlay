@@ -64,6 +64,10 @@ fun HandsFreeButton(
   restartDelayMs: Long = 350,
   /** Avisa si el micrófono está escuchando o parado. */
   onActiveChanged: (Boolean) -> Unit = {},
+  /** Estado del motor de dictado (cargando, transcribiendo…) para el modo pro. */
+  onStatus: (String) -> Unit = {},
+  /** Amplitud de la voz (0..1) para el orbe/visualizador. */
+  onAmplitude: (Float) -> Unit = {},
 ) {
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
@@ -82,6 +86,13 @@ fun HandsFreeButton(
 
   fun usaParakeet(): Boolean =
     SttModels.engine(context) == SttEngine.PARAKEET && dictadoParakeet.disponible()
+
+  fun avisarStatus(mensaje: String) {
+    onStatus(mensaje)
+    if (!autoSend && mensaje.isNotBlank()) {
+      Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
+    }
+  }
 
   fun entregar(texto: String) {
     if (autoSend) {
@@ -133,11 +144,8 @@ fun HandsFreeButton(
         onActiveChanged(false)
         dictadoWhisper.detener()
       },
-      onStatus = { mensaje ->
-        if (mensaje.isNotBlank()) {
-          Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
-        }
-      },
+      onStatus = { mensaje -> avisarStatus(mensaje) },
+      onAmplitude = { level -> onAmplitude(level / 65_535f) },
     )
 
   fun iniciarLocal(): Boolean =
@@ -156,11 +164,8 @@ fun HandsFreeButton(
         dictadoLocal.detener()
         onPartial("")
       },
-      onStatus = { mensaje ->
-        if (mensaje.isNotBlank()) {
-          Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
-        }
-      },
+      onStatus = { mensaje -> avisarStatus(mensaje) },
+      onAmplitude = { level -> onAmplitude(level / 65_535f) },
     )
 
   fun iniciarSistema() {
@@ -172,7 +177,7 @@ fun HandsFreeButton(
           entregar(texto)
         }
       },
-      onAmplitudeChanged = {},
+      onAmplitudeChanged = { level -> onAmplitude(level / 100f) },
       onError = {
         activo = false
         esperando = false
@@ -242,6 +247,11 @@ fun HandsFreeButton(
     } else {
       permisoLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
+  }
+
+  LaunchedEffect(Unit) {
+    // Precarga Whisper al abrir el chat: el primer turno no paga la carga del modelo.
+    if (usaWhisper()) dictadoWhisper.preparar(onStatus = { avisarStatus(it) })
   }
 
   LaunchedEffect(autoStart) {

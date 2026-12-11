@@ -28,6 +28,12 @@ object WhisperCatalog {
         size = 77_691_713L,
       ),
       whisper(
+        name = "Whisper Tiny (q5_1)",
+        file = "ggml-tiny-q5_1.bin",
+        description = "Tiny comprimido (~31 MB): carga casi instantánea, algo menos preciso.",
+        size = 32_152_673L,
+      ),
+      whisper(
         name = "Whisper Base (English)",
         file = "ggml-base.en.bin",
         description = "Mejor precisión, solo inglés (~141 MB).",
@@ -38,6 +44,12 @@ object WhisperCatalog {
         file = "ggml-base.bin",
         description = "Mejor precisión, multilingüe (~141 MB).",
         size = 147_951_465L,
+      ),
+      whisper(
+        name = "Whisper Base (q5_1)",
+        file = "ggml-base-q5_1.bin",
+        description = "Base comprimido (~57 MB): carga rápida y poco espacio.",
+        size = 59_707_625L,
       ),
       whisper(
         name = "Whisper Small (English)",

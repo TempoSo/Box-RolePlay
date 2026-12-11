@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Voz: precarga de Whisper, modelos q5_1 y orbe con la voz real
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Whisper se precarga** al abrir el chat (si es el motor activo): `WhisperDictationViewModel.preparar()` llama a `WhisperTranscriber.preparar()` en segundo plano y deja el modelo caliente; el primer turno ya no paga la carga. Se avisa «Cargando Whisper…».
+  - Nuevos modelos **Whisper Tiny (q5_1)** (~31 MB) y **Whisper Base (q5_1)** (~57 MB): cargan mucho más rápido y ocupan menos que los completos; Small q5_1 (~181 MB) ya estaba.
+  - **Orbe del modo pro con voz real**: la amplitud del micrófono (streaming, Parakeet, Whisper y sistema) se pasa por `HandsFreeButton` y escala el orbe; mientras el motor carga o transcribe, el orbe se atenúa y muestra el estado («Cargando voz local…», «Cargando Whisper…», «Transcribiendo…»). Antes `AsrDictationViewModel` ignoraba la amplitud.
+  - Al hablar, el orbe crece; en silencio respira suave; al responder el personaje pulsa con el TTS (la amplitud real del TTS aún no se captura).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt`, `.../WhisperDictationViewModel.kt`, `.../WhisperTranscriber.kt`, `.../WhisperTurnDictation.kt`, `.../WhisperCatalog.kt`, `.../ui/common/chat/HandsFreeButton.kt`, `.../VoiceProOverlay.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quiere reducir la carga de Whisper, modelos más ligeros y que el orbe indique de verdad cuándo se está escuchando/hablando.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**).
+
 ### 2026-12-11 — Whisper: crash al cambiar de modelo (use-after-free)
 
 - **Rama**: `desarrollo`.

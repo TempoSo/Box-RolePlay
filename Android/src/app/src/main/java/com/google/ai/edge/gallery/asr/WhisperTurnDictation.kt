@@ -24,6 +24,7 @@ class WhisperTurnDictation(
   private val transcriber: WhisperTranscriber,
   private val onStatus: (String) -> Unit,
   private val onResult: (Result<String>) -> Unit,
+  private val onAmplitude: (Int) -> Unit = {},
 ) {
   private val appContext = context.applicationContext
   private val lock = Any()
@@ -115,6 +116,7 @@ class WhisperTurnDictation(
           if (fill < buffer.size) buffer[fill++] = v
         }
         val rms = sqrt(suma / n).toFloat()
+        onAmplitude(((rms * 8f).coerceIn(0f, 1f) * 65_535f).toInt())
         when (gate.onChunk(chunkMs = n * 1_000 / SAMPLE_RATE, rms = rms)) {
           SpeechGate.Decision.END_TURN ->
             if (gate.hasEnoughSpeech()) {

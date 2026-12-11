@@ -71,6 +71,8 @@ fun VoiceProOverlay(
   val speaking by TtsManager.speaking.collectAsState()
   var active by remember { mutableStateOf(false) }
   var partial by remember { mutableStateOf("") }
+  var status by remember { mutableStateOf("") }
+  var amplitude by remember { mutableStateOf(0f) }
   var showText by remember { mutableStateOf(true) }
   var voiceOn by remember { mutableStateOf(TtsManager.isModelReady(context)) }
 
@@ -87,14 +89,16 @@ fun VoiceProOverlay(
     if (!voiceOn) TtsManager.stop()
   }
 
+  val loading = status.isNotBlank()
   val stateColor =
     when {
       speaking -> Color(0xFF34D399)
-      inProgress -> Color(0xFFFBBF24)
+      inProgress || loading -> Color(0xFFFBBF24)
       else -> Color(0xFF60A5FA)
     }
   val stateText =
     when {
+      loading -> status
       speaking -> "Hablando…"
       inProgress -> "Pensando…"
       active -> "Escuchando…"
@@ -182,7 +186,13 @@ fun VoiceProOverlay(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
       ) {
-        Orb(color = stateColor, speaking = speaking, listening = active)
+        Orb(
+          color = stateColor,
+          speaking = speaking,
+          listening = active,
+          amplitude = amplitude,
+          loading = loading,
+        )
         Spacer(Modifier.size(18.dp))
         Text(
           stateText,
@@ -220,6 +230,8 @@ fun VoiceProOverlay(
           autoStart = true,
           restartDelayMs = 900,
           onActiveChanged = { active = it },
+          onStatus = { status = it },
+          onAmplitude = { amplitude = it },
         )
         Spacer(Modifier.size(12.dp))
         IconButton(onClick = { voiceOn = !voiceOn }) {
@@ -279,26 +291,42 @@ private fun transcriptLines(
 }
 
 @Composable
-private fun Orb(color: Color, speaking: Boolean, listening: Boolean) {
+private fun Orb(
+  color: Color,
+  speaking: Boolean,
+  listening: Boolean,
+  amplitude: Float,
+  loading: Boolean,
+) {
   val transition = rememberInfiniteTransition(label = "orb")
   val pulse by
     transition.animateFloat(
       initialValue = if (listening || speaking) 0.96f else 0.94f,
-      targetValue = if (speaking) 1.10f else if (listening) 1.04f else 0.98f,
+      targetValue = if (speaking) 1.04f else if (listening) 1.00f else 0.97f,
       animationSpec =
         infiniteRepeatable(
-          animation = tween(durationMillis = if (speaking) 700 else 1600, easing = FastOutSlowInEasing),
+          animation =
+            tween(
+              durationMillis = if (speaking) 900 else if (loading) 2200 else 1600,
+              easing = FastOutSlowInEasing,
+            ),
           repeatMode = RepeatMode.Reverse,
         ),
       label = "orbPulse",
     )
+  // La voz real manda: el orbe crece con la amplitud del micrófono y, si no hay voz, respira suave.
+  val scale = pulse + amplitude.coerceIn(0f, 1f) * 0.18f
   Box(
     Modifier
       .size(230.dp)
       .graphicsLayer {
-        scaleX = pulse
-        scaleY = pulse
-        alpha = if (listening || speaking) 1f else 0.65f
+        scaleX = scale
+        scaleY = scale
+        alpha = when {
+          loading -> 0.55f
+          listening || speaking -> 1f
+          else -> 0.65f
+        }
       }
       .clip(CircleShape)
       .background(

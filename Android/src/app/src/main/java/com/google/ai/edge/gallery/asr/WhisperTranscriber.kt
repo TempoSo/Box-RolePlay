@@ -116,6 +116,11 @@ class WhisperTranscriber(private val context: Context) {
     return nuevo
   }
 
+  /** Carga el modelo sin transcribir nada: así el primer turno no paga la carga. */
+  suspend fun preparar(model: Model) {
+    mutex.withLock { ensureLocked(model) }
+  }
+
   /**
    * Libera el motor. Si hay una transcripción en curso no se corta en seco: se espera a que termine
    * y se libera en segundo plano, para no repetir el SIGSEGV de cambiar de modelo a mitad.

@@ -4,9 +4,12 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Puente entre la interfaz y [WhisperTurnDictation]. Vive con la pantalla, así que el modelo Whisper
@@ -25,6 +28,7 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
 
   /** La primera transcripción incluye cargar el modelo en memoria: conviene avisarlo. */
   @Volatile private var primeraTranscripcion = true
+  @Volatile private var preparadoPath = ""
 
   /** Hay dictado local activado y un Whisper completo en el teléfono. */
   fun disponible(): Boolean =
@@ -38,6 +42,7 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
     onUtterance: (String) -> Unit,
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
+    onAmplitude: (Int) -> Unit = {},
   ): Boolean {
     if (!disponible()) return false
     val model = SttModels.activeWhisper(context) ?: return false
@@ -67,6 +72,7 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
                   }
               }
             },
+            onAmplitude = { level -> main.post { onAmplitude(level) } },
           )
           .also { dictation = it }
     motor.start(model, SttModels.language(context))
@@ -76,6 +82,22 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
   /** Corta el turno en curso sin transcribirlo. */
   fun detener() {
     dictation?.stop()
+  }
+
+  /**
+   * Carga el modelo activo en segundo plano al abrir el chat, para que el primer turno no espere
+   * a la carga. Si ya está cargado no hace nada.
+   */
+  fun preparar(onStatus: (String) -> Unit = {}) {
+    val model = SttModels.activeWhisper(context) ?: return
+    val path = SttModels.path(context, model).absolutePath
+    if (preparadoPath == path) return
+    preparadoPath = path
+    viewModelScope.launch(Dispatchers.Default) {
+      main.post { onStatus("Cargando Whisper…") }
+      transcriber.preparar(model)
+      main.post { onStatus("") }
+    }
   }
 
   override fun onCleared() {

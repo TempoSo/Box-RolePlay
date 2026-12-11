@@ -38,6 +38,7 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
     onUtterance: (String) -> Unit,
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
+    onAmplitude: (Int) -> Unit = {},
     continuo: Boolean = false,
   ): Boolean {
     if (!disponible()) return false
@@ -58,7 +59,9 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
           main.post { onPartial(text) }
         }
 
-        override fun onAmplitude(level: Int) {}
+        override fun onAmplitude(level: Int) {
+          main.post { onAmplitude(level) }
+        }
 
         override fun onUtterance(text: String) {
           main.post { onUtterance(text) }
