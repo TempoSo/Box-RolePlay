@@ -30,6 +30,8 @@ class WhisperTurnDictation(
 
   @Volatile private var running = false
   @Volatile private var worker: Thread? = null
+  /** Cada turno tiene su token: un worker viejo no debe entregar su resultado al turno nuevo. */
+  private var token = 0
 
   /** true mientras hay un turno grabándose o transcribiéndose. */
   val isRunning: Boolean
@@ -40,7 +42,8 @@ class WhisperTurnDictation(
     synchronized(lock) {
       if (running) return
       running = true
-      worker = Thread({ grabar(model, language) }, "nexo-whisper").apply { start() }
+      val myToken = ++token
+      worker = Thread({ grabar(model, language, myToken) }, "nexo-whisper").apply { start() }
     }
   }
 
@@ -49,15 +52,16 @@ class WhisperTurnDictation(
     val t =
       synchronized(lock) {
         running = false
+        token++
         worker
       }
     if (t != null && t !== Thread.currentThread()) runCatching { t.join(1_500) }
   }
 
   @SuppressLint("MissingPermission")
-  private fun grabar(model: com.google.ai.edge.gallery.data.Model, language: String) {
+  private fun grabar(model: com.google.ai.edge.gallery.data.Model, language: String, myToken: Int) {
     if (!tienePermiso()) {
-      terminar(Result.failure(IllegalStateException("Falta el permiso de micrófono.")))
+      terminar(Result.failure(IllegalStateException("Falta el permiso de micrófono.")), myToken)
       return
     }
 
@@ -77,12 +81,12 @@ class WhisperTurnDictation(
           maxOf(minBuf, CHUNK_SAMPLES * 2 * 3),
         )
       } catch (e: Throwable) {
-        terminar(Result.failure(IllegalStateException("No se pudo abrir el micrófono: ${msg(e)}")))
+        terminar(Result.failure(IllegalStateException("No se pudo abrir el micrófono: ${msg(e)}")), myToken)
         return
       }
     if (record.state != AudioRecord.STATE_INITIALIZED) {
       runCatching { record.release() }
-      terminar(Result.failure(IllegalStateException("El micrófono no está disponible.")))
+      terminar(Result.failure(IllegalStateException("El micrófono no está disponible.")), myToken)
       return
     }
 
@@ -96,10 +100,10 @@ class WhisperTurnDictation(
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
       record.startRecording()
-      while (running) {
+      while (running && myToken == token) {
         val n = record.read(shorts, 0, shorts.size)
         if (n < 0) {
-          terminar(Result.failure(IllegalStateException("No se pudo leer del micrófono ($n).")))
+          terminar(Result.failure(IllegalStateException("No se pudo leer del micrófono ($n).")), myToken)
           return
         }
         if (n == 0) continue
@@ -132,9 +136,9 @@ class WhisperTurnDictation(
         }
       }
     } catch (e: Throwable) {
-      if (running) {
+      if (running && myToken == token) {
         Log.e(TAG, "Fallo grabando el turno de Whisper", e)
-        terminar(Result.failure(e))
+        terminar(Result.failure(e), myToken)
       }
       return
     } finally {
@@ -142,21 +146,22 @@ class WhisperTurnDictation(
       runCatching { record.release() }
     }
 
-    // stop() durante la grabación: el turno se descarta sin transcribir.
-    if (!running || !listo) {
-      running = false
+    // stop() o un turno nuevo durante la grabación: este turno se descarta sin transcribir.
+    if (!running || myToken != token || !listo) {
+      synchronized(lock) { if (myToken == token) running = false }
       return
     }
 
     onStatus("Transcribiendo el turno con Whisper…")
     val audio = MonoAudio(samples = buffer.copyOf(fill), sampleRate = SAMPLE_RATE)
     val resultado = runBlocking { transcriber.transcribe(model, audio, language) }
-    // Si el usuario canceló mientras se transcribía, el turno ya no interesa.
-    if (running) terminar(resultado)
+    // Si el usuario canceló o empezó otro turno mientras se transcribía, el resultado ya no interesa.
+    if (running && myToken == token) terminar(resultado, myToken)
   }
 
-  private fun terminar(resultado: Result<String>) {
+  private fun terminar(resultado: Result<String>, myToken: Int) {
     synchronized(lock) {
+      if (myToken != token) return
       running = false
       worker = null
     }

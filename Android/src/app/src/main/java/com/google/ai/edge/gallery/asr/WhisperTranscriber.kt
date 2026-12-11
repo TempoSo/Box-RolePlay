@@ -6,7 +6,9 @@ import android.util.Log
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.whisper.WhisperEngine
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -33,44 +35,48 @@ class WhisperTranscriber(private val context: Context) {
     language: String,
     onProgress: (Float) -> Unit = {},
   ): Result<String> = withContext(Dispatchers.Default) {
-    val motor =
-      try {
-        ensure(model)
-      } catch (e: Throwable) {
-        Log.e(TAG, "No se pudo cargar Whisper", e)
-        null
-      }
-    if (motor == null) {
-      return@withContext Result.failure(
-        IllegalStateException("No se pudo cargar el modelo Whisper. Descárgalo de nuevo en «Modelos».")
-      )
-    }
-    if (audio.samples.isEmpty()) {
-      return@withContext Result.failure(IllegalStateException("El audio está vacío."))
-    }
-
-    val ventanas = WhisperAudio.windows(audio.samples)
-    val texto = StringBuilder()
-    try {
-      ventanas.forEachIndexed { i, ventana ->
-        val idioma = SttModels.normalizeLanguage(language)
-        val parte = motor.transcribe(ventana, language = idioma).trim()
-        if (parte.isNotEmpty()) {
-          if (texto.isNotEmpty()) texto.append(' ')
-          texto.append(parte)
+    // El mutex cubre TODA la transcripción, no solo la carga: cambiar de modelo mientras un hilo
+    // nativo sigue calculando liberaba los pesos en uso (SIGSEGV en ggml_vec_dot_f16).
+    mutex.withLock {
+      val motor =
+        try {
+          ensureLocked(model)
+        } catch (e: Throwable) {
+          Log.e(TAG, "No se pudo cargar Whisper", e)
+          null
         }
-        onProgress((i + 1).toFloat() / ventanas.size)
+      if (motor == null) {
+        return@withLock Result.failure(
+          IllegalStateException("No se pudo cargar el modelo Whisper. Descárgalo de nuevo en «Modelos».")
+        )
       }
-    } catch (e: Throwable) {
-      Log.e(TAG, "Fallo al transcribir con Whisper", e)
-      return@withContext Result.failure(e)
-    }
+      if (audio.samples.isEmpty()) {
+        return@withLock Result.failure(IllegalStateException("El audio está vacío."))
+      }
 
-    val salida = texto.toString().trim()
-    if (salida.isEmpty()) {
-      Result.failure(IllegalStateException("No se entendió nada en el audio."))
-    } else {
-      Result.success(salida)
+      val ventanas = WhisperAudio.windows(audio.samples)
+      val texto = StringBuilder()
+      try {
+        ventanas.forEachIndexed { i, ventana ->
+          val idioma = SttModels.normalizeLanguage(language)
+          val parte = motor.transcribe(ventana, language = idioma).trim()
+          if (parte.isNotEmpty()) {
+            if (texto.isNotEmpty()) texto.append(' ')
+            texto.append(parte)
+          }
+          onProgress((i + 1).toFloat() / ventanas.size)
+        }
+      } catch (e: Throwable) {
+        Log.e(TAG, "Fallo al transcribir con Whisper", e)
+        return@withLock Result.failure(e)
+      }
+
+      val salida = texto.toString().trim()
+      if (salida.isEmpty()) {
+        Result.failure(IllegalStateException("No se entendió nada en el audio."))
+      } else {
+        Result.success(salida)
+      }
     }
   }
 
@@ -89,29 +95,46 @@ class WhisperTranscriber(private val context: Context) {
     return transcribe(model, audio, language, onProgress)
   }
 
-  private suspend fun ensure(model: Model): WhisperEngine? =
-    mutex.withLock {
-      val ruta = SttModels.path(context, model)
-      if (!ruta.isFile) return@withLock null
-      if (engine != null && key == ruta.absolutePath) return@withLock engine
+  /** Carga (o reutiliza) el motor. El llamante debe tener el mutex. */
+  private suspend fun ensureLocked(model: Model): WhisperEngine? {
+    val ruta = SttModels.path(context, model)
+    if (!ruta.isFile) return null
+    if (engine != null && key == ruta.absolutePath) return engine
 
-      engine?.let { runCatching { it.freeModel() } }
-      engine = null
-      key = null
+    engine?.let { runCatching { it.freeModel() } }
+    engine = null
+    key = null
 
-      val nuevo = WhisperEngine()
-      if (!nuevo.loadModel(ruta.absolutePath)) {
-        runCatching { nuevo.freeModel() }
-        return@withLock null
-      }
-      engine = nuevo
-      key = ruta.absolutePath
-      Log.i(TAG, "Whisper cargado desde ${File(ruta.absolutePath).name}")
-      nuevo
+    val nuevo = WhisperEngine()
+    if (!nuevo.loadModel(ruta.absolutePath)) {
+      runCatching { nuevo.freeModel() }
+      return null
     }
+    engine = nuevo
+    key = ruta.absolutePath
+    Log.i(TAG, "Whisper cargado desde ${File(ruta.absolutePath).name}")
+    return nuevo
+  }
 
-  /** Libera el motor. Se llama al salir de la pantalla para no dejar cientos de MB ocupados. */
+  /**
+   * Libera el motor. Si hay una transcripción en curso no se corta en seco: se espera a que termine
+   * y se libera en segundo plano, para no repetir el SIGSEGV de cambiar de modelo a mitad.
+   */
   fun close() {
+    if (mutex.tryLock()) {
+      try {
+        freeLocked()
+      } finally {
+        mutex.unlock()
+      }
+    } else {
+      CoroutineScope(Dispatchers.Default).launch {
+        mutex.withLock { freeLocked() }
+      }
+    }
+  }
+
+  private fun freeLocked() {
     engine?.let { runCatching { it.freeModel() } }
     engine = null
     key = null

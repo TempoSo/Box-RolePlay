@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Whisper: crash al cambiar de modelo (use-after-free)
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - `WhisperTranscriber` ahora mantiene el **mutex durante toda la transcripción**, no solo al cargar/elegir el modelo. Antes, cambiar de Whisper Small a Base/Tiny mientras un hilo nativo seguía calculando liberaba los pesos en uso; el SIGSEGV caía en `ggml_vec_dot_f16` (el log muestra `Model freed` y la carga del nuevo modelo justo antes del crash).
+  - `close()` ya no libera en seco: si hay una transcripción en curso, espera y libera en segundo plano.
+  - `WhisperTurnDictation` añade un **token por turno**: un worker viejo no entrega su resultado al turno nuevo ni marca el estado del turno actual.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTranscriber.kt`, `.../WhisperTurnDictation.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario cambió de Whisper Small a un modelo más pequeño porque cargaba lento y la app crasheó. No era el modelo tiny: era una condición de carrera al liberar el modelo anterior mientras se transcribía.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 468 pruebas, 0 fallos**).
+
 ### 2026-12-11 — Chat: modo conversación (pro) a pantalla completa
 
 - **Rama**: `desarrollo`.
