@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,30 +115,34 @@ fun SttSettingsSection(
     }
 
     if (engine == SttEngine.WHISPER) {
-      Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
-      Text(
-        "Solo se aplica a Whisper. Parakeet detecta el idioma solo entre los 25 que entiende.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SttModels.LANGUAGES.forEach { idioma ->
-          FilterChip(
-            selected = language == idioma.code,
-            onClick = {
-              language = idioma.code
-              SttModels.setLanguage(context, idioma.code)
-            },
-            label = { Text(idioma.label) },
-          )
+      val activeModel =
+        remember(activeName, whisperModels) {
+          whisperModels.firstOrNull { it.label == activeName }?.model
         }
+      val activeIsEnglish = activeModel?.let { WhisperCatalog.isEnglish(it) } == true
+
+      Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
+      if (activeIsEnglish) {
+        Text(
+          "«${activeModel?.name}» solo transcribe en inglés, así que aquí no hay idioma que " +
+            "elegir. Elige un modelo multilingüe si hablas otro idioma.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else {
+        WhisperLanguageSelector(
+          language = language,
+          onSelect = { codigo ->
+            language = codigo
+            SttModels.setLanguage(context, codigo)
+          },
+        )
       }
 
       WhisperModelsSection(
         models = whisperModels,
         activeName = activeName,
         statuses = statuses,
-        language = language,
         onActivate = { model ->
           SttModels.setWhisperModel(context, model)
           refresh++
@@ -147,9 +156,76 @@ fun SttSettingsSection(
 }
 
 /**
- * Lista agrupada de Whisper: una fila por familia y las variantes (f16/q8_0/q5_1/English) en una
- * hoja inferior. Así añadir cuantizaciones no alarga la pantalla y el modelo recomendado queda
- * siempre a la vista.
+ * Selector de idioma plegado: un chip con el idioma actual. Al tocarlo se despliega el buscador y
+ * la fila de chips; sin búsqueda se ven los idiomas habituales y con búsqueda los 99 de Whisper.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhisperLanguageSelector(language: String, onSelect: (String) -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  var query by remember { mutableStateOf("") }
+  val idiomas = remember(query) { SttModels.searchLanguages(query) }
+
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FilterChip(
+      selected = open,
+      onClick = { open = !open },
+      label = { Text("Idioma: ${SttModels.labelOf(language)}") },
+      trailingIcon = {
+        Icon(
+          if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+          contentDescription = if (open) "Ocultar idiomas" else "Elegir idioma",
+        )
+      },
+    )
+    if (open) {
+      OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        singleLine = true,
+        label = { Text("Buscar idioma") },
+        placeholder = { Text("finés, portugués, pt…") },
+        modifier = Modifier.fillMaxWidth(),
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        idiomas.forEach { idioma ->
+          FilterChip(
+            selected = language == idioma.code,
+            onClick = { onSelect(idioma.code) },
+            label = { Text(idioma.label) },
+          )
+        }
+      }
+      if (query.isBlank()) {
+        Text(
+          "Faltan idiomas (finés, húngaro, vietnamita…): escríbelo en el buscador para ver si está.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      } else if (idiomas.isEmpty()) {
+        Text(
+          "Ningún idioma coincide con «$query».",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
+    } else {
+      Text(
+        "Automático lo detecta solo; fijarlo es más rápido y más fiable en frases cortas.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+/**
+ * Lista agrupada de Whisper en dos pestañas: «Multilingüe» (familias con sus cuantizaciones) e
+ * «Inglés» (las versiones `.en`). Dentro de cada pestaña, una fila por familia y las variantes en
+ * una hoja inferior: así las cuantizaciones no alargan la pantalla y el recomendado queda a la vista.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,16 +233,20 @@ private fun WhisperModelsSection(
   models: List<SttWhisperModel>,
   activeName: String?,
   statuses: Map<String, ModelDownloadStatus>,
-  language: String,
   onActivate: (Model) -> Unit,
   onDownload: (Model) -> Unit,
 ) {
   val context = LocalContext.current
-  var showEnglish by remember(language) { mutableStateOf(language == "en") }
+  val activeIsEnglish =
+    remember(activeName, models) {
+      models.firstOrNull { it.label == activeName }?.let { WhisperCatalog.isEnglish(it.model) } ==
+        true
+    }
+  var englishTab by remember { mutableStateOf(activeIsEnglish || SttModels.whisperTab(context)) }
   var sheetFamily by remember { mutableStateOf<String?>(null) }
   val visible =
-    remember(models, showEnglish) {
-      models.filter { showEnglish || !WhisperCatalog.isEnglish(it.model) }
+    remember(models, englishTab) {
+      models.filter { WhisperCatalog.isEnglish(it.model) == englishTab }
     }
   val families =
     remember(visible) {
@@ -183,23 +263,25 @@ private fun WhisperModelsSection(
       (info.totalMem / (1024L * 1024L * 1024L)).toInt().coerceAtLeast(1)
     }
   val recommended =
-    remember(models, ramGb) {
-      WhisperCatalog.recommendedFor(ramGb, models.map { it.model })
+    remember(models, ramGb, englishTab) {
+      WhisperCatalog.recommendedFor(ramGb, models.map { it.model }, englishTab)
         ?.let { rec -> models.firstOrNull { it.model.name == rec.name } }
     }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        "Modelos Whisper",
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.weight(1f),
-      )
-      FilterChip(
-        selected = showEnglish,
-        onClick = { showEnglish = !showEnglish },
-        label = { Text("Inglés") },
-      )
+    Text("Modelos Whisper", style = MaterialTheme.typography.titleSmall)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf(false to "Multilingüe", true to "Inglés").forEach { (english, etiqueta) ->
+        FilterChip(
+          selected = englishTab == english,
+          onClick = {
+            englishTab = english
+            SttModels.setWhisperTab(context, english)
+          },
+          label = { Text(etiqueta) },
+          modifier = Modifier.weight(1f),
+        )
+      }
     }
     recommended?.let { rec ->
       RecommendedWhisperCard(
@@ -238,15 +320,26 @@ private fun WhisperModelsSection(
     }
     if (visible.isEmpty()) {
       Text(
-        "No hay modelos visibles. Activa «Inglés» si quieres las variantes solo para inglés.",
+        if (englishTab) {
+          "No hay modelos solo para inglés. Turbo y Large v3 son únicamente multilingües."
+        } else {
+          "No hay modelos multilingües disponibles."
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    if (models.none { it.installed }) {
+    if (englishTab) {
       Text(
-        "Sin un Whisper instalado, el motor Whisper no funciona. Los modelos son multilingües " +
-          "salvo los «English».",
+        "Estos modelos solo entienden inglés: son algo más precisos y rápidos en inglés, pero no " +
+          "sirven para español. Turbo y Large v3 no tienen versión inglesa.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    } else if (models.none { it.installed }) {
+      Text(
+        "Sin un Whisper instalado, el motor Whisper no funciona. Todos los modelos de esta " +
+          "pestaña son multilingües (detectan o aceptan el idioma que elijas).",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -263,9 +356,18 @@ private fun WhisperModelsSection(
           .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Text(family, style = MaterialTheme.typography.titleLarge)
         Text(
-          "q8_0 es el mejor equilibrio calidad/tamaño; q5_1 es la más ligera; f16 es la referencia.",
+          if (englishTab) "$family · English" else family,
+          style = MaterialTheme.typography.titleLarge,
+        )
+        Text(
+          if (englishTab) {
+            "Solo inglés. q8_0 es el mejor equilibrio calidad/tamaño; q5_0/q5_1 es la más ligera; " +
+              "f16 es la referencia."
+          } else {
+            "q8_0 es el mejor equilibrio calidad/tamaño; q5_1/q5_0 es la más ligera; f16 es la " +
+              "referencia."
+          },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -287,7 +389,11 @@ private fun WhisperModelsSection(
               )
               Column(Modifier.weight(1f)) {
                 Text(
-                  WhisperCatalog.variantOf(item.model),
+                  if (englishTab) {
+                    "English ${WhisperCatalog.variantOf(item.model)}"
+                  } else {
+                    WhisperCatalog.variantOf(item.model)
+                  },
                   style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(

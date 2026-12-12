@@ -425,7 +425,7 @@ private fun FileTranscriptionTab(
         usaParakeet && modeloParakeet != null ->
           "Modelo: ${modeloParakeet.label} · detecta el idioma solo"
         !usaParakeet && modeloWhisper != null ->
-          "Modelo: ${modeloWhisper.name} · idioma: ${SttModels.language(context)}"
+          "Modelo: ${modeloWhisper.name} · idioma: ${SttModels.labelOf(SttModels.language(context))}"
         usaParakeet -> "Sin modelo Parakeet instalado."
         else -> "Sin modelo Whisper instalado."
       },

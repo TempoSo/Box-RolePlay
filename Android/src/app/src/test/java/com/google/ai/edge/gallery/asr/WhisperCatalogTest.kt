@@ -48,6 +48,47 @@ class WhisperCatalogTest {
   }
 
   @Test
+  fun inglesTieneLasMismasCuantizaciones() {
+    val archivos = WhisperCatalog.models.map { it.downloadFileName }.toSet()
+    listOf(
+      "ggml-tiny.en-q8_0.bin",
+      "ggml-tiny.en-q5_1.bin",
+      "ggml-base.en-q8_0.bin",
+      "ggml-base.en-q5_1.bin",
+      "ggml-small.en-q8_0.bin",
+      "ggml-small.en-q5_1.bin",
+      "ggml-medium.en-q8_0.bin",
+      "ggml-medium.en-q5_0.bin",
+    ).forEach { assertTrue(it, it in archivos) }
+
+    val english = WhisperCatalog.models.first { it.downloadFileName == "ggml-small.en-q8_0.bin" }
+    assertTrue(WhisperCatalog.isEnglish(english))
+    assertEquals("Small", WhisperCatalog.familyOf(english))
+    assertEquals("q8_0", WhisperCatalog.variantOf(english))
+    assertEquals("Calidad", WhisperCatalog.qualityLabel(english))
+
+    val multilingue = WhisperCatalog.models.first { it.downloadFileName == "ggml-small.bin" }
+    assertTrue(!WhisperCatalog.isEnglish(multilingue))
+    assertEquals("f16", WhisperCatalog.variantOf(multilingue))
+  }
+
+  @Test
+  fun recomendadoSoloIngles() {
+    assertEquals(
+      "Whisper Base (English · q5_1)",
+      WhisperCatalog.recommendedFor(4, WhisperCatalog.models, english = true)?.name,
+    )
+    assertEquals(
+      "Whisper Small (English · q8_0)",
+      WhisperCatalog.recommendedFor(12, WhisperCatalog.models, english = true)?.name,
+    )
+    assertEquals(
+      "Whisper Medium (English · q8_0)",
+      WhisperCatalog.recommendedFor(16, WhisperCatalog.models, english = true)?.name,
+    )
+  }
+
+  @Test
   fun recomendadoSegunRamYsinIngles() {
     assertEquals(
       "Whisper Base (q5_1)",

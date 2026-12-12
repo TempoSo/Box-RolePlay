@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Whisper: pestañas Multilingüe/Inglés, 12 variantes `.en` y selector de idioma plegado
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - La lista de modelos deja de tener el filtro «Inglés» arriba y pasa a **dos pestañas a lo ancho**: **Multilingüe** (por defecto) e **Inglés**. Cada pestaña tiene su propia tarjeta de recomendado según RAM y sus familias con la hoja de variantes.
+  - En la pestaña **Inglés** solo aparecen Tiny, Base, Small y Medium (Turbo y Large v3 son únicamente multilingües) con **English f16, English q8_0 y English q5_1** (q5_0 en Medium): 12 entradas nuevas con el tamaño real del repositorio.
+  - `variantOf()` ya no devuelve «English»: devuelve la cuantización real (`f16`/`q8_0`/`q5_1`/`q5_0`) y `isEnglish()` mira el nombre del archivo. Así la hoja muestra «English q8_0 · Calidad» sin filas repetidas.
+  - `recommendedFor(ramGb, models, english)` recomienda dentro de la pestaña activa.
+  - **Idioma de Whisper plegado**: un solo chip «Idioma: Automático» que al tocarlo abre un buscador y la fila de idiomas. Sin búsqueda se ven 20 idiomas curados y un aviso de que faltan otros; con búsqueda se filtran los **99 idiomas de Whisper** por nombre en español o código (`pt`, `fines` sin tilde). El idioma elegido se recuerda entre sesiones.
+  - Con un modelo `English` activo el selector desaparece y se avisa de que solo transcribe en inglés; al volver a un multilingüe reaparece con el idioma guardado. La pestaña elegida también se recuerda.
+  - «Voz a texto» (Archivo) muestra el nombre del idioma («Español») en vez del código (`es`).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperCatalog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SttModels.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/WhisperCatalogTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/SttModelsTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quería las variantes de inglés sin un filtro que ensuciaba la cabecera y un selector de idioma que no ocupara media pantalla; además faltaban los cuants de las versiones `.en`.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 476 pruebas, 0 fallos**). APK release arm64 **542.604.105 B**, MD5 `6dccd8bf8870f1e2ff8b20c0fd7d0df6`, sin `testOnly`, en https://gofile.io/d/oPky7WTc.
+
 ### 2026-12-11 — Whisper: q8_0 también en Medium y Turbo
 
 - **Rama**: `desarrollo`.

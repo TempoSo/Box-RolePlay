@@ -22,6 +22,18 @@ object WhisperCatalog {
         size = 77_704_715L,
       ),
       whisper(
+        name = "Whisper Tiny (English · q8_0)",
+        file = "ggml-tiny.en-q8_0.bin",
+        description = "Tiny en inglés casi sin pérdida (~42 MB): rapidísimo.",
+        size = 43_550_795L,
+      ),
+      whisper(
+        name = "Whisper Tiny (English · q5_1)",
+        file = "ggml-tiny.en-q5_1.bin",
+        description = "Tiny en inglés comprimido (~31 MB): el más ligero del catálogo.",
+        size = 32_166_155L,
+      ),
+      whisper(
         name = "Whisper Tiny",
         file = "ggml-tiny.bin",
         description = "Rápido y multilingüe (~74 MB).",
@@ -44,6 +56,18 @@ object WhisperCatalog {
         file = "ggml-base.en.bin",
         description = "Mejor precisión, solo inglés (~141 MB).",
         size = 147_964_211L,
+      ),
+      whisper(
+        name = "Whisper Base (English · q8_0)",
+        file = "ggml-base.en-q8_0.bin",
+        description = "Base en inglés casi sin pérdida (~78 MB).",
+        size = 81_781_811L,
+      ),
+      whisper(
+        name = "Whisper Base (English · q5_1)",
+        file = "ggml-base.en-q5_1.bin",
+        description = "Base en inglés comprimido (~57 MB).",
+        size = 59_721_011L,
       ),
       whisper(
         name = "Whisper Base",
@@ -70,6 +94,18 @@ object WhisperCatalog {
         size = 487_614_201L,
       ),
       whisper(
+        name = "Whisper Small (English · q8_0)",
+        file = "ggml-small.en-q8_0.bin",
+        description = "Small en inglés casi sin pérdida (~252 MB): mucha precisión en inglés.",
+        size = 264_477_561L,
+      ),
+      whisper(
+        name = "Whisper Small (English · q5_1)",
+        file = "ggml-small.en-q5_1.bin",
+        description = "Small en inglés comprimido (~181 MB).",
+        size = 190_098_681L,
+      ),
+      whisper(
         name = "Whisper Small",
         file = "ggml-small.bin",
         description = "Alta precisión, multilingüe (~465 MB).",
@@ -92,6 +128,24 @@ object WhisperCatalog {
         file = "ggml-medium.bin",
         description = "Muy buena precisión, multilingüe (~1,43 GB). En CPU tarda.",
         size = 1_533_763_059L,
+      ),
+      whisper(
+        name = "Whisper Medium (English)",
+        file = "ggml-medium.en.bin",
+        description = "Muy buena precisión, solo inglés (~1,43 GB). En CPU tarda.",
+        size = 1_533_774_781L,
+      ),
+      whisper(
+        name = "Whisper Medium (English · q8_0)",
+        file = "ggml-medium.en-q8_0.bin",
+        description = "Medium en inglés casi sin pérdida (~785 MB).",
+        size = 823_382_461L,
+      ),
+      whisper(
+        name = "Whisper Medium (English · q5_0)",
+        file = "ggml-medium.en-q5_0.bin",
+        description = "Medium en inglés comprimido (~514 MB).",
+        size = 539_225_533L,
       ),
       whisper(
         name = "Whisper Medium (q8_0)",
@@ -145,12 +199,10 @@ object WhisperCatalog {
     }
   }
 
-  /** Variante de una familia: f16, q8_0, q5_1, q5_0 o English. */
+  /** Variante de una familia según su cuantización: f16, q8_0, q5_1 o q5_0. */
   fun variantOf(model: Model): String {
     val f = model.downloadFileName.lowercase()
-    val name = model.name.lowercase()
     return when {
-      ".en." in f || "english" in name -> "English"
       "q8_0" in f -> "q8_0"
       "q5_1" in f -> "q5_1"
       "q5_0" in f -> "q5_0"
@@ -158,14 +210,17 @@ object WhisperCatalog {
     }
   }
 
-  fun isEnglish(model: Model): Boolean = variantOf(model) == "English"
+  /** Modelos entrenados solo en inglés (`*.en*`): no transcriben otros idiomas. */
+  fun isEnglish(model: Model): Boolean =
+    ".en." in model.downloadFileName.lowercase() ||
+      ".en-" in model.downloadFileName.lowercase() ||
+      "english" in model.name.lowercase()
 
   /** Etiqueta corta de calidad para la interfaz. */
   fun qualityLabel(model: Model): String =
     when (variantOf(model)) {
       "q5_1", "q5_0" -> "Rápido"
       "q8_0" -> "Calidad"
-      "English" -> "Solo inglés"
       else -> "Máxima"
     }
 
@@ -181,11 +236,11 @@ object WhisperCatalog {
     }
 
   /**
-   * Modelo recomendado según RAM y sin variantes de solo inglés. Si no hay coincidencia exacta,
-   * cae a la variante disponible más cercana de la misma familia.
+   * Modelo recomendado según RAM dentro del grupo pedido: multilingüe o solo inglés. Si no hay
+   * coincidencia exacta, cae a la variante disponible más cercana de la misma familia.
    */
-  fun recommendedFor(ramGb: Int, models: List<Model>): Model? {
-    val candidates = models.filterNot { isEnglish(it) }
+  fun recommendedFor(ramGb: Int, models: List<Model>, english: Boolean = false): Model? {
+    val candidates = models.filter { isEnglish(it) == english }
     if (candidates.isEmpty()) return null
     fun pick(family: String, variant: String): Model? =
       candidates.firstOrNull { familyOf(it) == family && variantOf(it) == variant }

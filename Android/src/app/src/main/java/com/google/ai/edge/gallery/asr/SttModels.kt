@@ -43,21 +43,151 @@ object SttModels {
   private const val PREFS = "stt_models"
   private const val KEY_ENGINE = "dictation_engine"
   private const val KEY_LANGUAGE = "language"
+  private const val KEY_TAB = "whisper_tab"
   private const val KEY_WHISPER_NAME = "whisper_model_name"
   private const val KEY_WHISPER_FILE = "whisper_model_file"
 
   /** Versión con la que se descargan los Whisper de la tarea (siempre «main»). */
   private const val WHISPER_VERSION = "main"
 
+  /**
+   * Todos los idiomas que entiende Whisper (código ISO + nombre en español). Se usan en el
+   * buscador del selector; [CURATED] es lo que se muestra sin buscar.
+   */
   val LANGUAGES =
     listOf(
-      SttLanguage("auto", "Detectar idioma"),
-      SttLanguage("es", "Español"),
+      SttLanguage("auto", "Automático"),
+      SttLanguage("af", "Afrikáans"),
+      SttLanguage("am", "Amárico"),
+      SttLanguage("ar", "Árabe"),
+      SttLanguage("as", "Asamés"),
+      SttLanguage("az", "Azerí"),
+      SttLanguage("ba", "Baskir"),
+      SttLanguage("be", "Bielorruso"),
+      SttLanguage("bg", "Búlgaro"),
+      SttLanguage("bn", "Bengalí"),
+      SttLanguage("bo", "Tibetano"),
+      SttLanguage("br", "Bretón"),
+      SttLanguage("bs", "Bosnio"),
+      SttLanguage("ca", "Catalán"),
+      SttLanguage("cs", "Checo"),
+      SttLanguage("cy", "Galés"),
+      SttLanguage("da", "Danés"),
+      SttLanguage("de", "Alemán"),
+      SttLanguage("el", "Griego"),
       SttLanguage("en", "Inglés"),
+      SttLanguage("es", "Español"),
+      SttLanguage("et", "Estonio"),
+      SttLanguage("eu", "Vasco"),
+      SttLanguage("fa", "Persa"),
+      SttLanguage("fi", "Finés"),
+      SttLanguage("fo", "Feroés"),
+      SttLanguage("fr", "Francés"),
+      SttLanguage("gl", "Gallego"),
+      SttLanguage("gu", "Guyaratí"),
+      SttLanguage("ha", "Hausa"),
+      SttLanguage("haw", "Hawaiano"),
+      SttLanguage("he", "Hebreo"),
+      SttLanguage("hi", "Hindi"),
+      SttLanguage("hr", "Croata"),
+      SttLanguage("ht", "Criollo haitiano"),
+      SttLanguage("hu", "Húngaro"),
+      SttLanguage("hy", "Armenio"),
+      SttLanguage("id", "Indonesio"),
+      SttLanguage("is", "Islandés"),
+      SttLanguage("it", "Italiano"),
+      SttLanguage("ja", "Japonés"),
+      SttLanguage("jw", "Javanés"),
+      SttLanguage("ka", "Georgiano"),
+      SttLanguage("kk", "Kazajo"),
+      SttLanguage("km", "Jemer"),
+      SttLanguage("kn", "Kannada"),
+      SttLanguage("ko", "Coreano"),
+      SttLanguage("la", "Latín"),
+      SttLanguage("lb", "Luxemburgués"),
+      SttLanguage("ln", "Lingala"),
+      SttLanguage("lo", "Laosiano"),
+      SttLanguage("lt", "Lituano"),
+      SttLanguage("lv", "Letón"),
+      SttLanguage("mg", "Malgache"),
+      SttLanguage("mi", "Maorí"),
+      SttLanguage("mk", "Macedonio"),
+      SttLanguage("ml", "Malayalam"),
+      SttLanguage("mn", "Mongol"),
+      SttLanguage("mr", "Maratí"),
+      SttLanguage("ms", "Malayo"),
+      SttLanguage("mt", "Maltés"),
+      SttLanguage("my", "Birmano"),
+      SttLanguage("ne", "Nepalí"),
+      SttLanguage("nl", "Neerlandés"),
+      SttLanguage("nn", "Noruego nynorsk"),
+      SttLanguage("no", "Noruego"),
+      SttLanguage("oc", "Occitano"),
+      SttLanguage("pa", "Panyabí"),
+      SttLanguage("pl", "Polaco"),
+      SttLanguage("ps", "Pastún"),
+      SttLanguage("pt", "Portugués"),
+      SttLanguage("ro", "Rumano"),
+      SttLanguage("ru", "Ruso"),
+      SttLanguage("sa", "Sánscrito"),
+      SttLanguage("sd", "Sindhi"),
+      SttLanguage("si", "Cingalés"),
+      SttLanguage("sk", "Eslovaco"),
+      SttLanguage("sl", "Esloveno"),
+      SttLanguage("sn", "Shona"),
+      SttLanguage("so", "Somalí"),
+      SttLanguage("sq", "Albanés"),
+      SttLanguage("sr", "Serbio"),
+      SttLanguage("su", "Sudanés"),
+      SttLanguage("sv", "Sueco"),
+      SttLanguage("sw", "Suajili"),
+      SttLanguage("ta", "Tamil"),
+      SttLanguage("te", "Telugu"),
+      SttLanguage("tg", "Tayiko"),
+      SttLanguage("th", "Tailandés"),
+      SttLanguage("tk", "Turcomano"),
+      SttLanguage("tl", "Tagalo"),
+      SttLanguage("tr", "Turco"),
+      SttLanguage("tt", "Tártaro"),
+      SttLanguage("uk", "Ucraniano"),
+      SttLanguage("ur", "Urdu"),
+      SttLanguage("uz", "Uzbeko"),
+      SttLanguage("vi", "Vietnamita"),
+      SttLanguage("yi", "Yidis"),
+      SttLanguage("yo", "Yoruba"),
+      SttLanguage("yue", "Cantonés"),
+      SttLanguage("zh", "Chino"),
     )
+
+  /** Idiomas que se ofrecen sin escribir nada en el buscador. */
+  private val CURATED_CODES =
+    listOf(
+      "auto", "es", "en", "pt", "fr", "de", "it", "ca", "gl", "nl",
+      "sv", "pl", "ru", "uk", "tr", "ar", "hi", "ja", "zh", "ko",
+    )
+
+  val CURATED: List<SttLanguage> =
+    CURATED_CODES.mapNotNull { code -> LANGUAGES.firstOrNull { it.code == code } }
 
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  /** Quita tildes y mayúsculas para buscar «fines» y encontrar «Finés». */
+  private fun plain(text: String): String =
+    java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
+      .replace("\\p{Mn}+".toRegex(), "")
+
+  /**
+   * Idiomas que coinciden con [query] por nombre o código. Sin texto devuelve la lista curada;
+   * con texto busca en los 99 idiomas de Whisper (así aparecen los que no están a la vista).
+   */
+  fun searchLanguages(query: String): List<SttLanguage> {
+    val q = plain(query)
+    if (q.isEmpty()) return CURATED
+    return LANGUAGES.filter { idioma ->
+      idioma.code != "auto" && (q in plain(idioma.label) || idioma.code.startsWith(q))
+    }
+  }
 
   fun engine(context: Context): SttEngine {
     val guardado = prefs(context).getString(KEY_ENGINE, null)
@@ -74,11 +204,22 @@ object SttModels {
     return LANGUAGES.firstOrNull { it.code == limpio }?.code ?: "auto"
   }
 
+  /** Nombre visible de un idioma («Español» en vez de «es»). */
+  fun labelOf(code: String?): String =
+    LANGUAGES.firstOrNull { it.code == normalizeLanguage(code) }?.label ?: "Automático"
+
   fun language(context: Context): String =
     normalizeLanguage(prefs(context).getString(KEY_LANGUAGE, null))
 
   fun setLanguage(context: Context, code: String) {
     prefs(context).edit().putString(KEY_LANGUAGE, normalizeLanguage(code)).apply()
+  }
+
+  /** Pestaña recordada de modelos: `true` si estaba en «Inglés». */
+  fun whisperTab(context: Context): Boolean = prefs(context).getString(KEY_TAB, null) == "en"
+
+  fun setWhisperTab(context: Context, english: Boolean) {
+    prefs(context).edit().putString(KEY_TAB, if (english) "en" else "multi").apply()
   }
 
   /**
