@@ -36,9 +36,52 @@ class SpeechStreamerTest {
 
     @Test fun startsAfterAFewWordsWhenThereIsNoPunctuation() {
         val s = SpeechStreamer(SpeechScope.ALL)
-        val out = s.push("Hola un gusto ayudarte en esto")
+        val out = s.push("Hola un gusto ayudarte en esto con lo que sea y más")
         assertTrue(out.isNotEmpty())
         assertEquals("Hola un gusto ayudarte en", out.first())
+    }
+
+    @Test fun firstChunkWaitsForTheCommaInsteadOfCuttingAtFiveWords() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        // Cinco palabras sin coma: antes el corte de emergencia disparaba aquí y partía la cláusula.
+        assertTrue(s.push("El amor es un vínculo").isEmpty())
+        assertEquals(
+            listOf("El amor es un vínculo profundo de afecto,"),
+            s.push("El amor es un vínculo profundo de afecto,"),
+        )
+    }
+
+    @Test fun aSentenceUpToSixteenWordsIsNotSplit() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        val antes = "Hola, un gusto, "
+        s.push(antes)
+        val frase = "también puede designar a la persona amada o al esmero puesto en una obra"
+        // 14 palabras sin punto: antes se partía en 12 + 2 por el máximo viejo.
+        assertTrue(s.push(antes + frase).isEmpty())
+        assertEquals(listOf("$frase."), s.push("$antes$frase."))
+    }
+
+    @Test fun exampleChunksByClausesAndNotByWordCount() {
+        val texto =
+            "El amor es un vínculo profundo de afecto, inclinación o entrega hacia alguien o algo, " +
+                "que combina emociones, cuidado, respeto y, a menudo, una decisión sostenida en el " +
+                "tiempo. Según el Diccionario de la lengua española de la RAE, también puede " +
+                "designar a la persona amada o al esmero puesto en una obra."
+        val s = SpeechStreamer(SpeechScope.ALL)
+        val out = mutableListOf<String>()
+        for (i in 1..texto.length) out += s.push(texto.substring(0, i))
+        out += s.finish(texto)
+        assertEquals(
+            listOf(
+                "El amor es un vínculo profundo de afecto,",
+                "inclinación o entrega hacia alguien o algo,",
+                "que combina emociones, cuidado, respeto y,",
+                "a menudo, una decisión sostenida en el tiempo.",
+                "Según el Diccionario de la lengua española de la RAE,",
+                "también puede designar a la persona amada o al esmero puesto en una obra.",
+            ),
+            out,
+        )
     }
 
     @Test fun shortTextWithoutPunctuationWaits() {

@@ -4,10 +4,13 @@ package com.google.ai.edge.gallery.data.characters
  * Parte un mensaje que todavía se está generando en trozos listos para la voz.
  *
  * La primera entrega es corta para que el TTS empiece cuanto antes: primera cláusula (coma, dos
- * puntos o punto y coma) o, si no hay, unas pocas palabras. Después entrega frases completas; si el
- * modelo escribe un párrafo sin puntuación, corta por cláusulas o por un máximo de palabras para no
- * quedarse esperando al final. Ya no retiene la última frase completa: si hay un punto, se puede
- * decir. Solo se guarda la cola que aún no ha terminado.
+ * puntos o punto y coma) o, si no hay, unas pocas palabras. La primera cláusula se espera hasta
+ * [FIRST_COMMA_WORDS] palabras para no partirla a la mitad («El amor es un vínculo | profundo de
+ * afecto,» suena mal); si no llega ninguna coma, se arranca igualmente a [FIRST_MAX_WORDS] palabras
+ * para no quedarse esperando. Después entrega frases completas; si el modelo escribe un párrafo sin
+ * puntuación, corta por cláusulas o por un máximo de palabras para no quedarse esperando al final.
+ * Ya no retiene la última frase completa: si hay un punto, se puede decir. Solo se guarda la cola
+ * que aún no ha terminado.
  *
  * Lógica pura y determinista.
  */
@@ -49,11 +52,15 @@ class SpeechStreamer(private val scope: SpeechScope) {
         val sentence = text.indexOfLast { it == '.' || it == '!' || it == '?' || it == '…' || it == '\n' }
         if (sentence >= 0) return sentence + 1
 
-        val minWords = if (first) MIN_FIRST_WORDS else MIN_NEXT_WORDS
-        clauseCut(text, minWords)?.let { return it }
+        clauseCut(text, if (first) MIN_FIRST_WORDS else MIN_NEXT_WORDS)?.let { return it }
 
-        val maxWords = if (first) FIRST_MAX_WORDS else MAX_NEXT_WORDS
-        return if (countWords(text) >= maxWords) afterWords(text, maxWords) else 0
+        // Sin cláusula todavía: el primer trozo espera a la primera coma hasta FIRST_COMMA_WORDS
+        // palabras (cortar a 5 partía la cláusula de apertura por la mitad); si no aparece, se
+        // arranca a FIRST_MAX_WORDS para no dejar al TTS mudo. Los siguientes trozos esperan al
+        // máximo de palabras, que ya es holgado.
+        val umbral = if (first) FIRST_COMMA_WORDS else MAX_NEXT_WORDS
+        if (countWords(text) < umbral) return 0
+        return afterWords(text, if (first) FIRST_MAX_WORDS else MAX_NEXT_WORDS)
     }
 
     /** Primer separador de cláusula que deje al menos [minWords] palabras delante. */
@@ -87,7 +94,9 @@ class SpeechStreamer(private val scope: SpeechScope) {
     private companion object {
         const val MIN_FIRST_WORDS = 2
         const val FIRST_MAX_WORDS = 5
+        /** Palabras que se espera la primera coma antes de arrancar sin ella. */
+        const val FIRST_COMMA_WORDS = 10
         const val MIN_NEXT_WORDS = 6
-        const val MAX_NEXT_WORDS = 12
+        const val MAX_NEXT_WORDS = 16
     }
 }

@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — TTS: primer trozo en la coma y máximo de 16 palabras
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - El primer trozo de voz ya no se corta a las 5 palabras: **espera a la primera coma hasta 10 palabras** y, si no llega ninguna, arranca a las 5. Así «El amor es un vínculo | profundo de afecto,» deja de partirse.
+  - `MAX_NEXT_WORDS` sube de 12 a 16: una frase de 14 palabras con punto final ya no se parte en 12 + 2 («…puesto en | una obra.»). El punto suele llegar 1-2 palabras después del límite.
+  - El mínimo de 6 palabras para las comas siguientes se queda igual: es lo que agrupa las listas cortas («emociones, cuidado, respeto y,» en un solo trozo).
+  - El ejemplo de 53 palabras pasa de 7 trozos (5/10/6/8/10/12/2) a **6 trozos (8/7/6/8/10/14)**, sin fragmentos de dos palabras.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: la primera cláusula salía partida por el corte de emergencia y la última frase se partía antes del punto; las comas son la frontera natural para el TTS en vivo.
+- **Coste**: el primer audio espera 3 palabras más de generación (~0,2-0,3 s). En texto sin comas el primer trozo sale al llegar a 10 palabras en vez de 5, pero el troceado es el mismo (5 + resto).
+- **Verificación**: `:app:testDebugUnitTest` en verde (**71 suites, 479 pruebas, 0 fallos**), incluida una prueba con el ejemplo completo carácter a carácter. APK release arm64 **542.604.105 B**, MD5 `6bbc18ae958a997cf228fe25bcd9384d`, sin `testOnly`, en https://gofile.io/d/o3utKKoK.
+
 ### 2026-12-11 — Whisper: pestañas Multilingüe/Inglés, 12 variantes `.en` y selector de idioma plegado
 
 - **Rama**: `desarrollo`.
