@@ -30,6 +30,28 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
       AsrModels.active(context, AsrModelKind.STREAMING)?.complete == true
 
   /**
+   * Carga el modelo en segundo plano (sin micrófono) para que el primer dictado no espere.
+   * Los avisos de carga llegan en el hilo principal.
+   */
+  fun precargar(onStatus: (String) -> Unit = {}) {
+    if (!disponible()) return
+    val model = AsrModels.active(context, AsrModelKind.STREAMING) ?: return
+    if (engine != null && modelId != model.id) {
+      engine?.release()
+      engine = null
+    }
+    val motor =
+      engine ?: SherpaStreamingDictation(context, model).also {
+        engine = it
+        modelId = model.id
+      }
+    motor.precargar(
+      onStatus = { main.post { onStatus(it) } },
+      onError = { main.post { onStatus(it) } },
+    )
+  }
+
+  /**
    * Empieza a escuchar con el modelo local. Devuelve false si no se puede (sin modelo o sin
    * librería) para que el llamante use el reconocimiento del sistema.
    */

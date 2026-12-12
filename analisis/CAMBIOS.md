@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-11 — Modo llamada: precarga de ASR y TTS, y latencia del turno en el log
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Precarga del dictado**: al abrir el chat se precarga el motor activo, no solo Whisper. Kroko (`SherpaStreamingDictation`) y Parakeet (`SherpaOfflineDictation`) cargan en un hilo aparte sin abrir el micrófono, así el primer turno no paga la carga (Parakeet son ~650 MB). La carga está protegida con un cerrojo: si el dictado empieza durante la precarga, espera en vez de cargar dos veces; `release()` no suelta el modelo a mitad de carga.
+  - **Precarga del motor de voz**: `TtsManager.precalentar()` carga Kokoro/Supertonic/Pocket con la voz actual al abrir el modo pro o activar el altavoz. La selección del motor se extrajo a `engineFor()` (la usan tanto la precarga como `launchJob`). En modo llamada el motor ya no se descarga por inactividad; al cerrar la llamada se libera a los 2 min.
+  - **Latencia en el log** (`AGLlamaPerf`): nuevo `VoiceLatency` con «voz→envío X ms» y «voz→primer audio X ms» por turno, más «Motor de voz precargado en X ms». Sirve para comparar precargas y el futuro cierre de turno a ~650 ms.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/VoiceLatency.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaStreamingDictation.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineDictation.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrDictationViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineDictationViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/VoiceProOverlay.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el primer turno de una llamada pagaba la carga del ASR (2-5 s con Parakeet) y el primer audio pagaba la del TTS (0,5-3 s).
+- **Riesgo**: el ASR precargado retiene su RAM mientras el chat está abierto (149 MB Kroko, ~650 MB Parakeet); solo se precarga el motor elegido y se libera al cerrar el chat. Si se sale con la precarga a medias, se conserva el modelo en vez de liberarlo (mejor memoria ocupada que un fallo nativo).
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**71 suites, 479 pruebas, 0 fallos**). APK release arm64 **542.604.105 B**, MD5 `a23f55abfc1623bc94bedbb378d0ccf1`, sin `testOnly`, en https://gofile.io/d/PA0qA2R3.
+
 ### 2026-12-11 — TTS: primer trozo en la coma y máximo de 16 palabras
 
 - **Rama**: `desarrollo`.

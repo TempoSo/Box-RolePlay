@@ -31,6 +31,28 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
       AsrModels.active(context, AsrModelKind.OFFLINE)?.complete == true
 
   /**
+   * Carga Parakeet en segundo plano (sin micrófono): son ~650 MB y el primer turno los pagaba.
+   * Los avisos de carga llegan en el hilo principal.
+   */
+  fun precargar(onStatus: (String) -> Unit = {}) {
+    if (!disponible()) return
+    val model = AsrModels.active(context, AsrModelKind.OFFLINE) ?: return
+    if (engine != null && modelId != model.id) {
+      engine?.release()
+      engine = null
+    }
+    val motor =
+      engine ?: SherpaOfflineDictation(context, model).also {
+        engine = it
+        modelId = model.id
+      }
+    motor.precargar(
+      onStatus = { main.post { onStatus(it) } },
+      onError = { main.post { onStatus(it) } },
+    )
+  }
+
+  /**
    * Empieza un turno. Devuelve false si no hay modelo; en ese caso el llamante puede caer al
    * reconocimiento del sistema.
    */

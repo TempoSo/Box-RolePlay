@@ -32,6 +32,7 @@ import com.google.ai.edge.gallery.asr.AsrDictationViewModel
 import com.google.ai.edge.gallery.asr.SherpaOfflineDictationViewModel
 import com.google.ai.edge.gallery.asr.SttEngine
 import com.google.ai.edge.gallery.asr.SttModels
+import com.google.ai.edge.gallery.asr.VoiceLatency
 import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.ui.common.textandvoiceinput.HoldToDictateViewModel
@@ -96,10 +97,13 @@ fun HandsFreeButton(
 
   fun entregar(texto: String) {
     if (autoSend) {
+      VoiceLatency.vozTerminada()
       esperando = true
       onTranscript(texto)
+      VoiceLatency.enviado()
     } else {
       // Dictado: el texto se queda en el campo para editar o enviar; no se manda solo.
+      VoiceLatency.descartar()
       activo = false
       esperando = false
       onActiveChanged(false)
@@ -250,8 +254,12 @@ fun HandsFreeButton(
   }
 
   LaunchedEffect(Unit) {
-    // Precarga Whisper al abrir el chat: el primer turno no paga la carga del modelo.
-    if (usaWhisper()) dictadoWhisper.preparar(onStatus = { avisarStatus(it) })
+    // Precarga el motor activo al abrir el chat: el primer turno no paga la carga del modelo.
+    when {
+      usaWhisper() -> dictadoWhisper.preparar(onStatus = { avisarStatus(it) })
+      usaParakeet() -> dictadoParakeet.precargar(onStatus = { avisarStatus(it) })
+      usaModeloLocal() -> dictadoLocal.precargar(onStatus = { avisarStatus(it) })
+    }
   }
 
   LaunchedEffect(autoStart) {

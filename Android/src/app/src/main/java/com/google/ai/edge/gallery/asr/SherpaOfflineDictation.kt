@@ -44,6 +44,8 @@ class SherpaOfflineDictation(
   @Volatile private var recognizer: Any? = null
   @Volatile private var running = false
   @Volatile private var worker: Thread? = null
+  /** Hilo de precarga (sin micrófono); [release] lo espera antes de soltar el modelo. */
+  @Volatile private var preload: Thread? = null
 
   /** Generación del hilo de escucha: evita que un hilo viejo siga grabando tras reiniciar. */
   @Volatile private var generation = 0
@@ -51,6 +53,31 @@ class SherpaOfflineDictation(
   /** true mientras hay un turno grabándose o transcribiéndose. */
   val isRunning: Boolean
     get() = running
+
+  /**
+   * Carga el modelo sin abrir el micrófono, para que el primer turno no espere (son ~650 MB).
+   * Devuelve false si ya estaba cargado o cargándose.
+   */
+  fun precargar(onStatus: (String) -> Unit = {}, onError: (String) -> Unit = {}): Boolean {
+    if (recognizer != null || preload?.isAlive == true) return false
+    val t =
+      Thread(
+        {
+          onStatus("Cargando Parakeet (la primera vez tarda)…")
+          try {
+            cargar()
+            onStatus("")
+          } catch (e: Throwable) {
+            Log.e(TAG, "No se pudo precargar Parakeet", e)
+            onError("No se pudo cargar Parakeet: ${msg(e)}")
+          }
+        },
+        "nexo-parakeet-preload",
+      )
+    preload = t
+    t.start()
+    return true
+  }
 
   /** Empieza un turno. Si ya había uno activo no hace nada. */
   fun start(newListener: Listener) {
@@ -82,14 +109,20 @@ class SherpaOfflineDictation(
   /** Corta y libera el modelo. La instancia no se puede reutilizar sin volver a cargarlo. */
   fun release() {
     stop()
+    // Si una precarga sigue cargando 650 MB, se espera (o se conserva el modelo): soltarlo a mitad
+    // de la carga es un fallo nativo, y bloquear la interfaz no es opción.
+    val p = preload
+    preload = null
     val t = worker
     worker = null
-    if (t != null && t.isAlive && t !== Thread.currentThread()) {
+    if ((p != null && p.isAlive && p !== Thread.currentThread()) ||
+      (t != null && t.isAlive && t !== Thread.currentThread())) {
       // El hilo todavía puede estar cargando o decodificando: se libera al terminar y sin bloquear
       // la interfaz (el reconocedor nativo no se puede soltar en mitad de un decode).
       Thread(
           {
-            runCatching { t.join(30_000) }
+            p?.let { runCatching { it.join(30_000) } }
+            t?.let { runCatching { it.join(30_000) } }
             synchronized(ioLock) {
               recognizer?.let { SherpaOffline.release(it) }
               recognizer = null

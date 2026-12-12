@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
+import com.google.ai.edge.gallery.asr.VoiceLatency
 import com.google.ai.edge.gallery.data.characters.SpeechStreamer
 import com.google.ai.edge.gallery.data.characters.SpeechText
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
@@ -46,6 +47,17 @@ object TtsManager {
 
   /** Modo conversación (pro): lee siempre, aunque la lectura automática esté apagada. */
   @Volatile var voiceMode: Boolean = false
+    private set
+
+  /**
+   * Activa o desactiva el modo conversación. Mientras está activo el motor no se descarga por
+   * inactividad (la llamada sigue «caliente»); al salir se libera a los 2 min como siempre.
+   */
+  fun setVoiceMode(on: Boolean) {
+    voiceMode = on
+    main.removeCallbacks(releaseTask)
+    if (!on) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
+  }
 
   /** Lee la respuesta si la lectura automática está activada (llamado al terminar de generar). */
   fun autoSpeak(message: String) {
@@ -104,9 +116,9 @@ object TtsManager {
 
   fun stop() {
     stopPlayback()
-    // El motor ocupa RAM: se libera solo tras 2 min sin hablar.
+    // El motor ocupa RAM: se libera solo tras 2 min sin hablar (nunca en mitad de una llamada).
     main.removeCallbacks(releaseTask)
-    main.postDelayed(releaseTask, IDLE_RELEASE_MS)
+    if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
   }
 
   /** Libera el motor (RAM) cuando no se necesita. */
@@ -265,6 +277,118 @@ object TtsManager {
     l.queue.put(END)
   }
 
+
+  /** Motor listo (cargado o reutilizado) y función que sintetiza un trozo de texto. */
+  private class Ready(
+    val sampleRate: Int,
+    val generate: (String, (FloatArray) -> Boolean) -> Unit,
+  )
+
+  /**
+   * Prepara el motor del modelo activo. Reutiliza el que ya esté cargado con la misma clave y
+   * libera los otros dos: solo un motor de voz en memoria.
+   */
+  private fun engineFor(
+    app: Context,
+    inputs: Inputs,
+    speed: Float,
+    steps: Int,
+    engineThreads: Int,
+  ): Ready {
+    return if (inputs.type == TtsModelType.KOKORO) {
+      val kf = inputs.kokoroFiles!!
+      val estVoices = KokoroModelFiles.estimatedVoices(kf.voices.parentFile!!)
+      val sid = TtsVoiceRef.kokoroSid(inputs.voiceRef) ?: KokoroVoices.defaultSid(estVoices)
+      val lang = SherpaKokoroEngine.langFor(KokoroVoices.byIndex(sid))
+      // El diccionario IPA va en assets; se lee una sola vez, antes de generar el primer trozo.
+      if (lang == "es") KokoroPhonemizer.initialize(app)
+      val key = "kokoro|${kf.model.absolutePath}|$lang|${KokoroVoices.byIndex(sid)?.langCode == "zh"}|t$engineThreads"
+      val existing = kokoroEngine
+      val eng: SherpaKokoroEngine =
+        if (existing != null && engineKey == key) existing
+        else {
+          engine?.release(); engine = null
+          supertonicEngine?.release(); supertonicEngine = null
+          existing?.release()
+          SherpaKokoroEngine(kf, engineThreads, lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
+            val t0 = System.currentTimeMillis()
+            it.load()
+            Log.i(TAG, "Kokoro cargado en ${System.currentTimeMillis() - t0} ms")
+            kokoroEngine = it
+            engineKey = key
+          }
+        }
+      Ready(eng.sampleRate) { chunk, cb -> eng.generate(chunk, sid, speed, cb) }
+    } else if (inputs.type == TtsModelType.SUPERTONIC) {
+      val sf = inputs.supertonicFiles!!
+      val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
+      val lang = inputs.lang
+      val key = "supertonic|${sf.ttsJson.absolutePath}|$lang|t$engineThreads"
+      val existing = supertonicEngine
+      val eng: SherpaSupertonicEngine =
+        if (existing != null && engineKey == key) existing
+        else {
+          // Solo un motor en memoria: cambiar de familia libera los otros dos.
+          engine?.release(); engine = null
+          kokoroEngine?.release(); kokoroEngine = null
+          existing?.release()
+          SherpaSupertonicEngine(sf, engineThreads).also {
+            val t0 = System.currentTimeMillis()
+            it.load()
+            Log.i(TAG, "Supertonic cargado en ${System.currentTimeMillis() - t0} ms")
+            supertonicEngine = it
+            engineKey = key
+          }
+        }
+      // 8 pasos es el valor de referencia de sherpa-onnx para Supertonic; no usa los pasos de Pocket.
+      Ready(eng.sampleRate) { chunk, cb -> eng.generate(chunk, sid, speed, 8, lang, cb) }
+    } else {
+      val pf = inputs.pocketFiles!!
+      val wav = WavReader.parse(File(inputs.voiceRef!!).readBytes()) ?: error("La muestra de voz no es un WAV válido")
+      val key = "pocket|" + pf.lmMain.absolutePath + "|t$engineThreads"
+      val existing = engine
+      val eng: SherpaPocketEngine =
+        if (existing != null && engineKey == key) existing
+        else {
+          kokoroEngine?.release(); kokoroEngine = null
+          supertonicEngine?.release(); supertonicEngine = null
+          existing?.release()
+          SherpaPocketEngine(pf, engineThreads).also {
+            val t0 = System.currentTimeMillis()
+            it.load()
+            Log.i(TAG, "Pocket TTS cargado en ${System.currentTimeMillis() - t0} ms (sr=${it.sampleRate}, hilos=$engineThreads)")
+            engine = it
+            engineKey = key
+          }
+        }
+      Ready(eng.sampleRate) { chunk, cb ->
+        eng.generate(chunk, wav.samples, wav.sampleRate, speed, steps, cb)
+      }
+    }
+  }
+
+  /**
+   * Carga el motor de voz en segundo plano con la voz actual, sin generar audio: el primer mensaje
+   * del modo llamada ya no paga la carga (0,5-3 s según modelo). Se llama al abrir el modo pro.
+   */
+  fun precalentar(context: Context) {
+    val app = context.applicationContext
+    appContext = app
+    if (!isModelReady(app)) return
+    val settings = TtsSettingsStore(app)
+    executor.execute {
+      val inputs = resolveInputs(app, settings) ?: return@execute
+      runCatching {
+        val threads = settings.ttsThreads().let { if (it > 0) it else SmolLM.performanceCoreCount() }
+        val t0 = System.currentTimeMillis()
+        engineFor(app, inputs, settings.speed(), settings.numSteps(), threads)
+        Log.i(TAG, "Motor de voz precargado en ${System.currentTimeMillis() - t0} ms")
+        main.removeCallbacks(releaseTask)
+        if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
+      }.onFailure { Log.w(TAG, "No se pudo precargar la voz: ${it.message}") }
+    }
+  }
+
   private fun launchJob(app: Context, settings: TtsSettingsStore, inputs: Inputs, queue: LinkedBlockingQueue<String>) {
     val myGen = generation.incrementAndGet()
     _lastWav.value = null // una lectura nueva invalida el WAV de la anterior
@@ -280,80 +404,9 @@ object TtsManager {
       var out: AudioTrack? = null
       try {
         if (generation.get() != myGen) return@execute
-        // Cada tipo de modelo prepara su motor y una función que genera un trozo de texto.
-        val sr: Int
-        val genChunk: (String, (FloatArray) -> Boolean) -> Unit
-        if (inputs.type == TtsModelType.KOKORO) {
-          val kf = inputs.kokoroFiles!!
-          val estVoices = KokoroModelFiles.estimatedVoices(kf.voices.parentFile!!)
-          val sid = TtsVoiceRef.kokoroSid(inputs.voiceRef) ?: KokoroVoices.defaultSid(estVoices)
-          val lang = SherpaKokoroEngine.langFor(KokoroVoices.byIndex(sid))
-          // El diccionario IPA va en assets; se lee una sola vez, antes de generar el primer trozo.
-          if (lang == "es") KokoroPhonemizer.initialize(app)
-          val key = "kokoro|${kf.model.absolutePath}|$lang|${KokoroVoices.byIndex(sid)?.langCode == "zh"}|t$engineThreads"
-          val existing = kokoroEngine
-          val eng: SherpaKokoroEngine =
-            if (existing != null && engineKey == key) existing
-            else {
-              engine?.release(); engine = null
-              supertonicEngine?.release(); supertonicEngine = null
-              existing?.release()
-              SherpaKokoroEngine(kf, engineThreads, lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
-                val t0 = System.currentTimeMillis()
-                it.load()
-                Log.i(TAG, "Kokoro cargado en ${System.currentTimeMillis() - t0} ms")
-                kokoroEngine = it
-                engineKey = key
-              }
-            }
-          sr = eng.sampleRate
-          genChunk = { chunk, cb -> eng.generate(chunk, sid, speed, cb) }
-        } else if (inputs.type == TtsModelType.SUPERTONIC) {
-          val sf = inputs.supertonicFiles!!
-          val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
-          val lang = inputs.lang
-          val key = "supertonic|${sf.ttsJson.absolutePath}|$lang|t$engineThreads"
-          val existing = supertonicEngine
-          val eng: SherpaSupertonicEngine =
-            if (existing != null && engineKey == key) existing
-            else {
-              // Solo un motor en memoria: cambiar de familia libera los otros dos.
-              engine?.release(); engine = null
-              kokoroEngine?.release(); kokoroEngine = null
-              existing?.release()
-              SherpaSupertonicEngine(sf, engineThreads).also {
-                val t0 = System.currentTimeMillis()
-                it.load()
-                Log.i(TAG, "Supertonic cargado en ${System.currentTimeMillis() - t0} ms")
-                supertonicEngine = it
-                engineKey = key
-              }
-            }
-          sr = eng.sampleRate
-          // 8 pasos es el valor de referencia de sherpa-onnx para Supertonic; no usa los pasos de Pocket.
-          genChunk = { chunk, cb -> eng.generate(chunk, sid, speed, 8, lang, cb) }
-        } else {
-          val pf = inputs.pocketFiles!!
-          val wav = WavReader.parse(File(inputs.voiceRef!!).readBytes()) ?: error("La muestra de voz no es un WAV válido")
-          val key = "pocket|" + pf.lmMain.absolutePath + "|t$engineThreads"
-          val existing = engine
-          val eng: SherpaPocketEngine =
-            if (existing != null && engineKey == key) existing
-            else {
-              kokoroEngine?.release(); kokoroEngine = null
-              supertonicEngine?.release(); supertonicEngine = null
-              existing?.release()
-              SherpaPocketEngine(pf, engineThreads).also {
-                val t0 = System.currentTimeMillis()
-                it.load()
-                Log.i(TAG, "Pocket TTS cargado en ${System.currentTimeMillis() - t0} ms (sr=${it.sampleRate}, hilos=$engineThreads)")
-                engine = it
-                engineKey = key
-              }
-            }
-          sr = eng.sampleRate
-          genChunk = { chunk, cb -> eng.generate(chunk, wav.samples, wav.sampleRate, speed, steps, cb) }
-        }
+        val ready = engineFor(app, inputs, speed, steps, engineThreads)
+        val sr = ready.sampleRate
+        val genChunk = ready.generate
 
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val t =
@@ -383,6 +436,7 @@ object TtsManager {
         val captured = ArrayList<Float>()
         var totalFrames = 0L
         var lastActivity = System.currentTimeMillis()
+        var firstAudio = true
         while (generation.get() == myGen) {
           val chunk = queue.poll(250, TimeUnit.MILLISECONDS)
           if (chunk == null) {
@@ -400,6 +454,11 @@ object TtsManager {
               if (generation.get() != myGen) return@onSamples false
               val w0 = System.currentTimeMillis()
               t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
+              if (firstAudio) {
+                firstAudio = false
+                // Marca «voz→primer audio» del turno (log AGLlamaPerf).
+                VoiceLatency.primerAudio()
+              }
               writeMs += System.currentTimeMillis() - w0
               captured.addAll(samples.asList())
               chunkSamples += samples.size
@@ -439,7 +498,7 @@ object TtsManager {
             _speaking.value = false
             abandonFocus()
             main.removeCallbacks(releaseTask)
-            main.postDelayed(releaseTask, IDLE_RELEASE_MS)
+            if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
           }
         }
       }

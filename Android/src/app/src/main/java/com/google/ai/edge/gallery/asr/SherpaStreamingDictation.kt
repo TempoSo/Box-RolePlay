@@ -83,6 +83,9 @@ class SherpaStreamingDictation(
   @Volatile private var running = false
   @Volatile private var listener: Listener? = null
   @Volatile private var worker: Thread? = null
+  /** Hilo de precarga (sin micrófono); [release] lo espera antes de soltar el modelo. */
+  @Volatile private var preload: Thread? = null
+  private val loadLock = Any()
 
   /** Generación del hilo de escucha: evita que un hilo viejo siga grabando tras reiniciar. */
   @Volatile private var generation = 0
@@ -97,6 +100,31 @@ class SherpaStreamingDictation(
    * En el chat se deja en false para no grabar la respuesta del personaje.
    */
   @Volatile var continuo: Boolean = false
+
+  /**
+   * Carga el modelo sin abrir el micrófono, para que el primer dictado no espere. Devuelve false si
+   * ya estaba cargado (o cargándose). Los avisos llegan desde el hilo de precarga.
+   */
+  fun precargar(onStatus: (String) -> Unit = {}, onError: (String) -> Unit = {}): Boolean {
+    if (recognizer != null || preload?.isAlive == true) return false
+    val t =
+      Thread(
+        {
+          onStatus("Cargando voz local…")
+          try {
+            cargar()
+            onStatus("")
+          } catch (e: Throwable) {
+            Log.e(TAG, "No se pudo precargar el modelo de dictado", e)
+            onError("No se pudo cargar el modelo de dictado: ${msg(e)}")
+          }
+        },
+        "nexo-asr-preload",
+      )
+    preload = t
+    t.start()
+    return true
+  }
 
   /** Empieza a escuchar. Si ya estaba activo no hace nada. */
   fun start(newListener: Listener) {
@@ -129,6 +157,13 @@ class SherpaStreamingDictation(
   /** Corta y libera el modelo. La instancia no se puede reutilizar sin volver a cargarlo. */
   fun release() {
     stop()
+    // Si hay una precarga en curso, no se suelta el modelo mientras se está cargando.
+    preload?.let { if (it !== Thread.currentThread()) runCatching { it.join(1_500) } }
+    if (preload?.isAlive == true) {
+      Log.w(TAG, "La precarga sigue en curso; se conserva el modelo cargado")
+      return
+    }
+    preload = null
     val t = worker
     if (t != null && t !== Thread.currentThread() && t.isAlive) runCatching { t.join(3_000) }
     if (t != null && t.isAlive && t !== Thread.currentThread()) {
@@ -263,7 +298,14 @@ class SherpaStreamingDictation(
   }
 
   private fun cargar() {
-    if (recognizer != null) return
+    // La precarga y el hilo de dictado pueden coincidir: solo uno carga y el otro espera.
+    synchronized(loadLock) {
+      if (recognizer != null) return
+      cargarLocked()
+    }
+  }
+
+  private fun cargarLocked() {
     val encoder = File(model.dir, "encoder.onnx")
     val decoder = File(model.dir, "decoder.onnx")
     val joiner = File(model.dir, "joiner.onnx")
