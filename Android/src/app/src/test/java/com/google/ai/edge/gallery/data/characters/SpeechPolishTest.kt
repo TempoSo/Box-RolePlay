@@ -19,6 +19,21 @@ class SpeechPolishTest {
         assertEquals(1, c.size)
     }
 
+    @Test fun tinyChunkMergesWithItsNeighbour() {
+        // «Sí.» suelto cuesta hasta ~1,3 s de relleno del motor en Supertonic.
+        assertEquals(
+            listOf("Sí. Claro que sí, amigo mío."),
+            SpeechText.mergeTiny(listOf("Sí.", "Claro que sí, amigo mío.")),
+        )
+        assertEquals(
+            listOf("Ya lo creo que sí, es verdad. Sí."),
+            SpeechText.mergeTiny(listOf("Ya lo creo que sí, es verdad.", "Sí.")),
+        )
+        assertTrue(SpeechText.isTiny("Sí."))
+        assertTrue(SpeechText.isTiny("No, no."))
+        assertFalse(SpeechText.isTiny("Claro que sí, amigo mío."))
+    }
+
     @Test fun longStaysSplit() {
         val long = (1..10).joinToString(" ") { "Esta es una frase bastante larga número $it para probar." }
         val c = SpeechText.chunks(long)

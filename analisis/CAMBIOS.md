@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-12 — Voz: reproducción por adelantado, frases completas y menos silencios
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Reproducción por adelantado (lookahead)**: `TtsManager` pasa de un solo hilo a dos. Uno sintetiza y deja el audio en una cola; otro lo escribe en el `AudioTrack` al ritmo real. Mientras suena un trozo, el motor ya fabrica el siguiente, así que los huecos entre frases dejan de depender de que cada trozo tarde menos que su propio audio. La cola tiene un tope de ~30 s de audio y el búfer del `AudioTrack` sube de 1 a 2 s. No se espera a llenar un colchón antes de sonar: se arranca con el primer bloque para no sumar latencia al primer audio.
+  - **Troceado por frase**: `SpeechStreamer` mantiene el primer trozo corto (primera cláusula o 5 palabras) pero, a partir de ahí, entrega la frase completa hasta `. ! ? …` o salto de línea, en vez de cortar por comas. Con el lookahead ya no hace falta cortar por coma, y la frase entera amortiza el coste fijo de cada arranque del motor y conserva la entonación de la coma dentro del texto. Tope de 220 caracteres para frases sin puntuación (corta por la cláusula o el espacio más cercano).
+  - **Trozos minúsculos**: `SpeechText.isTiny`/`mergeTiny` unen los trozos de menos de 8 caracteres o 3 palabras con su vecino (en la lectura completa y en la de voz en vivo). En vivo, un trozo minúsculo al final de lo generado se retiene hasta que llegue la frase siguiente (o el final del mensaje), porque sintetizarlo solo cuesta hasta ~1,3 s de relleno del motor en Supertonic.
+  - **Recorte del silencio inicial**: `PcmHeadTrim` quita los 50-250 ms de nada con los que arrancan los motores (deja 5 ms de pre-roll), con un tope de espera de 300 ms. El final del trozo no se toca: es la pausa natural tras la frase.
+  - **Trozos vacíos**: si un trozo devuelve 0 muestras (visto en Kokoro, Supertonic y Pocket), se parte por la mitad y se reintenta una vez en vez de perder 5-8 s en silencio.
+  - **Log** `AGLTts`: «X car → N muestras (Y ms de audio) en Z ms (cola C ms, …)». `Z` es ahora el coste real del motor (antes incluía las esperas de `AudioTrack`) y `C` dice cuánto audio va sintetizado por delante de lo que suena.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PcmHeadTrim.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/PcmHeadTrimTest.kt` (nuevo), `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechPolishTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: con Supertonic a ~1,05× tiempo real los cortes entre frases se debían a que el audio se quedaba sin datos, no a las comas; y cortar por coma hacía pagar el relleno fijo del motor en cada cláusula (peor en las de 2-6 caracteres).
+- **Riesgo**: dos hilos de voz (síntesis y reproducción) conviviendo; si el reproductor falla, el sintetizador se detiene y se vacía la cola. `precalentar()` no toca el motor con una lectura en marcha. Más RAM mientras se lee (cola de audio, ~30 s máx.).
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 488 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `901e10e6a13936f18c1b291f8bede880`, sin `testOnly`, en https://gofile.io/d/vJpgGIOF.
+
 ### 2026-12-11 — Modo llamada: precarga de ASR y TTS, y latencia del turno en el log
 
 - **Rama**: `desarrollo`.

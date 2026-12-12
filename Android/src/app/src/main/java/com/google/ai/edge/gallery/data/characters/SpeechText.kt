@@ -93,6 +93,31 @@ object SpeechText {
         return out
     }
 
+    /** Palabras de [s]: secuencias de caracteres sin espacios. */
+    fun wordCount(s: String): Int = Regex("""\S+""").findAll(s).count()
+
+    /**
+     * Trozo demasiado corto para sintetizarlo solo. Cada arranque del motor paga un relleno fijo
+     * (en Supertonic, un «Sí.» suelto genera hasta ~1,3 s de audio casi todo silencio), así que
+     * estos trozos conviene decirlos junto a su vecino.
+     */
+    fun isTiny(s: String): Boolean = s.count { it.isLetterOrDigit() } < 8 || wordCount(s) < 3
+
+    /**
+     * Une los trozos minúsculos con el vecino (anterior si cabe; si no, se quedan para la unión
+     * con el siguiente) sin pasar de [maxLen]. Menos arranques del motor y menos pausas falsas.
+     */
+    fun mergeTiny(chunks: List<String>, maxLen: Int = 220): List<String> {
+        val out = mutableListOf<String>()
+        for (c in chunks) {
+            val last = out.lastOrNull()
+            if (last != null && (isTiny(c) || isTiny(last)) && last.length + 1 + c.length <= maxLen) {
+                out[out.lastIndex] = "$last $c"
+            } else out.add(c)
+        }
+        return out
+    }
+
     /**
      * Parte el texto en frases de a lo sumo [maxLen] caracteres, cortando en . ! ? … o salto de
      * línea; si una frase es demasiado larga se corta en la coma o el espacio más cercano.

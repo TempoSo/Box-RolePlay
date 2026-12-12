@@ -61,7 +61,7 @@ class SpeechStreamerTest {
         assertEquals(listOf("$frase."), s.push("$antes$frase."))
     }
 
-    @Test fun exampleChunksByClausesAndNotByWordCount() {
+    @Test fun exampleChunksBySentencesAndNotByClause() {
         val texto =
             "El amor es un vínculo profundo de afecto, inclinación o entrega hacia alguien o algo, " +
                 "que combina emociones, cuidado, respeto y, a menudo, una decisión sostenida en el " +
@@ -74,14 +74,35 @@ class SpeechStreamerTest {
         assertEquals(
             listOf(
                 "El amor es un vínculo profundo de afecto,",
-                "inclinación o entrega hacia alguien o algo,",
-                "que combina emociones, cuidado, respeto y,",
-                "a menudo, una decisión sostenida en el tiempo.",
-                "Según el Diccionario de la lengua española de la RAE,",
-                "también puede designar a la persona amada o al esmero puesto en una obra.",
+                "inclinación o entrega hacia alguien o algo, que combina emociones, cuidado, respeto y, a menudo, una decisión sostenida en el tiempo.",
+                "Según el Diccionario de la lengua española de la RAE, también puede designar a la persona amada o al esmero puesto en una obra.",
             ),
             out,
         )
+    }
+
+    @Test fun firstChunkIsTheClauseEvenWhenTheSentenceIsAlreadyComplete() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        // El arranque no debe esperar a que termine la frase entera: manda la latencia.
+        assertEquals(
+            listOf("El amor es un vínculo profundo de afecto,"),
+            s.push("El amor es un vínculo profundo de afecto, inclinación o entrega hacia alguien o algo."),
+        )
+    }
+
+    @Test fun aTinySentenceWaitsForTheNextOne() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        // «Sí.» solo pagaría el relleno fijo del motor; se une a la frase siguiente.
+        assertTrue(s.push("Hola, un gusto, Sí.").isEmpty())
+        assertEquals(listOf("Sí. Claro que sí."), s.push("Hola, un gusto, Sí. Claro que sí."))
+    }
+
+    @Test fun aTinyTailIsSaidAtTheEndAnyway() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        assertTrue(s.push("Hola, un gusto, Sí.").isEmpty())
+        assertEquals(listOf("Sí."), s.finish("Hola, un gusto, Sí."))
     }
 
     @Test fun shortTextWithoutPunctuationWaits() {

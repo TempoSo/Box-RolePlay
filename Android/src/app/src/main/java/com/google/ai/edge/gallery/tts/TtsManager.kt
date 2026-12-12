@@ -20,18 +20,28 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Lee en voz alta los mensajes de roleplay con el modelo de voz activo (Pocket, Kokoro o Supertonic).
- * Un solo hilo de trabajo: genera frase
- * a frase y reproduce el audio mientras se sigue generando. Un nuevo mensaje corta el anterior.
+ * Dos hilos: uno sintetiza frases y las deja en una cola, y otro las escribe en el AudioTrack. Así el
+ * motor va por delante mientras suena lo anterior (lookahead) y los huecos entre frases dejan de
+ * depender de si cada trozo tarda más o menos que su propio audio. Un nuevo mensaje corta el anterior.
  */
 object TtsManager {
   private const val TAG = "AGLTts"
   private val executor = Executors.newSingleThreadExecutor()
+
+  /** Hilo del reproductor: escribe en el AudioTrack lo que el sintetizador ya dejó en la cola. */
+  private val player = Executors.newSingleThreadExecutor()
+
+  /** Bloque vacío que marca el fin de la síntesis para el reproductor. */
+  private val END_BLOCK = FloatArray(0)
+
   private val generation = AtomicInteger(0)
   private val main = Handler(Looper.getMainLooper())
 
@@ -227,7 +237,7 @@ object TtsManager {
     }
     val inputs = resolveInputs(app, settings) ?: return
     val queue = LinkedBlockingQueue<String>()
-    chunks.forEach { queue.put(it) }
+    SpeechText.mergeTiny(chunks).forEach { queue.put(it) }
     queue.put(END)
     launchJob(app, settings, inputs, queue)
   }
@@ -375,6 +385,9 @@ object TtsManager {
     val app = context.applicationContext
     appContext = app
     if (!isModelReady(app)) return
+    // Con una lectura en marcha no se toca el motor: `engineFor` podría liberar el que está
+    // sintetizando. La precarga solo tiene sentido antes del primer turno.
+    if (_speaking.value) return
     val settings = TtsSettingsStore(app)
     executor.execute {
       val inputs = resolveInputs(app, settings) ?: return@execute
@@ -400,108 +413,213 @@ object TtsManager {
     val speed = settings.speed()
     val steps = settings.numSteps()
     val engineThreads = settings.ttsThreads().let { if (it > 0) it else SmolLM.performanceCoreCount() }
+    val stepsText = if (inputs.type == TtsModelType.POCKET) "pasos=$steps " else ""
     executor.execute {
-      var out: AudioTrack? = null
+      var playerStarted = false
       try {
         if (generation.get() != myGen) return@execute
         val ready = engineFor(app, inputs, speed, steps, engineThreads)
         val sr = ready.sampleRate
         val genChunk = ready.generate
 
-        val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-        val t =
-          AudioTrack.Builder()
-            .setAudioAttributes(
-              AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            )
-            .setAudioFormat(
-              AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                .setSampleRate(sr)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build()
-            )
-            .setBufferSizeInBytes(maxOf(minBuf, sr * 4))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-        out = t
-        track = t
-        t.play()
+        // Cola de audio ya sintetizado que el reproductor va escribiendo al ritmo real. Es lo que
+        // permite ir por delante: mientras suena un trozo, el motor fabrica el siguiente.
+        val blocks = LinkedBlockingQueue<FloatArray>()
+        val queued = AtomicLong(0)
+        val failed = AtomicBoolean(false)
+        player.execute { playBlocks(app, blocks, queued, failed, sr, myGen) }
+        playerStarted = true
 
-        // Se guarda una copia de las muestras mientras suenan: el motor solo entrega FloatArray
-        // temporales y TtsManager no conservaba nada del audio generado.
-        val captured = ArrayList<Float>()
-        var totalFrames = 0L
+        // Tope de audio por delante (~30 s): si el reproductor se atasca, no se acumula sin fin.
+        val cap = 30L * sr
         var lastActivity = System.currentTimeMillis()
-        var firstAudio = true
-        while (generation.get() == myGen) {
-          val chunk = queue.poll(250, TimeUnit.MILLISECONDS)
-          if (chunk == null) {
-            // El modelo de chat puede tardar en escribir la siguiente frase; no esperar para siempre.
-            if (System.currentTimeMillis() - lastActivity > 120_000) break
-            continue
-          }
-          if (chunk == END) break
-          lastActivity = System.currentTimeMillis()
-          val chunkStart = System.currentTimeMillis()
-          var chunkSamples = 0
-          var writeMs = 0L
-          val onSamples: (FloatArray) -> Boolean =
-            onSamples@{ samples ->
-              if (generation.get() != myGen) return@onSamples false
-              val w0 = System.currentTimeMillis()
-              t.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-              if (firstAudio) {
-                firstAudio = false
-                // Marca «voz→primer audio» del turno (log AGLlamaPerf).
-                VoiceLatency.primerAudio()
-              }
-              writeMs += System.currentTimeMillis() - w0
-              captured.addAll(samples.asList())
-              chunkSamples += samples.size
-              totalFrames += samples.size
-              true
+        try {
+          while (generation.get() == myGen && !failed.get()) {
+            val chunk = queue.poll(250, TimeUnit.MILLISECONDS)
+            if (chunk == null) {
+              // El modelo de chat puede tardar en escribir la siguiente frase; no esperar para siempre.
+              if (System.currentTimeMillis() - lastActivity > 120_000) break
+              continue
             }
-          genChunk(chunk, onSamples)
-          // El tiempo de generate() incluye las esperas de AudioTrack; al restarlas queda el coste real del motor.
-          val genMs = System.currentTimeMillis() - chunkStart
-          val stepsText = if (inputs.type == TtsModelType.POCKET) "pasos=$steps " else ""
-          Log.i(
-            TAG,
-            "${inputs.type.label}: ${chunk.length} car → $chunkSamples muestras " +
-              "(${chunkSamples * 1000L / sr.coerceAtLeast(1)} ms de audio) en $genMs ms " +
-              "(escritura $writeMs ms, ${stepsText}hilos=$engineThreads)",
-          )
-        }
-        if (generation.get() == myGen && captured.isNotEmpty()) {
-          _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)
-        }
-        if (generation.get() == myGen && totalFrames > 0) {
-          // No parar antes de tiempo: stop() congela la cola y playbackHeadPosition deja de avanzar,
-          // así que el botón «Parar» seguía activo hasta el timeout y se cortaba el final del audio.
-          val deadline = System.currentTimeMillis() + (totalFrames * 1000L / sr) + 3000
-          while (generation.get() == myGen && t.playbackHeadPosition < totalFrames && System.currentTimeMillis() < deadline) {
-            Thread.sleep(50)
+            if (chunk == END) break
+            lastActivity = System.currentTimeMillis()
+            while (generation.get() == myGen && !failed.get() && queued.get() > cap) Thread.sleep(20)
+            if (generation.get() != myGen || failed.get()) break
+
+            val t0 = System.currentTimeMillis()
+            var frames = synthChunk(chunk, genChunk, blocks, queued, sr, myGen, failed)
+            if (frames == 0 && generation.get() == myGen && !failed.get()) {
+              frames = retryChunk(chunk, genChunk, blocks, queued, sr, myGen, failed)
+            }
+            val genMs = System.currentTimeMillis() - t0
+            // El tiempo ya no incluye esperas de AudioTrack: es el coste real del motor. La cola
+            // dice cuántos ms de audio van sintetizados por delante de lo que suena.
+            val audioMs = frames * 1000L / sr.coerceAtLeast(1)
+            val queuedMs = queued.get() * 1000L / sr.coerceAtLeast(1)
+            Log.i(
+              TAG,
+              "${inputs.type.label}: ${chunk.length} car → $frames muestras " +
+                "($audioMs ms de audio) en $genMs ms (cola $queuedMs ms, ${stepsText}hilos=$engineThreads)",
+            )
           }
+        } finally {
+          blocks.put(END_BLOCK)
         }
       } catch (e: Throwable) {
         Log.e(TAG, "TTS failed", e)
         toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
-      } finally {
-        runCatching { out?.release() }
-        if (track === out) track = null
-        if (generation.get() == myGen) {
-          main.post {
-            _speaking.value = false
-            abandonFocus()
-            main.removeCallbacks(releaseTask)
-            if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
-          }
+        if (!playerStarted && generation.get() == myGen) finishJob()
+      }
+    }
+  }
+
+  /** Sintetiza [text] y deja los bloques en la cola del reproductor. Devuelve las muestras totales. */
+  private fun synthChunk(
+    text: String,
+    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    blocks: LinkedBlockingQueue<FloatArray>,
+    queued: AtomicLong,
+    sr: Int,
+    myGen: Int,
+    failed: AtomicBoolean,
+  ): Int {
+    var frames = 0
+    val trim = PcmHeadTrim(sr)
+    fun emit(samples: FloatArray) {
+      if (samples.isEmpty()) return
+      blocks.put(samples.copyOf())
+      queued.addAndGet(samples.size.toLong())
+      frames += samples.size
+    }
+    genChunk(text) { samples ->
+      if (generation.get() != myGen || failed.get()) return@genChunk false
+      trim.accept(samples, ::emit)
+      true
+    }
+    if (generation.get() == myGen && !failed.get()) trim.finish(::emit)
+    return frames
+  }
+
+  /**
+   * Algunos trozos vuelven con 0 muestras sin error (visto en Kokoro, Supertonic y Pocket): sin
+   * esto se pierden varios segundos en silencio. Se parte por la mitad y se reintenta una vez.
+   */
+  private fun retryChunk(
+    text: String,
+    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    blocks: LinkedBlockingQueue<FloatArray>,
+    queued: AtomicLong,
+    sr: Int,
+    myGen: Int,
+    failed: AtomicBoolean,
+  ): Int {
+    val mid = text.length / 2
+    var cut = text.lastIndexOf(' ', mid)
+    if (cut < text.length / 4) cut = text.indexOf(' ', mid)
+    if (cut <= 0) {
+      Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras y no se puede partir")
+      return 0
+    }
+    val parts = listOf(text.substring(0, cut).trim(), text.substring(cut).trim()).filter { it.isNotEmpty() }
+    Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras; se reintenta en ${parts.size} partes")
+    var frames = 0
+    for (p in parts) {
+      if (generation.get() != myGen || failed.get()) break
+      frames += synthChunk(p, genChunk, blocks, queued, sr, myGen, failed)
+    }
+    return frames
+  }
+
+  /**
+   * Reproductor: escribe en el AudioTrack los bloques que el sintetizador deja en [blocks].
+   * Arranca con el primero que llega —no espera a llenar un colchón, que sumaría latencia al primer
+   * audio— y, mientras escribe uno, el hilo de síntesis ya fabrica el siguiente.
+   */
+  private fun playBlocks(
+    app: Context,
+    blocks: LinkedBlockingQueue<FloatArray>,
+    queued: AtomicLong,
+    failed: AtomicBoolean,
+    sr: Int,
+    myGen: Int,
+  ) {
+    var out: AudioTrack? = null
+    // Se guarda una copia de las muestras mientras suenan: el motor solo entrega FloatArray
+    // temporales y TtsManager no conservaba nada del audio generado.
+    val captured = ArrayList<Float>()
+    var totalFrames = 0L
+    var firstAudio = true
+    try {
+      val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+      val t =
+        AudioTrack.Builder()
+          .setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+              .build()
+          )
+          .setAudioFormat(
+            AudioFormat.Builder()
+              .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+              .setSampleRate(sr)
+              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+              .build()
+          )
+          // 2 s de búfer (antes 1 s): con el lookahead absorbe los trozos que tardan más que su audio.
+          .setBufferSizeInBytes(maxOf(minBuf, sr * 8))
+          .setTransferMode(AudioTrack.MODE_STREAM)
+          .build()
+      out = t
+      track = t
+      t.play()
+      while (generation.get() == myGen && !failed.get()) {
+        val block = blocks.poll(250, TimeUnit.MILLISECONDS) ?: continue
+        if (block.isEmpty()) break
+        queued.addAndGet(-block.size.toLong())
+        t.write(block, 0, block.size, AudioTrack.WRITE_BLOCKING)
+        if (firstAudio) {
+          firstAudio = false
+          // Marca «voz→primer audio» del turno (log AGLlamaPerf).
+          VoiceLatency.primerAudio()
+        }
+        captured.addAll(block.asList())
+        totalFrames += block.size
+      }
+      if (generation.get() == myGen && !failed.get() && captured.isNotEmpty()) {
+        _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)
+      }
+      if (generation.get() == myGen && totalFrames > 0) {
+        // No parar antes de tiempo: stop() congela la cola y playbackHeadPosition deja de avanzar,
+        // así que el botón «Parar» seguía activo hasta el timeout y se cortaba el final del audio.
+        val deadline = System.currentTimeMillis() + (totalFrames * 1000L / sr) + 3000
+        while (generation.get() == myGen && t.playbackHeadPosition < totalFrames && System.currentTimeMillis() < deadline) {
+          Thread.sleep(50)
         }
       }
+    } catch (e: Throwable) {
+      failed.set(true)
+      Log.e(TAG, "Voz: no se pudo reproducir", e)
+      toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
+      // Vaciar hasta el fin para que el sintetizador no se quede bloqueado con la cola llena.
+      while (generation.get() == myGen) {
+        val block = blocks.poll(250, TimeUnit.MILLISECONDS) ?: continue
+        if (block.isEmpty()) break
+      }
+    } finally {
+      runCatching { out?.release() }
+      if (track === out) track = null
+      if (generation.get() == myGen) finishJob()
+    }
+  }
+
+  /** Cierra el turno de voz: deja de «hablar», suelta el foco y programa la liberación del motor. */
+  private fun finishJob() {
+    main.post {
+      _speaking.value = false
+      abandonFocus()
+      main.removeCallbacks(releaseTask)
+      if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
     }
   }
 }
