@@ -38,10 +38,18 @@ class TtsSettingsStore(context: Context) {
     prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).putBoolean("steps_fix_v1", true).apply()
 
   /**
-   * Hilos de los motores de voz. 0 = automático (el valor que arranca por defecto, como pidió el usuario);
-   * 2 fue el valor más rápido en el benchmark del Xiaomi 2311DRK48G y sigue disponible si se guarda a mano.
+   * Pasos de Supertonic: 8 es el valor de referencia de sherpa-onnx; menos = más rápido y un poco
+   * menos fino. Separado de Pocket porque su escala y su referencia son distintas.
    */
-  fun ttsThreads(): Int = prefs.getInt("tts_threads", 0).coerceIn(0, 8)
+  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 8).coerceIn(4, 12)
+
+  fun setSupertonicSteps(v: Int) = prefs.edit().putInt("supertonic_steps", v.coerceIn(4, 12)).apply()
+
+  /**
+   * Hilos de los motores de voz. Por defecto 2: en el Xiaomi 2311DRK48G se midió que 2 hilos
+   * sintetizan ~30 % más rápido que 4 (el LLM se queda con los otros núcleos). 0 = automático.
+   */
+  fun ttsThreads(): Int = prefs.getInt("tts_threads", 2).coerceIn(0, 8)
 
   fun setTtsThreads(v: Int) = prefs.edit().putInt("tts_threads", v.coerceIn(0, 8)).apply()
 

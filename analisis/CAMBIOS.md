@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: pasos de Supertonic, 2 hilos por defecto y prioridad de audio
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Pasos de Supertonic en Ajustes**: el motor ya aceptaba `numSteps` pero `TtsManager` le pasaba 8 fijos y el campo estaba oculto para Supertonic. Ahora hay un ajuste propio (4-12, 8 por defecto) y se muestra en «Ajustes de voz» solo con Supertonic activo. Pocket conserva su escala 1-10 y Kokoro sigue sin pasos (no es un modelo de difusión: una sola pasada).
+  - **2 hilos por defecto**: `TtsSettingsStore.ttsThreads()` arranca en 2 en vez de 0 (automático = 4). Medido en el Xiaomi 2311DRK48G: el RTF de Supertonic pasa de ~1,0-1,2 con 4 hilos a **0,72-0,78** con 2, porque el LLM se queda con los otros núcleos. Quien ya tuviera un valor guardado lo conserva.
+  - **Prioridad de hilo de audio**: el hilo de síntesis se marca `THREAD_PRIORITY_AUDIO` y el del reproductor `URGENT_AUDIO`. Ataca los picos de 1,2-3,6× de un trozo cuando el LLM le robaba la CPU.
+  - **Métrica de colchón honesta**: el log deja de usar «cola» (bajaba a 0 en cuanto el reproductor cogía el bloque, aunque quedaran segundos sonando) y pasa a «colchón X ms» = audio escrito − audio ya reproducido. Además apunta `bloques N` y `primer bloque X ms` por trozo, para confirmar si el motor entrega el audio al final (Supertonic lo parece) o lo streamea.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el log del 2026-12-13 mostró que con 4 hilos Supertonic iba a RTF ≈ 1,0 (produce lo justo) y los huecos de 6-10 s eran el tiempo entero de síntesis del trozo siguiente.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**72 suites, 488 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `59c0a18f7cf14f8ea31053d044364745`, sin `testOnly`, en https://gofile.io/d/sQpoW6t9.
+
 ### 2026-12-12 — Voz: reproducción por adelantado, frases completas y menos silencios
 
 - **Rama**: `desarrollo`.

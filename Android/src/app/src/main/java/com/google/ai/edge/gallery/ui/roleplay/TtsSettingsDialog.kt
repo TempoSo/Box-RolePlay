@@ -92,6 +92,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     var scope by remember { mutableStateOf(store.scope()) }
     var speed by remember { mutableStateOf(store.speed().toString()) }
     var steps by remember { mutableStateOf(store.numSteps().toString()) }
+    var stSteps by remember { mutableStateOf(store.supertonicSteps().toString()) }
     var threads by remember { mutableStateOf(store.ttsThreads().toString()) }
 
     val pickModel =
@@ -204,7 +205,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     when (active?.type) {
                         TtsModelType.POCKET -> "Pocket TTS: clona una muestra de voz; usa pasos y voz propia."
                         TtsModelType.KOKORO -> "Kokoro: voces incluidas; sin pasos ni clonación de voz."
-                        TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas y 31 idiomas; sin pasos ni clonación."
+                        TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas, 31 idiomas y pasos de difusión; sin clonación."
                         else -> "Instala un modelo para ver sus funciones."
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -301,13 +302,24 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (isSupertonic) OutlinedTextField(
+                    value = stSteps,
+                    onValueChange = { t ->
+                        stSteps = t
+                        t.toIntOrNull()?.let { store.setSupertonicSteps(it) }
+                    },
+                    label = { Text("Pasos (4-12: 8 por defecto, 5-6 más rápido)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     value = threads,
                     onValueChange = { t ->
                         threads = t
                         t.toIntOrNull()?.let { store.setTtsThreads(it) }
                     },
-                    label = { Text("Hilos TTS (0=auto por defecto, 2 medido como más rápido)") },
+                    label = { Text("Hilos TTS (2 por defecto: lo más rápido medido; 0 = automático)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
