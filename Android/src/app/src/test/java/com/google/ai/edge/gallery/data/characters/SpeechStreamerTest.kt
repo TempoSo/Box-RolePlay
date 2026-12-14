@@ -120,6 +120,27 @@ class SpeechStreamerTest {
         assertEquals(listOf("Sí."), s.finish("Hola, un gusto, Sí."))
     }
 
+    @Test fun dialogueScopeSkipsNarrationInsteadOfStalling() {
+        val s = SpeechStreamer(SpeechScope.DIALOGUE_ONLY)
+        val saludo = "\"Hola, un gusto, ayudarte en esto.\" "
+        assertEquals(listOf("Hola, un gusto, ayudarte en esto."), s.push(saludo))
+        // Narración larga sin comillas: no hay nada que decir, pero no puede bloquear el diálogo
+        // que venga después (eso dejaba la voz muda hasta el final de la respuesta).
+        val narracion = saludo + "*Ella sonríe y se aparta el pelo, mirando por la ventana mientras piensa qué decir.* "
+        assertTrue(s.push(narracion).isEmpty())
+        assertEquals(
+            listOf("Claro que sí, dime."),
+            s.push(narracion + "\"Claro que sí, dime.\""),
+        )
+    }
+
+    @Test fun anOpenQuoteStillWaits() {
+        val s = SpeechStreamer(SpeechScope.DIALOGUE_ONLY)
+        // La comilla aún no se ha cerrado: se espera, no se avanza.
+        assertTrue(s.push("\"Hola, un gusto,").isEmpty())
+        assertEquals(listOf("Hola, un gusto, vamos allá."), s.push("\"Hola, un gusto, vamos allá.\""))
+    }
+
     @Test fun shortTextWithoutPunctuationWaits() {
         assertTrue(SpeechStreamer(SpeechScope.ALL).push("Hola").isEmpty())
     }

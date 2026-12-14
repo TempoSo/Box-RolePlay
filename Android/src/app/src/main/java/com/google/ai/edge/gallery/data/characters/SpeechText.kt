@@ -93,6 +93,29 @@ object SpeechText {
         return out
     }
 
+    /**
+     * Carácter que cerraría la última comilla abierta, o `null` si está todo cerrado. Sirve para
+     * distinguir un diálogo que aún se está escribiendo (hay que esperar su cierre) de un bloque
+     * sin nada que decir (narración con alcance «solo diálogo», que se descarta y no debe bloquear
+     * lo que venga después).
+     */
+    fun openQuoteClose(s: String): Char? {
+        var open: Char? = null
+        for (c in s) {
+            when (c) {
+                '"' -> open = if (open == '"') null else '"'
+                '“' -> open = '”'
+                '”' -> if (open == '”') open = null
+                '«' -> open = '»'
+                '»' -> if (open == '»') open = null
+            }
+        }
+        return open
+    }
+
+    /** ¿Queda alguna comilla abierta? */
+    fun hasOpenQuote(s: String): Boolean = openQuoteClose(s) != null
+
     /** Palabras de [s]: secuencias de caracteres sin espacios. */
     fun wordCount(s: String): Int = Regex("""\S+""").findAll(s).count()
 

@@ -42,6 +42,15 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: el troceador ya no se atasca en la narración y «atrás» corta de verdad
+
+- **Rama**: `desarrollo`.
+- **Bug 1 (voz muda con «Solo diálogo»)**: cuando el alcance de la voz es «Solo diálogo» y el modelo escribe un bloque de narración, `SpeechText.extract` no devuelve nada para ese prefijo, `SpeechStreamer.push` lo interpretaba como «espera a más texto» y **no avanzaba**. El troceador se quedaba clavado en ese bloque: todo el diálogo posterior se retenía hasta `liveEnd`, así que la voz callaba 1-2 minutos y luego soltaba la respuesta de golpe. Evidencia en los logs del 14/12: Pocket mudo 08:43:10→08:44:56 (106 s) y Supertonic 08:52:47→08:54:11 (84 s), con la generación viva. Ahora, si el prefijo no tiene nada que decir, se avanza (se descarta) en vez de esperar; si hay una **comilla abierta**, se alarga el corte hasta su cierre (o se espera si aún no ha llegado) para decir la frase entera. Además `liveFeed` apunta cada 30 s «N caracteres retenidos» si el texto crece sin salir voz.
+- **Bug 2 («atrás» no paraba la voz)**: `liveCancel()` solo cerraba la cola de texto; el material ya encolado (con Pocket hay minutos de cola) seguía leyéndose y el audio ya escrito, sonando. Ahora vacía la cola y llama a `stop()`, que corta el trabajo y el reproductor. Esto explica que tras pulsar atrás la voz siguiera 6 minutos en el log de las 08:44.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechText.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: en las pruebas con Supertonic y Pocket la voz "se perdía" a mitad de respuesta y solo volvía al terminar el modelo; no era la síntesis ni el modelo, era el troceador atascado en un bloque no locutable.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 491 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `dbffcb600f9e3f35e18337444f852db8`, sin `testOnly`, en https://gofile.io/d/0Xp6HQTB.
+
 ### 2026-12-14 — Voz: la lectura en vivo ya no se pierde y sigue al modelo por cláusulas
 
 - **Rama**: `desarrollo`.

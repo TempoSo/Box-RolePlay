@@ -34,16 +34,36 @@ class SpeechStreamer(private val scope: SpeechScope) {
         val first = emittedRaw == 0
         val cut = safeCut(rest, first)
         if (cut <= 0) return emptyList()
-        val chunks = chunksOf(rest.substring(0, cut))
-        // Si no hay texto pronunciable (una comilla aún sin cerrar, solo formato…), no se avanza:
-        // el siguiente push lo reintenta con más texto y no se pierde nada.
-        if (chunks.isEmpty()) return emptyList()
+        val prefix = rest.substring(0, cut)
+        var chunks = chunksOf(prefix)
+        var usado = cut
+        if (chunks.isEmpty()) {
+            // Sin texto pronunciable. Si hay una comilla abierta, la frase se está escribiendo: se
+            // alarga el corte hasta su cierre para poder decirla entera (si aún no ha llegado, se
+            // espera). Si es un bloque que no se va a leer nunca (narración con alcance «solo
+            // diálogo», solo formato…), hay que avanzar: si no, el troceador se queda atascado en
+            // ese bloque y toda la voz posterior se retiene hasta el final de la respuesta.
+            val cierre = SpeechText.openQuoteClose(prefix)
+            if (cierre == null) {
+                emittedRaw += cut
+                return emptyList()
+            }
+            val fin = rest.indexOf(cierre, cut)
+            if (fin < 0) return emptyList()
+            val cortado = rest.substring(0, fin + 1)
+            chunks = chunksOf(cortado)
+            if (chunks.isEmpty()) return emptyList()
+            usado = fin + 1
+        }
         // Un «Sí.» suelto cuesta ~1 s de relleno del motor: se espera a la frase siguiente. El
         // primer trozo no se retiene nunca: ahí manda la latencia de arranque.
         if (!first && chunks.size == 1 && SpeechText.isTiny(chunks[0])) return emptyList()
-        emittedRaw += cut
+        emittedRaw += usado
         return chunks
     }
+
+    /** Caracteres de [fullText] que aún no se han entregado (para diagnóstico). */
+    fun pending(fullText: String): Int = (fullText.length - emittedRaw).coerceAtLeast(0)
 
     /** Al terminar: lo que falta de [fullText]. */
     fun finish(fullText: String): List<String> {

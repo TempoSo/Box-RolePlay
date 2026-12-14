@@ -250,6 +250,9 @@ object TtsManager {
 
     /** Última vez que llegó texto del modelo, aunque no produjera un trozo (p. ej. un pensamiento). */
     @Volatile var lastFeedAt = System.currentTimeMillis()
+
+    /** Último aviso de texto retenido, para no repetirlo en cada token. */
+    var lastWarnAt = 0L
   }
   @Volatile private var live: Live? = null
 
@@ -281,6 +284,14 @@ object TtsManager {
     val l = live ?: return
     l.lastFeedAt = System.currentTimeMillis()
     l.streamer.push(fullText).forEach { l.queue.put(it) }
+    // Si el texto crece y no sale nada, algo lo está reteniendo (narración con «solo diálogo»,
+    // formato…). Se apunta cada 30 s para poder verlo en el log en vez de sufrirlo en silencio.
+    val pendientes = l.streamer.pending(fullText)
+    val ahora = System.currentTimeMillis()
+    if (pendientes > 300 && ahora - l.lastWarnAt > 30_000) {
+      l.lastWarnAt = ahora
+      Log.i(TAG, "Voz en vivo: $pendientes caracteres retenidos sin poder decirse")
+    }
   }
 
   /**
@@ -307,11 +318,16 @@ object TtsManager {
     launchJob(app, TtsSettingsStore(app), inputs, q)
   }
 
-  /** Cancela la lectura en vivo (p. ej. el usuario detuvo la respuesta). */
+  /**
+   * Cancela la lectura en vivo (p. ej. el usuario detuvo la respuesta). No basta con cerrar la
+   * cola: el texto ya encolado se seguiría leyendo y el audio ya escrito seguiría sonando. Se
+   * vacía la cola y se corta también el trabajo en curso.
+   */
   fun liveCancel() {
-    val l = live ?: return
+    val l = live
     live = null
-    l.queue.put(END)
+    l?.queue?.clear()
+    stop()
   }
 
 
