@@ -120,6 +120,31 @@ class SpeechStreamerTest {
         assertEquals(listOf("Sí."), s.finish("Hola, un gusto, Sí."))
     }
 
+    @Test fun aBlankLineBetweenParagraphsDoesNotStall() {
+        // El fallo real del 14/12: tras «…del universo.» venía «\n\n» y el troceador cortaba ahí
+        // (2 caracteres sin nada que decir) y se quedaba clavado, reteniendo todo lo demás.
+        val texto =
+            "¡Hola! Estoy muy bien, gracias por preguntar. ¡Claro que sí! Me encanta hablar de los " +
+                "planetas, es uno de los temas más fascinantes del universo.\n\n" +
+                "Para empezar, el Sistema Solar es nuestro hogar.\n\n---\n\n" +
+                "### ¿Qué es un Planeta?\n\n" +
+                "En términos sencillos, un planeta es un cuerpo celeste que orbita una estrella."
+        val s = SpeechStreamer(SpeechScope.ALL)
+        val out = mutableListOf<String>()
+        var trasElSaltoEnVivo = false
+        var trasLaReglaEnVivo = false
+        for (i in 1..texto.length) {
+            val nuevos = s.push(texto.substring(0, i))
+            if (nuevos.any { it.startsWith("Para empezar") }) trasElSaltoEnVivo = true
+            if (nuevos.any { it.startsWith("¿Qué es") }) trasLaReglaEnVivo = true
+            out += nuevos
+        }
+        out += s.finish(texto)
+        assertTrue("el párrafo tras «\\n\\n» debe salir en vivo", trasElSaltoEnVivo)
+        assertTrue("la sección tras «---» debe salir en vivo", trasLaReglaEnVivo)
+        assertTrue(out.none { it.isBlank() })
+    }
+
     @Test fun dialogueScopeSkipsNarrationInsteadOfStalling() {
         val s = SpeechStreamer(SpeechScope.DIALOGUE_ONLY)
         val saludo = "\"Hola, un gusto, ayudarte en esto.\" "

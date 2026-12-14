@@ -42,6 +42,13 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Corrección del diagnóstico: el atasco era el salto de párrafo
+
+- **Qué**: la entrada de abajo atribuía el silencio a la narración con alcance «Solo diálogo». El texto real de un chat libre (enviado por el usuario) demuestra que el troceador se atasca en el **salto de párrafo**: `safeCut` encuentra el `\n` final de un `\n\n` y devuelve un corte de 2 caracteres; ese prefijo no tiene nada pronunciable, `push` lo interpretaba como «espera a más texto» y no avanzaba, así que todo el resto de la respuesta se retenía hasta `liveEnd`. Pasa igual en Supertonic y en Pocket y explica los 84-106 s mudos de los logs: el último trozo antes del silencio era «es uno de los temas más fascinantes del universo.» y lo siguiente empezaba con `\n\n`.
+- **Arreglo**: ya estaba en `af7fd8c` (avanzar cuando el prefijo no tiene nada que decir, y alargar el corte hasta el cierre de una comilla abierta). Se añade una prueba con el texto real: `aBlankLineBetweenParagraphsDoesNotStall`, que exige que el párrafo posterior salga **en vivo** (no en `finish`) y que también funcione tras una regla `---` y un encabezado `###`.
+- **Archivos**: `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 492 pruebas, 0 fallos**).
+
 ### 2026-12-14 — Voz: el troceador ya no se atasca en la narración y «atrás» corta de verdad
 
 - **Rama**: `desarrollo`.
