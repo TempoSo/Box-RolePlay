@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: la lectura en vivo ya no se pierde y sigue al modelo por cláusulas
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **La voz ya no se pierde a mitad de respuesta.** El productor de voz en vivo se cerraba solo si pasaban 120 s sin trozos nuevos; una respuesta con un pensamiento largo (el log del 14/12 muestra 111 s entre el segundo trozo y el final) lo cerraba, y todo el texto posterior se quedaba mudo aunque siguiera apareciendo en el chat. Ahora: (a) el límite sube a **5 min**, (b) cada `liveFeed` refresca un latido aunque no produzca trozo, (c) el objeto `Live` marca `running=false` cuando su productor termina y (d) `liveEnd()` comprueba ese estado: si el lector ya se cerró, **lee el resto en un trabajo nuevo** en vez de encolarlo en una cola sin lector.
+  - **Troceado en vivo por cláusulas cada ~90 caracteres** (mínimo 24), en vez de esperar a la frase completa. Con el modelo escribiendo a 3,7-5,9 palabras por segundo, esperar al punto dejaba silencios de 10-30 s; con 2 hilos el motor sintetiza a la mitad de tiempo real, así que los trozos cortos ya no cuestan colchón. Sin coma utilizable se corta por el último espacio a partir de 60 caracteres; el tope duro sigue en 220.
+  - **Log del pensamiento**: en `AGLlamaPerf` se apunta «voz: el modelo piensa; la lectura en vivo espera» y «voz: fin del pensamiento», para casar los silencios con el estado real del modelo.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el log del 2026-12-14 (pasos 4-6, 2 hilos) muestra RTF de 0,34-0,62 en Supertonic y generaciones de 500-780 trozos a 3,7-5,9 t/s: el cuello de botella ya no es la síntesis sino el modelo de chat, y el corte de 120 s mataba la voz justo en las respuestas largas.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**72 suites, 489 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `61da1408061bef3592466721aad9bd80`, sin `testOnly`, en https://gofile.io/d/p7BKkW79.
+
 ### 2026-12-14 — Voz: pasos de Supertonic, 2 hilos por defecto y prioridad de audio
 
 - **Rama**: `desarrollo`.

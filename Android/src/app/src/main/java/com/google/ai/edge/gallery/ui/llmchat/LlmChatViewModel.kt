@@ -961,6 +961,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       val liveText = StringBuilder()
       var liveTried = false
       var liveOn = false
+      var thinkingLogged = false
       // BUG-004: texto crudo del motor para poder filtrar bloques de otros hablantes sobre el total.
       val rawAssistant = StringBuilder()
       val sceneFilter = sceneRestriction
@@ -1046,6 +1047,11 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
               // If thinking is enabled, add a thinking message.
               if (isThinking) {
+                if (!thinkingLogged) {
+                  thinkingLogged = true
+                  // La lectura en vivo se salta el pensamiento: se apunta para casar los silencios.
+                  android.util.Log.i("AGLlamaPerf", "voz: el modelo piensa; la lectura en vivo espera")
+                }
                 if (currentLastMessage?.type != ChatMessageType.THINKING) {
                   addMessage(
                     model = model,
@@ -1065,6 +1071,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                   partialContent = thinkingText!!,
                 )
               } else {
+                if (thinkingLogged) {
+                  thinkingLogged = false
+                  android.util.Log.i("AGLlamaPerf", "voz: fin del pensamiento")
+                }
                 if (currentLastMessage?.type == ChatMessageType.THINKING) {
                   val thinkingMsg = currentLastMessage as ChatMessageThinking
                   if (thinkingMsg.inProgress) {

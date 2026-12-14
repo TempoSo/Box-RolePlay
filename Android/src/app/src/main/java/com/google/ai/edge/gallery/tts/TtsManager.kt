@@ -244,8 +244,17 @@ object TtsManager {
   }
 
   // --- Voz en vivo: empieza a hablar con la primera frase completa mientras el modelo sigue escribiendo.
-  private class Live(val queue: LinkedBlockingQueue<String>, val streamer: SpeechStreamer)
+  private class Live(val queue: LinkedBlockingQueue<String>, val streamer: SpeechStreamer) {
+    /** false cuando el productor ya terminó (timeout o error): lo que llegue después no se lee. */
+    @Volatile var running = true
+
+    /** Última vez que llegó texto del modelo, aunque no produjera un trozo (p. ej. un pensamiento). */
+    @Volatile var lastFeedAt = System.currentTimeMillis()
+  }
   @Volatile private var live: Live? = null
+
+  /** Si el modelo deja de enviar texto: antes 120 s, demasiado poco con respuestas que piensan. */
+  private const val LIVE_IDLE_MS = 5L * 60 * 1000
 
   /** Interruptor "hablar mientras se genera" (la lectura automática debe estar activa). */
   fun liveEnabled(): Boolean {
@@ -270,15 +279,32 @@ object TtsManager {
   /** [fullText]: todo lo generado hasta ahora. */
   fun liveFeed(fullText: String) {
     val l = live ?: return
+    l.lastFeedAt = System.currentTimeMillis()
     l.streamer.push(fullText).forEach { l.queue.put(it) }
   }
 
-  /** Termina la lectura en vivo con el texto final. */
+  /**
+   * Termina la lectura en vivo con el texto final. Si el productor ya se había cerrado (una pausa
+   * larga del modelo lo dejó sin texto), el resto se lee en un trabajo nuevo en vez de perderse:
+   * antes la respuesta se quedaba muda a mitad y el texto seguía apareciendo en el chat.
+   */
   fun liveEnd(fullText: String) {
     val l = live ?: return
     live = null
-    l.streamer.finish(fullText).forEach { l.queue.put(it) }
-    l.queue.put(END)
+    val rest = l.streamer.finish(fullText)
+    if (l.running) {
+      rest.forEach { l.queue.put(it) }
+      l.queue.put(END)
+      return
+    }
+    val app = appContext ?: return
+    if (rest.isEmpty()) return
+    Log.w(TAG, "Voz en vivo: el lector se cerró antes que el texto; se dicen ${rest.size} trozos al final")
+    val inputs = resolveInputs(app, TtsSettingsStore(app)) ?: return
+    val q = LinkedBlockingQueue<String>()
+    rest.forEach { q.put(it) }
+    q.put(END)
+    launchJob(app, TtsSettingsStore(app), inputs, q)
   }
 
   /** Cancela la lectura en vivo (p. ej. el usuario detuvo la respuesta). */
@@ -447,8 +473,15 @@ object TtsManager {
           while (generation.get() == myGen && !failed.get()) {
             val chunk = queue.poll(250, TimeUnit.MILLISECONDS)
             if (chunk == null) {
-              // El modelo de chat puede tardar en escribir la siguiente frase; no esperar para siempre.
-              if (System.currentTimeMillis() - lastActivity > 120_000) break
+              // El modelo puede tardar en escribir la siguiente frase, o pararse a pensar. Solo se
+              // cierra si deja de enviar texto del todo (5 min): antes, a los 120 s, una respuesta
+              // con un pensamiento largo se quedaba muda a mitad.
+              val enVivo = live?.takeIf { it.queue === queue }
+              val ultimo = maxOf(lastActivity, enVivo?.lastFeedAt ?: 0L)
+              if (System.currentTimeMillis() - ultimo > LIVE_IDLE_MS) {
+                Log.w(TAG, "Voz en vivo: sin texto durante ${LIVE_IDLE_MS / 1000} s; se cierra la lectura")
+                break
+              }
               continue
             }
             if (chunk == END) break
@@ -480,6 +513,9 @@ object TtsManager {
         Log.e(TAG, "TTS failed", e)
         toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
         if (!playerStarted && generation.get() == myGen) finishJob()
+      } finally {
+        // Marca la lectura en vivo como cerrada para que liveEnd() sepa si el resto ya no tiene lector.
+        live?.let { if (it.queue === queue) it.running = false }
       }
     }
   }

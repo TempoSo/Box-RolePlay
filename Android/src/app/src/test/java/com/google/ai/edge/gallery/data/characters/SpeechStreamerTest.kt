@@ -61,7 +61,7 @@ class SpeechStreamerTest {
         assertEquals(listOf("$frase."), s.push("$antes$frase."))
     }
 
-    @Test fun exampleChunksBySentencesAndNotByClause() {
+    @Test fun exampleChunksByClausesWithinTheLiveBudget() {
         val texto =
             "El amor es un vínculo profundo de afecto, inclinación o entrega hacia alguien o algo, " +
                 "que combina emociones, cuidado, respeto y, a menudo, una decisión sostenida en el " +
@@ -74,10 +74,25 @@ class SpeechStreamerTest {
         assertEquals(
             listOf(
                 "El amor es un vínculo profundo de afecto,",
-                "inclinación o entrega hacia alguien o algo, que combina emociones, cuidado, respeto y, a menudo, una decisión sostenida en el tiempo.",
-                "Según el Diccionario de la lengua española de la RAE, también puede designar a la persona amada o al esmero puesto en una obra.",
+                "inclinación o entrega hacia alguien o algo,",
+                "que combina emociones, cuidado,",
+                "respeto y, a menudo, una decisión sostenida en el tiempo.",
+                "Según el Diccionario de la lengua española de la RAE,",
+                "también puede designar a la persona amada o al esmero puesto en una obra.",
             ),
             out,
+        )
+        // La gracia es que ningún trozo supere el presupuesto en vivo: el modelo escribe despacio
+        // y esperar a la frase entera dejaba silencios de 10-30 s.
+        assertTrue(out.all { it.length <= 90 })
+    }
+
+    @Test fun aClauseIsDeliveredBeforeTheSentenceEnds() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        assertEquals(
+            listOf("esto es una cláusula larga de prueba,"),
+            s.push("Hola, un gusto, esto es una cláusula larga de prueba, y sigue la frase con más texto"),
         )
     }
 

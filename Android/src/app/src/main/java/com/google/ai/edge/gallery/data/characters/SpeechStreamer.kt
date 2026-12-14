@@ -6,12 +6,12 @@ package com.google.ai.edge.gallery.data.characters
  * El primer trozo es corto para que el TTS empiece cuanto antes: la primera cláusula (coma, dos
  * puntos o punto y coma) o, si no hay, unas pocas palabras ([FIRST_MAX_WORDS]) tras esperar a la
  * primera coma hasta [FIRST_COMMA_WORDS] palabras para no partirla a la mitad («El amor es un
- * vínculo | profundo de afecto,» suena mal). A partir de ahí se entrega la **frase completa** hasta
- * . ! ? … o salto de línea: la reproducción va por delante (el sintetizador prepara el trozo
- * siguiente mientras suena el actual), así que ya no hace falta cortar por comas; una frase entera
- * amortiza el coste fijo de cada arranque del motor y conserva la entonación de la coma dentro del
- * texto. Si el modelo escribe un párrafo sin puntuación, se corta al llegar a [MAX_CHARS] por la
- * cláusula o el espacio más cercano para no quedarse esperando.
+ * vínculo | profundo de afecto,» suena mal). A partir de ahí se entrega cada **cláusula** en cuanto
+ * hay [MAX_LIVE_CHARS] caracteres (o la frase completa si termina antes): el modelo de chat escribe
+ * a 4-6 palabras por segundo y esperar a la frase entera dejaba silencios de 10-30 s. La coma se
+ * conserva como frontera natural y la síntesis va por delante, así que los trozos cortos no cuestan
+ * colchón. Si el modelo escribe un párrafo sin puntuación, se corta por el espacio más cercano a
+ * [MAX_LIVE_CHARS] y, como último recurso, en [MAX_CHARS].
  *
  * Los trozos minúsculos («Sí.») se unen al vecino: sintetizarlos solos cuesta hasta un segundo de
  * relleno del motor. Si el trozo minúsculo queda al final de lo generado, se espera a la frase
@@ -72,11 +72,20 @@ class SpeechStreamer(private val scope: SpeechScope) {
             return afterWords(text, FIRST_MAX_WORDS)
         }
 
-        // Solo se busca dentro de una ventana: una frase kilométrica sin punto no puede bloquear
-        // el TTS esperando un final que quizá tarde.
-        val head = if (text.length > MAX_CHARS) text.substring(0, MAX_CHARS) else text
+        // En vivo el modelo escribe a 4-6 palabras por segundo: esperar a la frase entera deja
+        // silencios de 10-30 s. Se entrega cada cláusula en cuanto hay ~90 caracteres (o la frase
+        // completa si termina antes). Con 2 hilos el motor va a la mitad de tiempo real, así que
+        // los trozos cortos no cuestan colchón.
+        val head = if (text.length > MAX_LIVE_CHARS) text.substring(0, MAX_LIVE_CHARS) else text
         val sentence = sentenceEnd(head)
         if (sentence > 0) return sentence
+        val clause = head.indexOfLast { it == ',' || it == ';' || it == ':' }
+        if (clause >= MIN_LIVE_CHARS) return clause + 1
+        if (text.length >= MAX_LIVE_CHARS) {
+            // Sin coma utilizable: se corta por el último espacio para que la voz no se quede muda.
+            val space = head.lastIndexOf(' ')
+            if (space >= MAX_LIVE_CHARS * 2 / 3) return space + 1
+        }
         if (text.length >= MAX_CHARS) return boundedCut(text)
         return 0
     }
@@ -138,8 +147,11 @@ class SpeechStreamer(private val scope: SpeechScope) {
         const val FIRST_MAX_WORDS = 5
         /** Palabras que se espera la primera coma antes de arrancar sin ella. */
         const val FIRST_COMMA_WORDS = 10
-        /** Tope de una frase para la voz (~35-40 palabras): más largo no aporta y un trozo
-         *  vacío costaría muchos segundos. */
+        /** Tope duro de un trozo: uno vacío costaría muchos segundos. */
         const val MAX_CHARS = 220
+        /** En vivo: longitud a partir de la cual se entrega la cláusula (≈6 s de audio). */
+        const val MAX_LIVE_CHARS = 90
+        /** Cláusula mínima antes de cortar: evita trozos de «Sí,» que pagan el coste fijo. */
+        const val MIN_LIVE_CHARS = 24
     }
 }
