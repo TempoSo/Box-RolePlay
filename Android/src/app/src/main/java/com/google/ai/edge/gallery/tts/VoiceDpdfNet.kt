@@ -8,12 +8,23 @@ import java.io.File
 /** Con qué se limpia la «Referencia» que se guarda y se pasa a Pocket TTS. */
 enum class ReferenceDenoiser { NONE, RNNOISE, DPDFNET }
 
+/** Por encima de este SNR (°) la toma ya es muy limpia y denoisar solo quitaría detalle de la voz. */
+const val CLEAN_SNR_DB = 40f
+
 /**
- * Decide la limpieza de la referencia. DPDFNet manda si se pidió y funcionó; si no, RNNoise; si
- * ninguno se aplicó, la señal sale tal cual. Es lógica pura para poder probarla en JVM.
+ * Decide la limpieza de la referencia. Si la toma original ya es muy limpia ([sourceSnrDb] alto),
+ * no se denoisa: los denoisers (también DPDFNet) recortan algo de agudos y en una fuente sin ruido
+ * solo resta fidelidad. Si no, DPDFNet manda si se pidió y funcionó; si no, RNNoise; si ninguno se
+ * aplicó, la señal sale tal cual. Es lógica pura para poder probarla en JVM.
  */
-fun chooseReferenceDenoiser(rnnoise: Boolean, dpdfnet: Boolean, preferDpdfnet: Boolean): ReferenceDenoiser =
+fun chooseReferenceDenoiser(
+  rnnoise: Boolean,
+  dpdfnet: Boolean,
+  preferDpdfnet: Boolean,
+  sourceSnrDb: Float? = null,
+): ReferenceDenoiser =
   when {
+    sourceSnrDb != null && sourceSnrDb >= CLEAN_SNR_DB -> ReferenceDenoiser.NONE
     preferDpdfnet && dpdfnet -> ReferenceDenoiser.DPDFNET
     rnnoise -> ReferenceDenoiser.RNNOISE
     else -> ReferenceDenoiser.NONE

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.data.characters.WavReader
+import com.google.ai.edge.gallery.tts.CLEAN_SNR_DB
 import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.ReferenceDenoiser
 import com.google.ai.edge.gallery.tts.chooseReferenceDenoiser
@@ -116,6 +117,8 @@ private data class StudioAnalysis(
   val reference: StudioVariant,
   /** Con qué se limpió la referencia guardada, para explicarlo en el paso 4. */
   val referenceDenoiser: ReferenceDenoiser,
+  /** SNR estimado de la toma antes de procesarla (dB); null si no se pudo medir. */
+  val sourceSnrDb: Float?,
   val basic: StudioVariant,
   val enhanced: StudioVariant?,
   val dpdfnet: StudioVariant?,
@@ -171,7 +174,9 @@ private fun buildAnalysis(
   val dpdfnet =
     if (VoiceDpdfNet.isReady(context)) VoiceDpdfNet.denoise(context, fx.samples, sample.pcm.sampleRate) else null
   val cleanDpdfnet = dpdfnet?.takeIf { it.applied }
-  val referenceDenoiser = chooseReferenceDenoiser(cleanRnnoise != null, cleanDpdfnet != null, config.dpdfnetReference)
+  val sourceSnr = VoiceCleaner.estimateSnrDb(selected, sample.pcm.sampleRate)
+  val referenceDenoiser =
+    chooseReferenceDenoiser(cleanRnnoise != null, cleanDpdfnet != null, config.dpdfnetReference, sourceSnr)
   val referenceInput =
     when (referenceDenoiser) {
       ReferenceDenoiser.DPDFNET -> cleanDpdfnet!!.samples
@@ -184,7 +189,10 @@ private fun buildAnalysis(
       when (referenceDenoiser) {
         ReferenceDenoiser.DPDFNET -> listOf("Referencia con DPDFNet: conserva mejor los agudos que RNNoise.")
         ReferenceDenoiser.RNNOISE -> listOf("Referencia con RNNoise y altas recuperadas de la toma original (solo donde hay voz).")
-        ReferenceDenoiser.NONE -> emptyList()
+        ReferenceDenoiser.NONE ->
+          if (sourceSnr != null && sourceSnr >= CLEAN_SNR_DB)
+            listOf("La toma ya es muy limpia (SNR ≈ %.0f dB): la referencia se guarda sin denoiser para no perder detalle.".format(sourceSnr))
+          else emptyList()
       }
   // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
   val reference =
@@ -230,6 +238,7 @@ private fun buildAnalysis(
     fx.gateReducedPct,
     referenceVariant,
     referenceDenoiser,
+    sourceSnr,
     basicVariant,
     enhancedVariant,
     dpdfnetVariant,
@@ -724,7 +733,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 SwitchRow("Reducir ruido con RNNoise", "Se aplica a la referencia que se guarda y a la variante de comparación.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
                 SwitchRow(
                   "Usar DPDFNet en la referencia",
-                  "Alternativa a RNNoise: conserva mejor los agudos. Abajo se comparan siempre las dos; esto decide cuál se guarda.",
+                  "Por defecto sí: conserva mejor los agudos que RNNoise. Abajo se comparan siempre las dos; si la toma ya es muy limpia, la referencia se guarda sin denoiser.",
                   config.dpdfnetReference,
                   enabled = VoiceDpdfNet.isLibraryAvailable(),
                 ) { changeConfig(config.copy(dpdfnetReference = it)) }
@@ -899,8 +908,13 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     "Se guarda la variante «Referencia»: con DPDFNet y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
                   ReferenceDenoiser.RNNOISE ->
                     "Se guarda la variante «Referencia»: con RNNoise y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
-                  else ->
-                    "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise o DPDFNet para que salga limpia."
+                  else -> {
+                    val snr = analysis?.sourceSnrDb
+                    if (snr != null && snr >= CLEAN_SNR_DB)
+                      "Se guarda la variante «Referencia» (pausas naturales) sin denoiser: la toma ya es muy limpia (SNR ≈ %.0f dB). Es lo que clona Pocket TTS.".format(snr)
+                    else
+                      "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise o DPDFNet para que salga limpia."
+                  }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

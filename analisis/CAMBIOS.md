@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: DPDFNet por defecto en la Referencia y sin denoiser en tomas ya limpias
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **DPDFNet por defecto en «Referencia»** (`VoiceLabConfig.dpdfnetReference = true` y migración única `ref_dpdfnet_v1` en `VoiceLabSettings.load`): DPDFNet conserva bastante mejor los agudos que RNNoise (medido sobre la Lola: 2-4 kHz 1,4 % frente a 1,2 %; 4-8 kHz 0,2 % frente a 0,1 %; el original es 2,0 % y 0,4 %). Si el AAR no trae DPDFNet, cae a RNNoise como antes. Quien apague el interruptor después conserva su elección.
+  - **Sin denoiser en tomas ya limpias**: `VoiceCleaner.estimateSnrDb(x, sr)` público (SNR voz/fondo sin procesar) y `chooseReferenceDenoiser(..., sourceSnrDb)`: si el SNR es ≥ 40 dB (`CLEAN_SNR_DB`) la referencia se guarda **sin denoiser** (cadena de efectos + pausas naturales). En una fuente ya limpia (Lola: ~66 dB) RNNoise y DPDFNet solo restaban detalle; la variante sin denoiser es la más fiel al original. En grabaciones con ruido normal manda DPDFNet.
+  - **UI**: el interruptor «Usar DPDFNet en la referencia» explica que es por defecto y que las tomas limpias se guardan sin denoiser; el paso 4 lo indica cuando aplica.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceDpdfNet.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceCleaner.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLabSettings.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceDpdfNetTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceCleanerTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el defecto guardaba RNNoise (el denoiser que más agudos recorta) y lo aplicaba también a fuentes ya limpias.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 500 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `76c5655667d5f19188c6d914cfd1f32e`, sin `testOnly`, en https://gofile.io/d/3mUB2FTD.
+
 ### 2026-12-14 — Voz: la puerta de efectos cortaba la segunda mitad de la toma (Lola salía a 3,3 s)
 
 - **Rama**: `desarrollo`.

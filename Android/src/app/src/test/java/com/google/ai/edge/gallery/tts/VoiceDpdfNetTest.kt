@@ -40,4 +40,29 @@ class VoiceDpdfNetTest {
       chooseReferenceDenoiser(rnnoise = false, dpdfnet = true, preferDpdfnet = false),
     )
   }
+
+  @Test
+  fun unaTomaYaMuyLimpiaSeGuardaSinDenoiser() {
+    // SNR alto (Lola: ~66 dB): ni DPDFNet ni RNNoise, para no restar agudos a una fuente sin ruido.
+    assertEquals(
+      ReferenceDenoiser.NONE,
+      chooseReferenceDenoiser(rnnoise = true, dpdfnet = true, preferDpdfnet = true, sourceSnrDb = 66f),
+    )
+    assertEquals(
+      ReferenceDenoiser.NONE,
+      chooseReferenceDenoiser(rnnoise = true, dpdfnet = false, preferDpdfnet = false, sourceSnrDb = CLEAN_SNR_DB),
+    )
+  }
+
+  @Test
+  fun unaTomaConRuidoNormalSiSeDenoisaConDpdfnet() {
+    assertEquals(
+      ReferenceDenoiser.DPDFNET,
+      chooseReferenceDenoiser(rnnoise = true, dpdfnet = true, preferDpdfnet = true, sourceSnrDb = CLEAN_SNR_DB - 0.1f),
+    )
+    assertEquals(
+      ReferenceDenoiser.DPDFNET,
+      chooseReferenceDenoiser(rnnoise = true, dpdfnet = true, preferDpdfnet = true, sourceSnrDb = null),
+    )
+  }
 }

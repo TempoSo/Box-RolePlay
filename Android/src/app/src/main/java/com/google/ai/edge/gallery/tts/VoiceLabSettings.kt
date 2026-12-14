@@ -7,10 +7,11 @@ data class VoiceLabConfig(
   /** RNNoise se aplica a la referencia guardada, no solo a la variante de comparación. */
   val rnnoise: Boolean = true,
   /**
-   * Limpia la «Referencia» que se guarda con DPDFNet en lugar de RNNoise. La comparación muestra
-   * siempre DPDFNet cuando el modelo está disponible, para poder escuchar las dos.
+   * Limpia la «Referencia» que se guarda con DPDFNet en lugar de RNNoise. Por defecto sí: DPDFNet
+   * conserva bastante mejor los agudos que RNNoise (medido sobre la Lola: 2-4 kHz y 4-8 kHz más
+   * fieles al original). La comparación muestra siempre las dos, para poder escuchar.
    */
-  val dpdfnetReference: Boolean = false,
+  val dpdfnetReference: Boolean = true,
   /** El limpiador ya fija el nivel de la voz; este refuerzo queda desactivado por defecto. */
   val normalize: Boolean = false,
   /** Pico del refuerzo opcional: 0,55 deja margen para no clonar una voz casi saturada. */
@@ -48,14 +49,17 @@ object VoiceLabSettings {
   private const val K_TRIM = "fx_trim"
   /** Migración única: las instalaciones anteriores guardaban doble normalización a pico 0,92. */
   private const val K_LEVEL_FIX = "level_fix_v2"
+  /** Migración única: las instalaciones viejas pasaban a RNNoise en la referencia; ahora DPDFNet. */
+  private const val K_REF_FIX = "ref_dpdfnet_v1"
 
   fun load(context: Context): VoiceLabConfig {
     val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val default = VoiceFx.Chain()
     val migrated = p.getBoolean(K_LEVEL_FIX, false)
+    val refFixed = p.getBoolean(K_REF_FIX, false)
     return VoiceLabConfig(
       rnnoise = p.getBoolean(K_RNNOISE, true),
-      dpdfnetReference = p.getBoolean(K_DPDFNET, false),
+      dpdfnetReference = if (refFixed) p.getBoolean(K_DPDFNET, true) else true,
       normalize = if (migrated) p.getBoolean(K_NORMALIZE, false) else false,
       targetPeak = if (migrated) p.getFloat(K_PEAK, 0.55f) else 0.55f,
       maxSeconds = p.getFloat(K_MAX, 12f),
@@ -81,6 +85,7 @@ object VoiceLabSettings {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
       putBoolean(K_RNNOISE, config.rnnoise)
       putBoolean(K_DPDFNET, config.dpdfnetReference)
+      putBoolean(K_REF_FIX, true)
       putBoolean(K_NORMALIZE, config.normalize)
       putFloat(K_PEAK, config.targetPeak)
       putFloat(K_MAX, config.maxSeconds)

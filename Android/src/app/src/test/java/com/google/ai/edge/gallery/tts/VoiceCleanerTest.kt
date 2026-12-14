@@ -113,4 +113,25 @@ class VoiceCleanerTest {
     assertTrue(res.report.notes.any { "tramo" in it })
     assertTrue(res.samples.all { !it.isNaN() })
   }
+
+  @Test fun estimaElSnrSinProcesarLaToma() {
+    // 1 s de silencio digital + 1 s de voz: fondo ínfimo -> SNR altísimo (se salta el denoiser).
+    val limpia = FloatArray(sr * 2)
+    for (i in sr until sr * 2) limpia[i] = (0.3 * sin(2 * PI * 200 * i / sr)).toFloat()
+    val snrLimpia = VoiceCleaner.estimateSnrDb(limpia, sr)
+    assertTrue("snr limpia=$snrLimpia", snrLimpia != null && snrLimpia >= CLEAN_SNR_DB)
+
+    // Voz con ruido de fondo constante: SNR bajo -> toca denoiser.
+    val r = java.util.Random(3)
+    val ruidosa =
+      FloatArray(sr * 2) { i ->
+        val t = i / sr.toFloat()
+        val voz = if (i >= sr) (0.3 * sin(2 * PI * 200 * t)).toFloat() else 0f
+        voz + 0.05f * r.nextGaussian().toFloat()
+      }
+    val snrRuidosa = VoiceCleaner.estimateSnrDb(ruidosa, sr)
+    assertTrue("snr ruidosa=$snrRuidosa", snrRuidosa != null && snrRuidosa < CLEAN_SNR_DB)
+
+    assertEquals(null, VoiceCleaner.estimateSnrDb(FloatArray(sr), sr))
+  }
 }

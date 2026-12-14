@@ -270,6 +270,21 @@ object VoiceCleaner {
   private fun speechThreshold(rms: FloatArray): Float =
     max(max(percentile(rms, 0.10f) * 3f, percentile(rms, 0.90f) * 0.06f), 0.003f)
 
+  /**
+   * SNR estimado de una toma en dB (voz percentil 90 / fondo percentil 10), sin procesarla. Sirve
+   * para decidir si merece la pena denoisar: una fuente ya limpia no gana nada y pierde agudos.
+   * Devuelve null si no hay voz o no se puede medir; 99 si el fondo es silencio digital.
+   */
+  fun estimateSnrDb(x: FloatArray, sr: Int): Float? {
+    if (x.isEmpty()) return null
+    val rms = frameRms(x, sr)
+    val noise = percentile(rms, 0.10f)
+    val speech = percentile(rms, 0.90f)
+    if (speech <= 1e-6f || speech <= noise) return null
+    if (noise <= 1e-6f) return 99f
+    return 20f * log10(speech / noise)
+  }
+
   private fun estimateSnr(rms: FloatArray): Float? {
     val noise = percentile(rms, 0.10f)
     val speech = percentile(rms, 0.90f)
