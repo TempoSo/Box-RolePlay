@@ -129,11 +129,13 @@ object VoiceFx {
     }
   }
 
-  /** Puerta de ruido por tramos de 10 ms con ataque/release; devuelve también % de cierre. */
+  /** Puerta de ruido por tramos de 20 ms (los mismos que frameRms) con ataque/release; devuelve % de cierre. */
   private fun gate(x: FloatArray, sr: Int, thresholdDb: Float): Result {
-    val frame = max(1, sr / 100)
+    // Mismo tramo que VoiceCleaner.frameRms (20 ms). Con 10 ms el índice i/frame avanzaba al doble
+    // y se salía de la tabla a mitad del audio: desde ahí comparaba contra el último tramo
+    // (silencio) y cerraba la puerta sobre la segunda mitad de la frase.
+    val frame = max(1, sr / 50)
     val levels = VoiceCleaner.frameRms(x, sr)
-    val threshold = dbToLinear(thresholdDb)
     var env = 1f
     var closed = 0
     val out = FloatArray(x.size)
@@ -141,11 +143,12 @@ object VoiceFx {
       val f = min(levels.lastIndex, i / frame)
       val db = 20f * log10(levels[f] + 1e-7f)
       val target = if (db < thresholdDb) 0.05f else 1f
-      if (db < thresholdDb && f < levels.size) closed++
+      if (db < thresholdDb) closed++
       env += (target - env) * (if (target < env) 0.06f else 0.35f)
       out[i] = x[i] * env
     }
-    val pct = closed * frame * 100f / x.size
+    // «closed» cuenta muestras, no tramos: antes se multiplicaba por frame y salía siempre 100 %.
+    val pct = closed * 100f / x.size
     return Result(out, emptyList(), pct.coerceIn(0f, 100f))
   }
 

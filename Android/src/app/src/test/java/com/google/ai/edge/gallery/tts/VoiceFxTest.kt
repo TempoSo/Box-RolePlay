@@ -30,6 +30,25 @@ class VoiceFxTest {
     assertTrue(out.gateReducedPct > 80f)
   }
 
+  @Test fun laPuertaNoCierraLaSegundaMitadDeUnaTomaConSilencioAlFinal() {
+    // Caso real (Lola): voz durante 1 s y 0,5 s de silencio al final. El índice de tramos se salía
+    // de la tabla a mitad y la puerta atenuaba la segunda mitad de la voz, que el VAD luego recortaba.
+    val voz = tone(1f, 0.4f)
+    val x = FloatArray(sr * 3 / 2)
+    System.arraycopy(voz, 0, x, 0, voz.size)
+    val out = VoiceFx.apply(x, sr, VoiceFx.Chain(gateDb = -45f, compRatio = 1f, trimSilence = false, fadeMs = 0))
+    fun rms(a: FloatArray, from: Int, to: Int): Double {
+      var acc = 0.0
+      for (i in from until to) acc += a[i] * a[i]
+      return kotlin.math.sqrt(acc / (to - from))
+    }
+    val primera = rms(out.samples, sr / 4, sr / 2)
+    val segunda = rms(out.samples, sr / 2, sr * 3 / 4)
+    assertTrue("Primera mitad=$primera, segunda=$segunda", segunda > primera * 0.8)
+    // La puerta solo debe cerrarse en el silencio final (~33 %), no en toda la toma.
+    assertTrue("gateReducedPct=${out.gateReducedPct}", out.gateReducedPct in 25f..45f)
+  }
+
   @Test fun elCompresorBajaLosPicos() {
     val loud = tone(1f, 0.95f)
     val out = VoiceFx.apply(loud, sr, VoiceFx.Chain(gateDb = -80f, compThresholdDb = -20f, compRatio = 8f, trimSilence = false))

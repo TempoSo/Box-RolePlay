@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: la puerta de efectos cortaba la segunda mitad de la toma (Lola salía a 3,3 s)
+
+- **Rama**: `desarrollo`.
+- **Bug**: `VoiceFx.gate()` calculaba los tramos de la puerta con `sr / 100` (10 ms) pero `VoiceCleaner.frameRms` devuelve tramos de `sr / 50` (20 ms). El índice `i / frame` avanzaba al doble y se salía de la tabla **a mitad del audio**: desde ahí comparaba contra el último tramo (el silencio del final) y bajaba la puerta al 5 % sobre toda la segunda mitad de la frase. El VAD de `VoiceCleaner` veía esa mitad como silencio y la recortaba. Con la Lola original (9,55 s, ~6,5 s de voz) las cuatro variantes (Referencia, Limpia, RNNoise, DPDFNet) salían a ~3,35 s con la frase cortada a mitad de palabra; además `gateReducedPct` daba siempre 100 % porque multiplicaba por `frame` un contador de muestras.
+- **Arreglo**: mismo tramo de 20 ms que `frameRms` en `gate()` y porcentaje `closed * 100 / muestras` (sin multiplicar por `frame`). El resto de la cadena (márgenes de 150 ms en `VoiceCleaner`, 60 ms en `VoiceFx.trim`, 24 kHz de salida, DPDFNet/RNNoise sobre la toma completa) ya era correcto.
+- **Verificación con la Lola original** (test temporal con `VoiceFx.apply` + `VoiceCleaner.clean`): FX 6,58 s (antes ~3,3 s), puerta activa 10,6 % (antes 100 %), resultado 6,37 s con 5,22 s de voz detectada. Test nuevo: `laPuertaNoCierraLaSegundaMitadDeUnaTomaConSilencioAlFinal`.
+- **Nota**: las voces guardadas antes del arreglo siguen cortadas; hay que reprocesarlas desde la toma original y volver a guardarlas (en «Tomas» conserva el original).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceFx.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceFxTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: sin este arreglo ninguna variante de Voice Studio servía como referencia de Pocket TTS (frase truncada); con él las cuatro conservan la frase completa.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 497 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `daded126d690c05d2c730ad30e8616cb`, sin `testOnly`, en https://gofile.io/d/rbMihTCM.
+
 ### 2026-12-14 — Voz: validación en dispositivo y retirada del respaldo
 
 - **Qué**: el usuario validó la APK del commit `8a2b274` (MD5 `542e7f79a411f4117c26ba3c6cc2b15b`, https://gofile.io/d/eZO5ok3A) con Supertonic a 6 pasos y 2 hilos, escuchando 10 minutos seguidos con Gemma 4 E4B (litertlm): sin cortes bruscos, sin silencios largos y con puntuación natural. El limitante pasa a ser el modelo de chat. A petición suya se retira la copia de seguridad: etiqueta `respaldo-voz-55e5d65` borrada en local y en origin, y carpeta `~/Descargas/respaldo-voz-55e5d65/` eliminada. Sin cambios de código.
