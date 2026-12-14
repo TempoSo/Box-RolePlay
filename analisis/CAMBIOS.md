@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: cortes en puntuación (ventana 150, sin dos puntos, paréntesis sin comas)
+
+- **Rama**: `desarrollo`.
+- **Copia de seguridad**: etiqueta `respaldo-voz-55e5d65` (empujada a origin) y copia de `SpeechStreamer.kt`, `SpeechText.kt`, `TtsManager.kt`, `SpeechStreamerTest.kt`, `CAMBIOS.md` y `PLAN_PRUEBAS.md` en `~/Descargas/respaldo-voz-55e5d65/`.
+- **Qué**:
+  - **Ventana de corte en vivo 90 → 150 caracteres** (`MAX_LIVE_CHARS`): si el modelo no ha terminado la frase, se busca la última coma o punto y coma dentro de 150 car en vez de 90; el corte por espacio queda solo como último recurso si no hay ninguna puntuación en toda la ventana. El primer trozo no cambia.
+  - **Los dos puntos ya no cierran trozo**: una lista («…dos grupos: África es…») sigue en el mismo trozo hasta la siguiente coma o punto; antes el trozo acababa en `:` con caída de punto y sonaba a fin de frase.
+  - **Paréntesis, corchetes y llaves → espacio, no coma**: `normalizeChars` los sustituía por `, ` e inventaba pausas («la tecnología, navegación, impresión, se difundió»).
+  - **El punto de una lista no es final de frase**: «1. África…», «### 2. …» o «**3.** …» ya no se parten en el «1.» (nuevo `isListMarkerDot`); los decimales y los puntos suspensivos siguen protegidos.
+  - Se mantiene el mínimo de cláusula (24 car) para no trocear en comas demasiado tempranas.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechTextTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: los cortes a mitad de cláusula hacían que el motor cerrara la entonación como un punto y sonaba a lectura sin puntuación; con frases largas del modelo de chat, la ventana de 90 car llegaba antes que la coma siguiente.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 496 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `542e7f79a411f4117c26ba3c6cc2b15b`, sin `testOnly`, en https://gofile.io/d/eZO5ok3A.
+
 ### 2026-12-14 — Voz: trozo minúsculo retenido (voz muda) y OOM al guardar el WAV
 
 - **Rama**: `desarrollo`.

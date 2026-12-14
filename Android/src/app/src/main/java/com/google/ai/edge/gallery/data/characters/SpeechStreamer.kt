@@ -6,12 +6,14 @@ package com.google.ai.edge.gallery.data.characters
  * El primer trozo es corto para que el TTS empiece cuanto antes: la primera cláusula (coma, dos
  * puntos o punto y coma) o, si no hay, unas pocas palabras ([FIRST_MAX_WORDS]) tras esperar a la
  * primera coma hasta [FIRST_COMMA_WORDS] palabras para no partirla a la mitad («El amor es un
- * vínculo | profundo de afecto,» suena mal). A partir de ahí se entrega cada **cláusula** en cuanto
- * hay [MAX_LIVE_CHARS] caracteres (o la frase completa si termina antes): el modelo de chat escribe
- * a 4-6 palabras por segundo y esperar a la frase entera dejaba silencios de 10-30 s. La coma se
- * conserva como frontera natural y la síntesis va por delante, así que los trozos cortos no cuestan
- * colchón. Si el modelo escribe un párrafo sin puntuación, se corta por el espacio más cercano a
- * [MAX_LIVE_CHARS] y, como último recurso, en [MAX_CHARS].
+ * vínculo | profundo de afecto,» suena mal). A partir de ahí se entrega la **frase completa** si
+ * termina dentro de [MAX_LIVE_CHARS] caracteres; si no, se corta en la última **coma o punto y
+ * coma** de esa ventana, y solo si no hay ninguna se corta por un espacio. El modelo de chat escribe
+ * a 4-6 palabras por segundo y esperar a la frase entera dejaba silencios de 10-30 s; la ventana de
+ * 150 caracteres cabe de sobra en el audio del trozo anterior. Cortar en una coma conserva la
+ * entonación de continuación; cortar a mitad de cláusula hace que el motor cierre la frase con
+ * caída de punto y suene a alguien que no sabe puntuar. Los dos puntos no cierran el trozo (una
+ * lista sigue después) y el punto de «1.» no cuenta como final de frase.
  *
  * Los trozos minúsculos («Sí.») se unen al vecino: sintetizarlos solos cuesta hasta un segundo de
  * relleno del motor. Si el trozo minúsculo queda al final de lo generado, se espera a la frase
@@ -117,16 +119,17 @@ class SpeechStreamer(private val scope: SpeechScope) {
         }
 
         // En vivo el modelo escribe a 4-6 palabras por segundo: esperar a la frase entera deja
-        // silencios de 10-30 s. Se entrega cada cláusula en cuanto hay ~90 caracteres (o la frase
-        // completa si termina antes). Con 2 hilos el motor va a la mitad de tiempo real, así que
-        // los trozos cortos no cuestan colchón.
+        // silencios de 10-30 s. Se entrega cada frase o, si no ha terminado, el final de la
+        // última cláusula dentro de una ventana de ~150 caracteres. El espacio es el último
+        // recurso: cortar a mitad de cláusula hace que el motor cierre la entonación como si
+        // hubiera un punto y suena a alguien que no sabe puntuar.
         val head = if (text.length > MAX_LIVE_CHARS) text.substring(0, MAX_LIVE_CHARS) else text
         val sentence = sentenceEnd(head)
         if (sentence > 0) return sentence
-        val clause = head.indexOfLast { it == ',' || it == ';' || it == ':' }
+        val clause = head.indexOfLast { it == ',' || it == ';' }
         if (clause >= MIN_LIVE_CHARS) return clause + 1
         if (text.length >= MAX_LIVE_CHARS) {
-            // Sin coma utilizable: se corta por el último espacio para que la voz no se quede muda.
+            // Sin puntuación en toda la ventana: se corta por el último espacio para no quedarse mudo.
             val space = head.lastIndexOf(' ')
             if (space >= MAX_LIVE_CHARS * 2 / 3) return space + 1
         }
@@ -134,13 +137,17 @@ class SpeechStreamer(private val scope: SpeechScope) {
         return 0
     }
 
-    /** Índice justo después del último final de frase real (sin «3.5» ni «...»). */
+    /**
+     * Índice justo después del último final de frase real: sin decimales («3.5»), sin puntos
+     * suspensivos («...») y sin el punto de una lista («1. África», «### 1. …»).
+     */
     private fun sentenceEnd(text: String): Int {
         var end = -1
         for (i in text.indices) {
             when (text[i]) {
                 '\n' -> end = i + 1
                 '.', '!', '?', '…' -> {
+                    if (text[i] == '.' && isListMarkerDot(text, i)) continue
                     val glued =
                         text[i] == '.' && i + 1 < text.length &&
                             (text[i + 1].isLetterOrDigit() || text[i + 1] == '.')
@@ -151,10 +158,24 @@ class SpeechStreamer(private val scope: SpeechScope) {
         return end
     }
 
+    /** ¿El punto en [dot] cierra un número de lista («1.», «**2.**», «### 3.»)? */
+    private fun isListMarkerDot(text: String, dot: Int): Boolean {
+        if (dot == 0 || !text[dot - 1].isDigit()) return false
+        var j = dot - 1
+        while (j >= 0 && text[j].isDigit()) j--
+        var k = j
+        while (k >= 0 && text[k] != '\n') {
+            val c = text[k]
+            if (c != ' ' && c != '\t' && c != '*' && c != '#' && c != '_' && c != '-' && c != '>' && c != '+') return false
+            k--
+        }
+        return true
+    }
+
     /** Corte dentro de [MAX_CHARS]: la cláusula cercana al límite o, si no, el último espacio. */
     private fun boundedCut(text: String): Int {
         val window = text.substring(0, MAX_CHARS)
-        val clause = window.indexOfLast { it == ',' || it == ';' || it == ':' }
+        val clause = window.indexOfLast { it == ',' || it == ';' }
         if (clause >= MAX_CHARS * 2 / 3) return clause + 1
         val space = window.lastIndexOf(' ')
         return if (space > MAX_CHARS / 3) space + 1 else MAX_CHARS
@@ -193,8 +214,8 @@ class SpeechStreamer(private val scope: SpeechScope) {
         const val FIRST_COMMA_WORDS = 10
         /** Tope duro de un trozo: uno vacío costaría muchos segundos. */
         const val MAX_CHARS = 220
-        /** En vivo: longitud a partir de la cual se entrega la cláusula (≈6 s de audio). */
-        const val MAX_LIVE_CHARS = 90
+        /** En vivo: ventana para buscar el final de frase o la última cláusula (≈10 s de audio). */
+        const val MAX_LIVE_CHARS = 150
         /** Cláusula mínima antes de cortar: evita trozos de «Sí,» que pagan el coste fijo. */
         const val MIN_LIVE_CHARS = 24
         /** Con un trozo minúsculo retenido, texto suficiente detrás para unirlo y seguir. */

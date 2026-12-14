@@ -47,7 +47,8 @@ class SpeechTextTest {
     }
 
     @Test fun normalizaCaracteresParaElMotor() {
-        assertEquals("sonríe, Dijo hola d'accord y más texto; costó 3.5 dólares.", SpeechText.stripFormatting("(sonríe) Dijo “hola” d’accord & más\u00A0texto\u200B; costó 3.5 dólares."))
+        // Los paréntesis se quitan con un espacio, no con una coma: antes metían pausas que no existían.
+        assertEquals("sonríe Dijo hola d'accord y más texto; costó 3.5 dólares.", SpeechText.stripFormatting("(sonríe) Dijo “hola” d’accord & más\u00A0texto\u200B; costó 3.5 dólares."))
     }
 
     @Test fun decimalesYPuntosSuspensivosNoCortanLaFrase() {

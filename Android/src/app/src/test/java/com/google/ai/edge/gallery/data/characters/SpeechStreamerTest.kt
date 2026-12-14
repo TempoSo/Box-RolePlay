@@ -82,9 +82,42 @@ class SpeechStreamerTest {
             ),
             out,
         )
-        // La gracia es que ningún trozo supere el presupuesto en vivo: el modelo escribe despacio
+        // La gracia es que ningún trozo supere la ventana en vivo: el modelo escribe despacio
         // y esperar a la frase entera dejaba silencios de 10-30 s.
-        assertTrue(out.all { it.length <= 90 })
+        assertTrue(out.all { it.length <= 150 })
+    }
+
+    @Test fun theWindowReachesTheNextCommaInsteadOfCuttingAtASpace() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        val larga =
+            "hay una frase muy larga sin ninguna pausa hasta que llegamos a la coma que está bastante " +
+                "lejos del principio de todo"
+        val texto = "Hola, un gusto, $larga, y luego sigue el resto de la frase con más palabras todavía."
+        val out = mutableListOf<String>()
+        for (i in 40..texto.length) out += s.push(texto.substring(0, i))
+        out += s.finish(texto)
+        // La coma está más allá de los 90 caracteres: antes se cortaba por espacio a mitad de
+        // cláusula; ahora se espera a la coma y la entonación continúa.
+        assertEquals("hay una frase muy larga sin ninguna pausa hasta que llegamos a la coma que está bastante lejos del principio de todo,", out.first())
+    }
+
+    @Test fun aColonDoesNotCloseTheChunk() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        val texto =
+            "Hola, un gusto, hay dos grupos claros y distintos: los rocosos, que son pequeños, y los gaseosos."
+        val out = mutableListOf<String>()
+        for (i in 40..texto.length) out += s.push(texto.substring(0, i))
+        out += s.finish(texto)
+        // Los dos puntos no cierran el trozo (seguiría con caída de punto y luego la lista).
+        assertEquals("hay dos grupos claros y distintos: los rocosos,", out.first())
+    }
+
+    @Test fun aListNumberIsNotASentenceEnd() {
+        val s = SpeechStreamer(SpeechScope.ALL)
+        val frase = "1. África es el continente más grande y tiene muchos países."
+        assertEquals(listOf(frase), s.push(frase))
     }
 
     @Test fun aClauseIsDeliveredBeforeTheSentenceEnds() {

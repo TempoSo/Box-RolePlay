@@ -50,7 +50,8 @@ object SpeechText {
 
     /**
      * Deja solo caracteres que los motores de voz entienden: espacios raros -> espacio, invisibles fuera,
-     * comillas tipográficas -> ' o nada, paréntesis/corchetes/barras -> pausa o espacio, viñetas fuera.
+     * comillas tipográficas -> ' o nada, paréntesis/corchetes/barras -> espacio (no pausa: convertirlos
+     * en coma metía pausas donde no había puntuación), viñetas fuera.
      */
     fun normalizeChars(s: String): String =
         s.replace(Regex("[\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000\\t]"), " ")
@@ -59,7 +60,7 @@ object SpeechText {
             .replace(Regex("[’‘´ʼ]"), "'")
             .replace(Regex("[\"“”„‟«»]"), "")
             .replace(Regex("(?m)^\\s*[-•·▪●○◦►▶>]+\\s+"), "") // viñetas y citas al inicio de línea
-            .replace(Regex("[()\\[\\]{}]"), ", ")
+            .replace(Regex("[()\\[\\]{}]"), " ")
             .replace(Regex("[|\\\\^=+/<>@]+"), " ")
             .replace("&", " y ")
             .replace(Regex("\\s*,(\\s*,)+"), ",") // ", ," -> ","
