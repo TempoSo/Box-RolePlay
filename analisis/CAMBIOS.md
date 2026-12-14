@@ -42,6 +42,12 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: validación en dispositivo y retirada del respaldo
+
+- **Qué**: el usuario validó la APK del commit `8a2b274` (MD5 `542e7f79a411f4117c26ba3c6cc2b15b`, https://gofile.io/d/eZO5ok3A) con Supertonic a 6 pasos y 2 hilos, escuchando 10 minutos seguidos con Gemma 4 E4B (litertlm): sin cortes bruscos, sin silencios largos y con puntuación natural. El limitante pasa a ser el modelo de chat. A petición suya se retira la copia de seguridad: etiqueta `respaldo-voz-55e5d65` borrada en local y en origin, y carpeta `~/Descargas/respaldo-voz-55e5d65/` eliminada. Sin cambios de código.
+- **Archivos**: `analisis/CAMBIOS.md`.
+- **Por qué**: el estado validado queda en `8a2b274`; no hace falta conservar el respaldo.
+
 ### 2026-12-14 — Voz: cortes en puntuación (ventana 150, sin dos puntos, paréntesis sin comas)
 
 - **Rama**: `desarrollo`.
