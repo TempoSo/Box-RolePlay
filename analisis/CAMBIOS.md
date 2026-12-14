@@ -42,6 +42,15 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: trozo minúsculo retenido (voz muda) y OOM al guardar el WAV
+
+- **Rama**: `desarrollo`.
+- **Bug 1 (voz muda 60 s)**: cuando el corte caía en un final de frase que dejaba un trozo minúsculo («interno sólido).») y la frase siguiente era larga (>90 car), `safeCut` volvía a cortar siempre en el mismo sitio y `push` retenía ese trozo esperando unirlo con el siguiente… que nunca llegaba a ser un trozo. Resultado: el troceador clavado y todo el texto posterior retenido. En el log del 14/12 se ve «302 / 1532 caracteres retenidos» (10:11:46 y 10:12:16) y 61 s sin voz. Ahora, en cuanto hay 40 car detrás, el trozo minúsculo se une con el arranque de la frase siguiente cortando **por un espacio** (nunca a mitad de palabra: «s|i» sonaba «s i»).
+- **Bug 2 (corte por OOM a los 10 min)**: el reproductor guardaba toda la lectura en un `ArrayList<Float>` para exportar el WAV; `toFloatArray()` pedía 44,8 MB de golpe y reventaba (`OutOfMemoryError` en `playBlocks`, 10:16:04), lo que paraba la voz con «Voz: no se pudo reproducir». Ahora se guarda en **PCM16** (2 B/muestra, la mitad) y con tope de **180 s**; el WAV exportable de lecturas más largas se trunca a 3 min en vez de tumbar la app.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: eran los dos cortes que quedaban en las pruebas reales: uno silencioso a mitad de respuesta (trozo minúsculo) y otro al final de una lectura larga (RAM).
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 493 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `bbd588b99f71e148228f2075d72fd5ee`, sin `testOnly`, en https://gofile.io/d/jBfEFrdb.
+
 ### 2026-12-14 — Corrección del diagnóstico: el atasco era el salto de párrafo
 
 - **Qué**: la entrada de abajo atribuía el silencio a la narración con alcance «Solo diálogo». El texto real de un chat libre (enviado por el usuario) demuestra que el troceador se atasca en el **salto de párrafo**: `safeCut` encuentra el `\n` final de un `\n\n` y devuelve un corte de 2 caracteres; ese prefijo no tiene nada pronunciable, `push` lo interpretaba como «espera a más texto» y no avanzaba, así que todo el resto de la respuesta se retenía hasta `liveEnd`. Pasa igual en Supertonic y en Pocket y explica los 84-106 s mudos de los logs: el último trozo antes del silencio era «es uno de los temas más fascinantes del universo.» y lo siguiente empezaba con `\n\n`.

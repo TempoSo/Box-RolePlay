@@ -166,6 +166,23 @@ class SpeechStreamerTest {
         assertEquals(listOf("Hola, un gusto, vamos allá."), s.push("\"Hola, un gusto, vamos allá.\""))
     }
 
+    @Test fun aTinySentenceAnchoredAtANewlineIsSaid() {
+        // Caso real del 14/12: «sólido).» quedaba como trozo minúsculo con el corte anclado en el
+        // salto de línea, y se retenía para siempre aunque la frase siguiente fuese larguísima.
+        val s = SpeechStreamer(SpeechScope.ALL)
+        s.push("Hola, un gusto, ")
+        val texto =
+            "Hola, un gusto, sólido).\n" +
+                "La superficie de la Tierra está dividida en grandes placas litosféricas que se " +
+                "mueven lentamente y cuyo movimiento es responsable de terremotos, volcanes y de " +
+                "la formación de cadenas montañosas y dorsales oceánicas en todo el planeta."
+        var emitido = false
+        for (i in 40..texto.length) {
+            if (s.push(texto.substring(0, i)).any { it.contains("sólido") }) emitido = true
+        }
+        assertTrue("el trozo minúsculo no puede quedarse retenido para siempre", emitido)
+    }
+
     @Test fun shortTextWithoutPunctuationWaits() {
         assertTrue(SpeechStreamer(SpeechScope.ALL).push("Hola").isEmpty())
     }

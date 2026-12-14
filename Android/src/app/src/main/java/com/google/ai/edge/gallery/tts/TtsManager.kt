@@ -226,6 +226,9 @@ object TtsManager {
   /** Fin de la cola de frases. */
   private const val END = "\u0000END"
 
+  /** Tope del WAV guardado para exportar: más de 3 min no cabe en RAM (y no se exporta). */
+  private const val CAPTURE_SECONDS = 180
+
   /** Lee [message] con la voz del personaje actual (o la predeterminada). */
   fun speak(context: Context, message: String) {
     val app = context.applicationContext
@@ -622,9 +625,11 @@ object TtsManager {
     myGen: Int,
   ) {
     var out: AudioTrack? = null
-    // Se guarda una copia de las muestras mientras suenan: el motor solo entrega FloatArray
-    // temporales y TtsManager no conservaba nada del audio generado.
-    val captured = ArrayList<Float>()
+    // Copia del audio para poder exportarlo como WAV. En PCM16 (2 B/muestra) y con tope: antes era
+    // un ArrayList<Float> con toda la lectura y `toFloatArray()` reventaba con OOM a los ~10 min
+    // (44 MB de golpe en el log del 14/12, con la app limitada a 256 MB).
+    val captured = java.io.ByteArrayOutputStream()
+    val captureLimit = CAPTURE_SECONDS.toLong() * sr * 2
     var totalFrames = 0L
     var firstAudio = true
     try {
@@ -663,14 +668,17 @@ object TtsManager {
           // Marca «voz→primer audio» del turno (log AGLlamaPerf).
           VoiceLatency.primerAudio()
         }
-        captured.addAll(block.asList())
+        if (captured.size() < captureLimit) {
+          val pcm = pcm16(block)
+          captured.write(pcm, 0, minOf(pcm.size.toLong(), captureLimit - captured.size()).toInt())
+        }
         totalFrames += block.size
         // Colchón real: lo escrito menos lo ya reproducido (antes «cola» bajaba a 0 en cuanto el
         // reproductor cogía el bloque, aunque quedaran segundos sonando).
         bufferedMs.set((totalFrames - t.playbackHeadPosition) * 1000L / sr.coerceAtLeast(1))
       }
-      if (generation.get() == myGen && !failed.get() && captured.isNotEmpty()) {
-        _lastWav.value = WavWriter.pcm16Mono(captured.toFloatArray(), sr)
+      if (generation.get() == myGen && !failed.get() && captured.size() > 0) {
+        _lastWav.value = WavWriter.pcm16Mono(captured.toByteArray(), sr)
       }
       if (generation.get() == myGen && totalFrames > 0) {
         // No parar antes de tiempo: stop() congela la cola y playbackHeadPosition deja de avanzar,
@@ -694,6 +702,17 @@ object TtsManager {
       if (track === out) track = null
       if (generation.get() == myGen) finishJob()
     }
+  }
+
+  /** Muestras float normalizadas → PCM16 little-endian (lo que lleva un WAV). */
+  private fun pcm16(samples: FloatArray): ByteArray {
+    val out = ByteArray(samples.size * 2)
+    for (i in samples.indices) {
+      val v = (samples[i] * 32767f).toInt().coerceIn(-32768, 32767)
+      out[2 * i] = (v and 0xFF).toByte()
+      out[2 * i + 1] = ((v shr 8) and 0xFF).toByte()
+    }
+    return out
   }
 
   /** Cierra el turno de voz: deja de «hablar», suelta el foco y programa la liberación del motor. */

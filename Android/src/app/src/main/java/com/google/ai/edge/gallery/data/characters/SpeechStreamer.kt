@@ -49,7 +49,12 @@ class SpeechStreamer(private val scope: SpeechScope) {
                 return emptyList()
             }
             val fin = rest.indexOf(cierre, cut)
-            if (fin < 0) return emptyList()
+            if (fin < 0) {
+                // Una comilla sin cerrar durante cientos de caracteres no es un diálogo: se avanza
+                // para que no bloquee el resto de la respuesta.
+                if (rest.length - cut > 500) emittedRaw += cut
+                return emptyList()
+            }
             val cortado = rest.substring(0, fin + 1)
             chunks = chunksOf(cortado)
             if (chunks.isEmpty()) return emptyList()
@@ -57,7 +62,26 @@ class SpeechStreamer(private val scope: SpeechScope) {
         }
         // Un «Sí.» suelto cuesta ~1 s de relleno del motor: se espera a la frase siguiente. El
         // primer trozo no se retiene nunca: ahí manda la latencia de arranque.
-        if (!first && chunks.size == 1 && SpeechText.isTiny(chunks[0])) return emptyList()
+        if (!first && chunks.size == 1 && SpeechText.isTiny(chunks[0])) {
+            // Trozo minúsculo («sólido).»): se une con el arranque de la frase siguiente en cuanto
+            // hay texto suficiente, aunque la frase no haya terminado. Antes se retenía esperando
+            // el final de una frase larga con el corte anclado, y la voz se quedaba muda.
+            val detras = rest.length - usado
+            if (detras >= MIN_MERGE_CHARS) {
+                // Solo se corta por un espacio: nunca a mitad de una palabra que el modelo aún
+                // está escribiendo («s|i» se oiría «s i»).
+                val objetivo = (usado + MAX_LIVE_CHARS).coerceAtMost(rest.length)
+                val espacio = rest.lastIndexOf(' ', objetivo)
+                if (espacio > usado + MIN_MERGE_CHARS) {
+                    val unidos = chunksOf(rest.substring(0, espacio + 1))
+                    if (unidos.isNotEmpty()) {
+                        emittedRaw += espacio + 1
+                        return unidos
+                    }
+                }
+            }
+            return emptyList()
+        }
         emittedRaw += usado
         return chunks
     }
@@ -173,5 +197,7 @@ class SpeechStreamer(private val scope: SpeechScope) {
         const val MAX_LIVE_CHARS = 90
         /** Cláusula mínima antes de cortar: evita trozos de «Sí,» que pagan el coste fijo. */
         const val MIN_LIVE_CHARS = 24
+        /** Con un trozo minúsculo retenido, texto suficiente detrás para unirlo y seguir. */
+        const val MIN_MERGE_CHARS = 40
     }
 }
