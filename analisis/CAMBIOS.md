@@ -42,6 +42,16 @@
 
 ## 📝 Registro
 
+### 2026-12-15 — Voz: Pocket recibe frases cerradas (punto final) para no saltarse ni repetir texto
+
+- **Rama**: `desarrollo`.
+- **Qué**: `SherpaPocketEngine` pasa el texto por `pocketFinalStop()` antes de sintetizar: si el trozo acaba en `,`, `;`, `:`, `-`, `–` o `—` (los cortes por cláusula del modo en vivo), esa puntuación final se cambia por un punto. sherpa solo añade punto final si el texto acaba en letra o número, así que los trozos cortados en coma llegaban al modelo sin cierre; su propio `PreparePocketTtsText` avisa de que sin mayúscula inicial y punto final «se salta la primera palabra o repite y estropea la última». Test nuevo `PocketFinalStopTest`.
+- **Evidencia (log 07:40, 10 pasos, hilos=2)**: 24 trozos con ms/car entre 26,7 y 276 (normal ~60): 53 car → 14,6 s (bucle), 60 car → 14,3 s, 28 car → 767 ms y 15 car → 400 ms (texto comido). Se mantienen `temperature = 0.3` y `min_char_in_sentence = 400` de la entrada anterior.
+- **Ojo con la esa sesión**: la segunda mitad se probó con hilos=4 y Pocket subió a RTF 3,38 (frente a 1,9 con 2); conviene dejar Pocket en Auto (2). Además Gemma 4 E2B iba a 1,6-3,0 tok/s, no en frío (5,7-7,0).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaPocketEngine.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceDpdfNetTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: los cortes del modo en vivo acaban en coma; sin punto final Pocket se desestabiliza y se saltaba caracteres o producía trozos larguísimos.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 504 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `55aeed2a4920f957e96d26f029bf7a2a`, sin `testOnly`, en https://gofile.io/d/ev7FfjYy.
+
 ### 2026-12-15 — Voz: Pocket con temperature 0.3 y sin re-partir frases internas
 
 - **Rama**: `desarrollo`.

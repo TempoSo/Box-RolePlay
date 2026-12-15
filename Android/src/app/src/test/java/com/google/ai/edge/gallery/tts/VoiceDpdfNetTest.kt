@@ -66,3 +66,19 @@ class VoiceDpdfNetTest {
     )
   }
 }
+
+class PocketFinalStopTest {
+  @Test fun cierraConPuntoLosCortesPorComa() {
+    assertEquals("Hola, un gusto, y gracias.", pocketFinalStop("Hola, un gusto, y gracias,"))
+    assertEquals("Sigue la frase.", pocketFinalStop("Sigue la frase;"))
+    assertEquals("Hay dos grupos.", pocketFinalStop("Hay dos grupos:"))
+    assertEquals("Con guion.", pocketFinalStop("Con guion -"))
+  }
+
+  @Test fun dejaIgualLoQueYaTerminaBien() {
+    assertEquals("¿Qué tal?", pocketFinalStop("¿Qué tal?"))
+    assertEquals("Ya tiene punto.", pocketFinalStop("Ya tiene punto."))
+    assertEquals("Sin puntuación", pocketFinalStop("Sin puntuación"))
+    assertEquals("", pocketFinalStop("  "))
+  }
+}

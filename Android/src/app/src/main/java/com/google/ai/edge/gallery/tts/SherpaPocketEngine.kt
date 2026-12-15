@@ -115,7 +115,7 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     val method =
       engine.javaClass.methods.firstOrNull { it.name == "generateWithConfigAndCallback" && it.parameterCount == 3 }
         ?: error("sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)")
-    method.invoke(engine, text, gen, callback)
+    method.invoke(engine, pocketFinalStop(text), gen, callback)
   }
 
   /**
@@ -138,4 +138,21 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     tts = null
     runCatching { engine.javaClass.getMethod("release").invoke(engine) }
   }
+}
+
+/**
+ * Pocket TTS espera una frase cerrada: mayúscula inicial y punto final. sherpa ya pone la mayúscula
+ * y añade el punto si el texto acaba en letra o número, pero si el trozo acaba en coma, punto y coma,
+ * dos puntos o guion (los cortes por cláusula del modo en vivo) lo deja tal cual, y su propio código
+ * avisa: sin punto final el modelo «se salta la primera palabra o repite y estropea la última» (por
+ * eso a veces se saltaban caracteres o salían trozos de 14 s). Se cambia esa puntuación final por
+ * un punto.
+ */
+internal fun pocketFinalStop(text: String): String {
+  val t = text.trim()
+  if (t.isEmpty()) return t
+  val last = t.last()
+  return if (last == ',' || last == ';' || last == ':' || last == '–' || last == '—' || last == '-')
+    t.dropLast(1).trimEnd() + "."
+  else t
 }
