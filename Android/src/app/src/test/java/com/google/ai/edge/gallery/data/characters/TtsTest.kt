@@ -69,4 +69,15 @@ class TtsTest {
     assertFalse(PocketModelFiles.isPart("README.md"))
     assertFalse(PocketModelFiles.isPart("other.onnx"))
   }
+
+  @Test fun hilosAutomaticosSegunNucleosDeRendimiento() {
+    // Xiaomi 2311DRK48G: 4 núcleos de rendimiento -> 2 hilos (lo más rápido medido).
+    assertEquals(2, autoTtsThreads(4))
+    // Móviles con 2 núcleos grandes: 1, para dejar el otro al LLM.
+    assertEquals(1, autoTtsThreads(2))
+    assertEquals(1, autoTtsThreads(1))
+    // 6 u 8 grandes: tope de 3.
+    assertEquals(3, autoTtsThreads(6))
+    assertEquals(3, autoTtsThreads(8))
+  }
 }

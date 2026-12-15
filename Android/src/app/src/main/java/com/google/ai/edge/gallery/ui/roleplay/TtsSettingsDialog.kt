@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.SpeechScope
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
+import com.google.ai.edge.gallery.data.characters.autoTtsThreads
+import com.jegly.offlineLLM.smollm.SmolLM
 import com.google.ai.edge.gallery.tts.KokoroModelFiles
 import com.google.ai.edge.gallery.tts.KokoroVoice
 import com.google.ai.edge.gallery.tts.KokoroVoices
@@ -91,9 +94,9 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     var live by remember { mutableStateOf(store.streamWhileGenerating()) }
     var scope by remember { mutableStateOf(store.scope()) }
     var speed by remember { mutableStateOf(store.speed().toString()) }
-    var steps by remember { mutableStateOf(store.numSteps().toString()) }
-    var stSteps by remember { mutableStateOf(store.supertonicSteps().toString()) }
-    var threads by remember { mutableStateOf(store.ttsThreads().toString()) }
+    var steps by remember { mutableIntStateOf(store.numSteps()) }
+    var stSteps by remember { mutableIntStateOf(store.supertonicSteps()) }
+    var threads by remember { mutableIntStateOf(store.ttsThreads()) }
 
     val pickModel =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -291,38 +294,61 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (!isKokoro && !isSupertonic) OutlinedTextField(
-                    value = steps,
-                    onValueChange = { t ->
-                        steps = t
-                        t.toIntOrNull()?.let { store.setNumSteps(it) }
+                if (!isKokoro && !isSupertonic) {
+                    Text("Pasos de Pocket: $steps", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = steps.toFloat(),
+                        onValueChange = { v ->
+                            steps = v.toInt()
+                            store.setNumSteps(steps)
+                        },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Kyutai recomienda 1 paso (su cabeza está entrenada para una pasada); sherpa-onnx usa 5 en sus ejemplos; 10 = máxima calidad.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (isSupertonic) {
+                    Text("Pasos de Supertonic: $stSteps", style = MaterialTheme.typography.bodyMedium)
+                    Slider(
+                        value = stSteps.toFloat(),
+                        onValueChange = { v ->
+                            stSteps = v.toInt()
+                            store.setSupertonicSteps(stSteps)
+                        },
+                        valueRange = 5f..12f,
+                        steps = 6,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Supertone recomienda 5-12 pasos; 8 por defecto y 10 para alta calidad.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val autoThreads = remember { autoTtsThreads(SmolLM.performanceCoreCount()) }
+                Text(
+                    if (threads == 0) "Hilos TTS: Auto ($autoThreads)" else "Hilos TTS: $threads",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = threads.toFloat(),
+                    onValueChange = { v ->
+                        threads = v.toInt()
+                        store.setTtsThreads(threads)
                     },
-                    label = { Text("Pasos (1-10: 10 máxima calidad por defecto, 5 más rápido)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    valueRange = 0f..8f,
+                    steps = 7,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (isSupertonic) OutlinedTextField(
-                    value = stSteps,
-                    onValueChange = { t ->
-                        stSteps = t
-                        t.toIntOrNull()?.let { store.setSupertonicSteps(it) }
-                    },
-                    label = { Text("Pasos (4-12: 8 por defecto, 5-6 más rápido)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = threads,
-                    onValueChange = { t ->
-                        threads = t
-                        t.toIntOrNull()?.let { store.setTtsThreads(it) }
-                    },
-                    label = { Text("Hilos TTS (2 por defecto: lo más rápido medido; 0 = automático)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    "0 = Auto: mitad de los núcleos de rendimiento del chip (1-3); en este móvil = $autoThreads. 2 fue lo más rápido medido.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {

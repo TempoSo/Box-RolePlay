@@ -15,6 +15,7 @@ import com.google.ai.edge.gallery.asr.VoiceLatency
 import com.google.ai.edge.gallery.data.characters.SpeechStreamer
 import com.google.ai.edge.gallery.data.characters.SpeechText
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
+import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.google.ai.edge.gallery.data.characters.WavReader
 import com.jegly.offlineLLM.smollm.SmolLM
 import java.io.File
@@ -340,6 +341,13 @@ object TtsManager {
     val generate: (String, (FloatArray) -> Boolean) -> Unit,
   )
 
+  /**
+   * Hilos del motor de voz: el valor fijado a mano (1-8) o, en automático (0), la mitad de los
+   * núcleos de rendimiento del chip con tope de 3 (ver [autoTtsThreads]).
+   */
+  private fun ttsEngineThreads(settings: TtsSettingsStore): Int =
+    settings.ttsThreads().let { if (it > 0) it else autoTtsThreads(SmolLM.performanceCoreCount()) }
+
   /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro no tiene pasos. */
   private fun stepsFor(settings: TtsSettingsStore, type: TtsModelType): Int =
     if (type == TtsModelType.SUPERTONIC) settings.supertonicSteps() else settings.numSteps()
@@ -443,7 +451,7 @@ object TtsManager {
     executor.execute {
       val inputs = resolveInputs(app, settings) ?: return@execute
       runCatching {
-        val threads = settings.ttsThreads().let { if (it > 0) it else SmolLM.performanceCoreCount() }
+        val threads = ttsEngineThreads(settings)
         val t0 = System.currentTimeMillis()
         engineFor(app, inputs, settings.speed(), stepsFor(settings, inputs.type), threads)
         Log.i(TAG, "Motor de voz precargado en ${System.currentTimeMillis() - t0} ms")
@@ -463,7 +471,7 @@ object TtsManager {
     _speaking.value = true
     val speed = settings.speed()
     val steps = stepsFor(settings, inputs.type)
-    val engineThreads = settings.ttsThreads().let { if (it > 0) it else SmolLM.performanceCoreCount() }
+    val engineThreads = ttsEngineThreads(settings)
     val stepsText = if (inputs.type == TtsModelType.KOKORO) "" else "pasos=$steps "
     executor.execute {
       var playerStarted = false

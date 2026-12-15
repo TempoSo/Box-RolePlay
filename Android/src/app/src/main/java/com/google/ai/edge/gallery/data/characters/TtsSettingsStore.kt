@@ -25,31 +25,29 @@ class TtsSettingsStore(context: Context) {
 
   fun setSpeed(v: Float) = prefs.edit().putFloat("speed", v.coerceIn(0.5f, 2.0f)).apply()
 
-  /** Pasos de difusión: menos = más rápido, más = mejor calidad. 10 es la máxima calidad medida. */
-  fun numSteps(): Int {
-    // Migración única: las instalaciones anteriores arrancaban con 3 pasos, por debajo del
-    // valor recomendado. Quien guardó un valor a mano conserva su elección; el resto pasa a 10,
-    // ahora que 2 hilos hacen que la diferencia de velocidad entre 8 y 10 sea irrelevante.
-    val migrated = prefs.getBoolean("steps_fix_v1", false)
-    return (if (migrated) prefs.getInt("num_steps", 10) else 10).coerceIn(1, 10)
-  }
+  /**
+   * Pasos de Pocket. Por defecto 1, lo que usa Kyutai (autor del modelo): su cabeza de flow es
+   * LSD, entrenada para una sola pasada; más pasos apenas cambian la calidad y suman cómputo
+   * (sherpa-onnx usa 5 en sus ejemplos y 10 es el máximo que se deja probar).
+   */
+  fun numSteps(): Int = prefs.getInt("num_steps", 1).coerceIn(1, 10)
 
-  fun setNumSteps(v: Int) =
-    prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).putBoolean("steps_fix_v1", true).apply()
+  fun setNumSteps(v: Int) = prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).apply()
 
   /**
-   * Pasos de Supertonic: 8 es el valor de referencia de sherpa-onnx; menos = más rápido y un poco
-   * menos fino. Separado de Pocket porque su escala y su referencia son distintas.
+   * Pasos de Supertonic. Por defecto 8, el de Supertone (autor): su documentación recomienda
+   * 5 (bajo) a 12 (alto), con 10 para alta calidad. Separado de Pocket porque las escalas y las
+   * referencias de cada motor son distintas.
    */
-  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 8).coerceIn(4, 12)
+  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 8).coerceIn(5, 12)
 
-  fun setSupertonicSteps(v: Int) = prefs.edit().putInt("supertonic_steps", v.coerceIn(4, 12)).apply()
+  fun setSupertonicSteps(v: Int) = prefs.edit().putInt("supertonic_steps", v.coerceIn(5, 12)).apply()
 
   /**
-   * Hilos de los motores de voz. Por defecto 2: en el Xiaomi 2311DRK48G se midió que 2 hilos
-   * sintetizan ~30 % más rápido que 4 (el LLM se queda con los otros núcleos). 0 = automático.
+   * Hilos de los motores de voz. 0 = automático (por defecto), que aplica [autoTtsThreads] sobre
+   * los núcleos de rendimiento del chip; 1-8 lo fija a mano.
    */
-  fun ttsThreads(): Int = prefs.getInt("tts_threads", 2).coerceIn(0, 8)
+  fun ttsThreads(): Int = prefs.getInt("tts_threads", 0).coerceIn(0, 8)
 
   fun setTtsThreads(v: Int) = prefs.edit().putInt("tts_threads", v.coerceIn(0, 8)).apply()
 
@@ -89,3 +87,10 @@ class TtsSettingsStore(context: Context) {
     val SUPERTONIC_LANGS = setOf("es", "en", "fr", "pt", "ko")
   }
 }
+
+/**
+ * Hilos para la voz cuando el ajuste está en automático: la mitad de los núcleos de rendimiento,
+ * con tope de 3. El TTS compite con el modelo de chat, así que nunca debe quedarse con todos los
+ * núcleos grandes. En el Xiaomi 2311DRK48G (4 de rendimiento) da 2, que fue el más rápido medido.
+ */
+fun autoTtsThreads(performanceCores: Int): Int = (performanceCores / 2).coerceIn(1, 3)

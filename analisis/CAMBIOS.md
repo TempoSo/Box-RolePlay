@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: sliders de pasos e hilos con los rangos recomendados por los autores
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Sliders en vez de texto** en «Ajustes de voz»: los campos numéricos de pasos e hilos se guardaban en cada tecla (editar «2» sin borrar daba «23» y se guardaba 8, o el valor se quedaba en 2 sin querer). Ahora se mueven con slider, muestran el valor y la recomendación debajo.
+  - **Pasos de Pocket**: slider **1–10, por defecto 1** (Kyutai, autor del modelo: `DEFAULT_SAMPLER_DECODE_STEPS = 1`, su cabeza es LSD de una pasada). Nota: sherpa-onnx usa 5 en sus ejemplos y 10 es la máxima calidad. `TtsSettingsStore.numSteps()` ya no fuerza 10 con la migración antigua: si el usuario guardó un valor se respeta y, si no, 1.
+  - **Pasos de Supertonic**: slider **5–12, por defecto 8** (Supertone: «5 bajo a 12 alto, 8 por defecto; 10 alta calidad»). `supertonicSteps()` acota 5–12 (antes 4–12).
+  - **Hilos TTS**: slider **0–8 con 0 = Auto y por defecto 0**: `autoTtsThreads(núcleos de rendimiento) = (n / 2).coerceIn(1, 3)` → 2 en el Xiaomi 2311DRK48G (4 de rendimiento, lo más rápido medido), 1 en móviles de 2 grandes y 3 con 6 u 8. Se puede fijar a mano 1–8 (el log muestra el número resuelto). El mismo valor va a Pocket, Supertonic y Kokoro (`ttsEngineThreads` en precarga y en trabajos).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/TtsTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el valor de pasos e hilos debía seguir al autor de cada modelo y no perderse al editar; en el log del 14/12 se vio que el «3» de hilos se quedó en 2 tras editar el campo.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 501 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `6f360f28913807354cc2e3c4e2709a73`, sin `testOnly`, en https://gofile.io/d/2yozLduJ.
+
 ### 2026-12-14 — Voz: DPDFNet por defecto en la Referencia y sin denoiser en tomas ya limpias
 
 - **Rama**: `desarrollo`.
