@@ -95,7 +95,21 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     gen.set("referenceAudio", referenceAudio)
     gen.set("referenceSampleRate", referenceSampleRate)
     gen.set("numSteps", numSteps)
-    gen.set("extra", mapOf("max_reference_audio_len" to "12"))
+    // Ajustes alineados con el autor del modelo (kyutai-labs/pocket-tts):
+    // - temperature 0.3 (su DEFAULT_TEMPERATURE; sherpa usa 0.7 si no se pasa), menos varianza
+    //   de duración y menos desvaríos.
+    // - min_char_in_sentence alto: sherpa parte el texto en frases y genera cada una por separado
+    //   desde el prompt de voz; con 30 por defecto, un trozo nuestro de 70 car con dos frases se
+    //   convertía en dos generaciones. Así el trozo que ya troceamos va en una sola pasada.
+    gen.set(
+      "extra",
+      mapOf(
+        "max_reference_audio_len" to "12",
+        "temperature" to "0.3",
+        "min_char_in_sentence" to "400",
+        "max_char_in_sentence" to "220",
+      ),
+    )
 
     val callback = ChunkCallback(onSamples)
     val method =

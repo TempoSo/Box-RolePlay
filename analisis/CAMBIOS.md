@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-15 — Voz: Pocket con temperature 0.3 y sin re-partir frases internas
+
+- **Rama**: `desarrollo`.
+- **Qué**: `SherpaPocketEngine` pasa ahora en `GenerationConfig.extra`, alineado con kyutai-labs/pocket-tts:
+  - **`temperature = 0.3`** (su `DEFAULT_TEMPERATURE`; sherpa usa 0.7 si no se pasa): menos varianza de duración y menos probabilidad de desvaríos (el «30 car → 8,88 s» del log del 14/12).
+  - **`min_char_in_sentence = 400`** (sherpa por defecto 30) y `max_char_in_sentence = 220`: sherpa parte el texto en frases y genera **cada una por separado** desde el prompt de voz; con 30, un trozo nuestro de 70 car con dos frases se convertía en dos generaciones. Así el trozo que ya troceamos va en una sola pasada.
+  - Se mantiene `max_reference_audio_len = 12`.
+- **Datos del log del 2026-12-15 00:19 (en frío)**: Gemma 4 E2B a 5,7-7,0 tok/s (normal); Pocket 24l hilos=2: pasos=5 RTF mediana 1,59 y pasos=10 RTF 1,56 (sin diferencia de velocidad, 10 pasos da 65 ms/car frente a 59 de 5 pasos); `primer bloque` 95 % en todos los trozos. El repo de Kyutai decodifica el audio en un hilo aparte mientras el LM genera (primer audio ~200 ms), pero sherpa-onnx genera **todos** los frames del LM y solo después decodifica (`GenerateSingleSentence`); eso no es configurable desde la app.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaPocketEngine.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: son los dos ajustes que sí se pueden hacer desde la app para acercar Pocket a la configuración recomendada por el autor sin cambiar de motor.
+- **Verificación**: `:app:compileDebugKotlin` correcto y `:app:testDebugUnitTest` en verde (**72 suites, 502 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `ed9e39f9694f39a8b020ae67f8c05204`, sin `testOnly`, en https://gofile.io/d/VIjboWXT.
+
 ### 2026-12-14 — Voz: hilos Auto iguales para los tres motores y nota sobre Kokoro
 
 - **Rama**: `desarrollo`.
