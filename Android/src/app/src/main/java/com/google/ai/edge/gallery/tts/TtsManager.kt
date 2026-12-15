@@ -15,6 +15,7 @@ import com.google.ai.edge.gallery.asr.VoiceLatency
 import com.google.ai.edge.gallery.data.characters.SpeechStreamer
 import com.google.ai.edge.gallery.data.characters.SpeechText
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
+import com.google.ai.edge.gallery.data.characters.autoKokoroThreads
 import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.google.ai.edge.gallery.data.characters.WavReader
 import com.jegly.offlineLLM.smollm.SmolLM
@@ -277,7 +278,7 @@ object TtsManager {
     val app = appContext ?: return false
     val settings = TtsSettingsStore(app)
     val inputs = resolveInputs(app, settings) ?: return false
-    val l = Live(LinkedBlockingQueue(), SpeechStreamer(settings.scope()))
+    val l = Live(LinkedBlockingQueue(), SpeechStreamer(settings.scope(), liveWindowFor(inputs.type)))
     live = l
     launchJob(app, settings, inputs, l.queue)
     return true
@@ -345,8 +346,25 @@ object TtsManager {
    * Hilos del motor de voz: el valor fijado a mano (1-8) o, en automático (0), la mitad de los
    * núcleos de rendimiento del chip con tope de 3 (ver [autoTtsThreads]).
    */
-  private fun ttsEngineThreads(settings: TtsSettingsStore): Int =
-    settings.ttsThreads().let { if (it > 0) it else autoTtsThreads(SmolLM.performanceCoreCount()) }
+  private fun ttsEngineThreads(settings: TtsSettingsStore, type: TtsModelType): Int {
+    val requested = settings.ttsThreads()
+    if (requested > 0) return requested
+    val cores = SmolLM.performanceCoreCount()
+    // Kokoro es el único que gana con más hilos (con 4, RTF 1,19 frente a 1,46 con 2).
+    return if (type == TtsModelType.KOKORO) autoKokoroThreads(cores) else autoTtsThreads(cores)
+  }
+
+  /**
+   * Ventana de trozo en vivo según el motor. Supertonic va a 0,4-0,6× aunque compita con el LLM y
+   * se beneficia de frases largas; Pocket y Kokoro entregan un solo bloque al final (primer bloque
+   * al 90-100 % del tiempo) y con RTF ~1,2-1,5, así que trozos cortos acortan la espera y los huecos.
+   */
+  private fun liveWindowFor(type: TtsModelType): Int =
+    when (type) {
+      TtsModelType.POCKET -> 70
+      TtsModelType.KOKORO -> 80
+      TtsModelType.SUPERTONIC -> 150
+    }
 
   /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro no tiene pasos. */
   private fun stepsFor(settings: TtsSettingsStore, type: TtsModelType): Int =
@@ -451,7 +469,7 @@ object TtsManager {
     executor.execute {
       val inputs = resolveInputs(app, settings) ?: return@execute
       runCatching {
-        val threads = ttsEngineThreads(settings)
+        val threads = ttsEngineThreads(settings, inputs.type)
         val t0 = System.currentTimeMillis()
         engineFor(app, inputs, settings.speed(), stepsFor(settings, inputs.type), threads)
         Log.i(TAG, "Motor de voz precargado en ${System.currentTimeMillis() - t0} ms")
@@ -471,7 +489,7 @@ object TtsManager {
     _speaking.value = true
     val speed = settings.speed()
     val steps = stepsFor(settings, inputs.type)
-    val engineThreads = ttsEngineThreads(settings)
+    val engineThreads = ttsEngineThreads(settings, inputs.type)
     val stepsText = if (inputs.type == TtsModelType.KOKORO) "" else "pasos=$steps "
     executor.execute {
       var playerStarted = false

@@ -227,4 +227,23 @@ class SpeechStreamerTest {
         assertEquals(1, s.push(a).size)
         assertEquals(1, s.push(a + b).size)
     }
+
+    @Test fun laVentanaCortaDePocketCortaAntesQueLaDeSupertonic() {
+        // Pocket (70) y Kokoro (80) entregan un solo bloque al final y con RTF ~1,2-1,5: la ventana
+        // corta por espacio antes que esperar a una coma lejana; Supertonic (150) sí la espera.
+        val texto = "Hola, un gusto, esta frase es muy larga sin ninguna pausa hasta que por fin aparece " +
+            "una coma que está bastante lejos del principio, y luego sigue con más texto para terminar."
+        fun trozos(max: Int): List<String> {
+            val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = max)
+            s.push("Hola, un gusto, ")
+            val out = mutableListOf<String>()
+            for (i in 40..texto.length) out += s.push(texto.substring(0, i))
+            out += s.finish(texto)
+            return out
+        }
+        val pocket = trozos(70)
+        assertTrue("primer trozo Pocket: ${pocket.first()}", pocket.first().length <= 70)
+        val supertonic = trozos(150)
+        assertTrue("Supertonic debe esperar a la coma", supertonic.first().endsWith("principio,"))
+    }
 }

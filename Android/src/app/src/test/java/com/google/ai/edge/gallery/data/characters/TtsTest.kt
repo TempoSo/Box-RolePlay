@@ -79,5 +79,9 @@ class TtsTest {
     // 6 u 8 grandes: tope de 3.
     assertEquals(3, autoTtsThreads(6))
     assertEquals(3, autoTtsThreads(8))
+    // Kokoro sí aprovecha más hilos: hasta 4 núcleos de rendimiento.
+    assertEquals(4, autoKokoroThreads(4))
+    assertEquals(2, autoKokoroThreads(2))
+    assertEquals(4, autoKokoroThreads(8))
   }
 }

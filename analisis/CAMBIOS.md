@@ -42,6 +42,16 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: ventana de trozo por motor y Kokoro con 4 hilos en Auto
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Ventana en vivo por motor**: `SpeechStreamer` acepta `maxLiveChars` (150 por defecto) y escala con ella los mínimos de cláusula (24 → 23) y de unión de minúsculos (40 → 35). `TtsManager.liveWindowFor`: **Pocket 70**, **Kokoro 80**, **Supertonic 150**. Motivo (logs del 14/12 con Gemma 4 E4B): Pocket y Kokoro entregan **un solo bloque al final** (primer bloque al 92-100 % del tiempo total) y con RTF ~1,2-1,5; trozos de 70-80 car bajan la espera del primer audio y los huecos a la mitad. Supertonic va a 0,4-0,6× y rinde mejor con frases largas.
+  - **Hilos Auto por motor**: `autoKokoroThreads = núcleos de rendimiento con tope de 4` (Kokoro bajó de RTF 1,46 con 2 hilos a **1,19 con 4** con E4B escribiendo); Pocket y Supertonic siguen con `autoTtsThreads` (mitad de núcleos, tope 3 → 2 aquí). El slider manual (1-8) sigue mandando sobre Auto; la nota de la UI cambia según el motor activo.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/TtsTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: con la ventana única de 150 car, los motores que entregan el audio al final acumulaban 10-14 s de espera por trozo; y Kokoro pierde un ~18 % de RTF si se le dejan solo 2 hilos.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 502 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `fca2e2291bb90cc2fd4122bff6b8df52`, sin `testOnly`, en https://gofile.io/d/kr8tciLN.
+
 ### 2026-12-14 — Voz: sliders de pasos e hilos con los rangos recomendados por los autores
 
 - **Rama**: `desarrollo`.

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.SpeechScope
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
+import com.google.ai.edge.gallery.data.characters.autoKokoroThreads
 import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.jegly.offlineLLM.smollm.SmolLM
 import com.google.ai.edge.gallery.tts.KokoroModelFiles
@@ -330,7 +331,11 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val autoThreads = remember { autoTtsThreads(SmolLM.performanceCoreCount()) }
+                val autoThreads =
+                    remember(active?.type) {
+                        val cores = SmolLM.performanceCoreCount()
+                        if (active?.type == TtsModelType.KOKORO) autoKokoroThreads(cores) else autoTtsThreads(cores)
+                    }
                 Text(
                     if (threads == 0) "Hilos TTS: Auto ($autoThreads)" else "Hilos TTS: $threads",
                     style = MaterialTheme.typography.bodyMedium,
@@ -346,7 +351,10 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "0 = Auto: mitad de los núcleos de rendimiento del chip (1-3); en este móvil = $autoThreads. 2 fue lo más rápido medido.",
+                    if (active?.type == TtsModelType.KOKORO)
+                        "0 = Auto: Kokoro usa hasta 4 núcleos de rendimiento; en este móvil = $autoThreads (con 4 suele ir ~20 % más rápido)."
+                    else
+                        "0 = Auto: mitad de los núcleos de rendimiento (1-3); en este móvil = $autoThreads. 2 fue lo más rápido medido.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -7,7 +7,7 @@ package com.google.ai.edge.gallery.data.characters
  * puntos o punto y coma) o, si no hay, unas pocas palabras ([FIRST_MAX_WORDS]) tras esperar a la
  * primera coma hasta [FIRST_COMMA_WORDS] palabras para no partirla a la mitad («El amor es un
  * vínculo | profundo de afecto,» suena mal). A partir de ahí se entrega la **frase completa** si
- * termina dentro de [MAX_LIVE_CHARS] caracteres; si no, se corta en la última **coma o punto y
+ * termina dentro de la ventana en vivo ([maxLiveChars]) caracteres; si no, se corta en la última **coma o punto y
  * coma** de esa ventana, y solo si no hay ninguna se corta por un espacio. El modelo de chat escribe
  * a 4-6 palabras por segundo y esperar a la frase entera dejaba silencios de 10-30 s; la ventana de
  * 150 caracteres cabe de sobra en el audio del trozo anterior. Cortar en una coma conserva la
@@ -21,7 +21,20 @@ package com.google.ai.edge.gallery.data.characters
  *
  * Lógica pura y determinista.
  */
-class SpeechStreamer(private val scope: SpeechScope) {
+class SpeechStreamer(
+    private val scope: SpeechScope,
+    /**
+     * Ventana en vivo: cuántos caracteres se espera antes de cortar por cláusula o espacio. Depende
+     * del motor (TtsManager.liveWindowFor): Supertonic 150, Kokoro 80, Pocket 70.
+     */
+    private val maxLiveChars: Int = 150,
+) {
+    /** Cláusula mínima antes de cortar; se escala con la ventana para no dominarla. */
+    private val minLiveChars = minOf(24, maxLiveChars / 3)
+
+    /** Texto mínimo detrás de un trozo minúsculo para unirlo y seguir. */
+    private val minMergeChars = minOf(40, maxLiveChars / 2)
+
     /** Caracteres del texto original ya entregados. */
     private var emittedRaw = 0
 
@@ -69,12 +82,12 @@ class SpeechStreamer(private val scope: SpeechScope) {
             // hay texto suficiente, aunque la frase no haya terminado. Antes se retenía esperando
             // el final de una frase larga con el corte anclado, y la voz se quedaba muda.
             val detras = rest.length - usado
-            if (detras >= MIN_MERGE_CHARS) {
+            if (detras >= minMergeChars) {
                 // Solo se corta por un espacio: nunca a mitad de una palabra que el modelo aún
                 // está escribiendo («s|i» se oiría «s i»).
-                val objetivo = (usado + MAX_LIVE_CHARS).coerceAtMost(rest.length)
+                val objetivo = (usado + maxLiveChars).coerceAtMost(rest.length)
                 val espacio = rest.lastIndexOf(' ', objetivo)
-                if (espacio > usado + MIN_MERGE_CHARS) {
+                if (espacio > usado + minMergeChars) {
                     val unidos = chunksOf(rest.substring(0, espacio + 1))
                     if (unidos.isNotEmpty()) {
                         emittedRaw += espacio + 1
@@ -123,15 +136,15 @@ class SpeechStreamer(private val scope: SpeechScope) {
         // última cláusula dentro de una ventana de ~150 caracteres. El espacio es el último
         // recurso: cortar a mitad de cláusula hace que el motor cierre la entonación como si
         // hubiera un punto y suena a alguien que no sabe puntuar.
-        val head = if (text.length > MAX_LIVE_CHARS) text.substring(0, MAX_LIVE_CHARS) else text
+        val head = if (text.length > maxLiveChars) text.substring(0, maxLiveChars) else text
         val sentence = sentenceEnd(head)
         if (sentence > 0) return sentence
         val clause = head.indexOfLast { it == ',' || it == ';' }
-        if (clause >= MIN_LIVE_CHARS) return clause + 1
-        if (text.length >= MAX_LIVE_CHARS) {
+        if (clause >= minLiveChars) return clause + 1
+        if (text.length >= maxLiveChars) {
             // Sin puntuación en toda la ventana: se corta por el último espacio para no quedarse mudo.
             val space = head.lastIndexOf(' ')
-            if (space >= MAX_LIVE_CHARS * 2 / 3) return space + 1
+            if (space >= maxLiveChars * 2 / 3) return space + 1
         }
         if (text.length >= MAX_CHARS) return boundedCut(text)
         return 0
@@ -214,11 +227,5 @@ class SpeechStreamer(private val scope: SpeechScope) {
         const val FIRST_COMMA_WORDS = 10
         /** Tope duro de un trozo: uno vacío costaría muchos segundos. */
         const val MAX_CHARS = 220
-        /** En vivo: ventana para buscar el final de frase o la última cláusula (≈10 s de audio). */
-        const val MAX_LIVE_CHARS = 150
-        /** Cláusula mínima antes de cortar: evita trozos de «Sí,» que pagan el coste fijo. */
-        const val MIN_LIVE_CHARS = 24
-        /** Con un trozo minúsculo retenido, texto suficiente detrás para unirlo y seguir. */
-        const val MIN_MERGE_CHARS = 40
     }
 }

@@ -94,3 +94,10 @@ class TtsSettingsStore(context: Context) {
  * núcleos grandes. En el Xiaomi 2311DRK48G (4 de rendimiento) da 2, que fue el más rápido medido.
  */
 fun autoTtsThreads(performanceCores: Int): Int = (performanceCores / 2).coerceIn(1, 3)
+
+/**
+ * Hilos para Kokoro en automático: es el único de los tres que gana con más hilos (con 4 bajó su
+ * RTF de 1,46 a 1,19 con el LLM escribiendo a la vez); se le da hasta 4, sin quedarse con todos
+ * los núcleos de rendimiento si el móvil tiene más.
+ */
+fun autoKokoroThreads(performanceCores: Int): Int = performanceCores.coerceIn(1, 4)
