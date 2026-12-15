@@ -325,7 +325,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Supertone recomienda 5-12 pasos; 8 por defecto y 10 para alta calidad.",
+                        "Supertone recomienda 5-12 pasos; 6 para conversación (más rápido), 8 por defecto en la app original y 10 para alta calidad.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

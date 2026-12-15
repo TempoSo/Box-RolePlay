@@ -420,8 +420,7 @@ object TtsManager {
             engineKey = key
           }
         }
-      // 8 pasos es el valor de referencia de sherpa-onnx para Supertonic; ahora se puede bajar
-      // desde Ajustes de voz (4-12) sin tocar Pocket.
+      // Pasos de Supertonic: 6 por defecto (validado para conversación); 5-12 en Ajustes de voz.
       Ready(eng.sampleRate) { chunk, cb -> eng.generate(chunk, sid, speed, steps, lang, cb) }
     } else {
       val pf = inputs.pocketFiles!!
@@ -461,6 +460,11 @@ object TtsManager {
     if (_speaking.value) return
     val settings = TtsSettingsStore(app)
     executor.execute {
+      // Los hilos propios de ONNX Runtime (Supertonic/Pocket) heredan el nice del hilo que crea
+      // la sesión. Si la sesión se precarga aquí sin subir la prioridad, esos hilos compiten de
+      // igual a igual con el LLM y Supertonic baja de ~0,8× a ~1,1× de RTF. En `launchJob` ya se
+      // pone AUDIO antes de crear el motor; esto cubre la carga por `precalentar()`.
+      Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
       val inputs = resolveInputs(app, settings) ?: return@execute
       runCatching {
         val threads = ttsEngineThreads(settings)

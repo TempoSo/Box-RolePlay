@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-15 — Voz: Supertonic vuelve a 6 pasos y prioridad al precargar; NPE y diagnóstico de cancelación de LiteRT
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Supertonic a 6 pasos por defecto** (`TtsSettingsStore.supertonicSteps` vuelve al valor validado en el Xiaomi; slider 5-12 y nota actualizada en `TtsSettingsDialog`). El log del 09:23 salió con `pasos=8`: mediana de RTF **1,14** y **84,7 ms/car** en 33 trozos con Gemma escribiendo y el móvil frío, frente a **0,83** y **59,5 ms/car** con 6 pasos en el log del 14/12 17:50 (mismo E4B/E2B como techo de CPU, sin calor). La proporción 8/6 = 1,33 coincide con el aumento; a 6 pasos vuelve a ir por delante del audio (~0,85). Si el valor 8 quedó guardado a mano en preferencias, hay que bajar el slider a 6 una vez.
+  - **Prioridad de audio al precargar** (`TtsManager.precalentar`): antes creaba la sesión de ONNX Runtime sin subir el nice del hilo; los hilos propios del motor (Supertonic/Pocket) heredaban prioridad normal y competían de igual a igual con Gemma. Ahora se pone `THREAD_PRIORITY_AUDIO` antes de `engineFor`, igual que ya hacía `launchJob`.
+  - **NPE en `applySystemPromptIfNeeded`** (`LlmChatViewModel.kt:661`): un chat nuevo sin prompt devuelve `Reason.NONE` con `previousState=null` y el `previousState!!` lanzaba NPE; el `catch` se lo tragaba sin guardar `liteRtWindows`, así que el turno siguiente creía ser el primero y recreaba la conversación con `FIRST_TURN` (historial=2). Ahora usa `previousState?.dropped ?: 0` y conserva la caché KV entre turnos.
+  - **Diagnóstico de cancelación LiteRT** (`LlmChatViewModel`): `[DIAG]` registraba «terminó la respuesta (LiteRT no informa el motivo)» incluso al pulsar detener (`stop=true`, `CancellationException`). Se marca el modelo al pasar por `stopResponse` y el registro guarda «CANCELADA (el usuario o la app la cortó)».
+  - **Descartado del log 09:23 (sin cambio de código)**: los 93 `AudioTrack: restartIfDisabled` son underruns reales pero inevitables cuando Pocket/Supertonic van a RTF>1 mientras suena el búfer de 2 s; bajar pasos y subir prioridad los reduce. El bloque de 1200 ms de Pocket que terminó a las 09:11:02.577 tras pulsar atrás se descarta por la guarda de `generación` (no se reproduce; sherpa no permite abortar su `generate` a medias). La memoria nativa de ~3,1 GB es Gemma LiteRT (~1,7 GB) + Pocket 24l (~1,4 GB de arena ONNX); el sistema tenía 3,2-4,2 GB libres y no hubo `lowMemory` en la sesión (el `LOW_MEMORY` de 02:02:33 es de un proceso anterior, pid 16107), y al salir de la conversación bajó a 379 MB.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario notó Supertonic más lento con el móvil frío y el texto muy adelantado; los datos del log confirman que el único cambio medible respecto a la configuración validada era `pasos=8` (más la falta de prioridad en la precarga). De paso se cierra el NPE que reiniciaba la conversación LiteRT en chats nuevos y el motivo falso en el diagnóstico.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 504 pruebas, 0 fallos**) y `:app:compileReleaseKotlin` correcto. APK release arm64 **542.620.489 B**, MD5 `1561a5019475dadfb04d3a1dd587cbf4`, sin `testOnly`, en https://gofile.io/d/Pk7vOVDm.
+
 ### 2026-12-15 — Voz: Pocket recibe frases cerradas (punto final) para no saltarse ni repetir texto
 
 - **Rama**: `desarrollo`.

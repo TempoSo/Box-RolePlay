@@ -420,6 +420,13 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
   private val liteRtWindows = mutableMapOf<String, LiteRtWindowState>()
 
+  /**
+   * Modelos cuyo turno actual se detuvo a mano. Solo sirve para que el diagnóstico de LiteRT
+   * distinga una cancelación de un final natural; `LlmChatModelHelper.consumeCancelled` lleva su
+   * propio registro para recrear la conversación.
+   */
+  private val cancelledByUser = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
   /** Contador de rendimiento del último turno ("" = aún sin datos), mostrado sobre la entrada. */
   private val _perfLine = MutableStateFlow("")
   val perfLine: StateFlow<String> = _perfLine.asStateFlow()
@@ -654,7 +661,11 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           hasPromptOrHistory = prompt.isNotBlank() || previous.isNotEmpty(),
         )
       val inSync = baseReason == LiteRtSessionSync.Reason.NONE
-      val alreadyDropped = if (inSync) previousState!!.dropped else 0
+      // Un chat nuevo sin prompt no tiene nada que sembrar (`reason` devuelve NONE), así que
+      // `previousState` puede ser null. Antes se hacía `previousState!!` y el NPE se tragaba el
+      // guardado de `liteRtWindows`: el turno siguiente creía que era el primero y recreaba la
+      // conversación con FIRST_TURN aunque no hiciera falta.
+      val alreadyDropped = if (inSync) previousState?.dropped ?: 0 else 0
 
       // El saludo del personaje (primer mensaje del asistente) nunca se borra.
       val keep = if (previous.firstOrNull()?.side == ChatSide.AGENT) 1 else 0
@@ -933,6 +944,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     lastAllowThinking = allowThinking
     // Si la voz sigue leyendo la respuesta anterior, se corta al enviar o regenerar.
     com.google.ai.edge.gallery.tts.TtsManager.stop()
+    cancelledByUser.remove(model.name)
     viewModelScope.launch(Dispatchers.Default) {
       setInProgress(true)
       setPreparing(true)
@@ -1012,12 +1024,15 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                 val now = System.currentTimeMillis()
                 if (!diagIsGguf) {
                   val ttft = if (perfFirstAt > 0) perfFirstAt - start else -1L
+                  val stoppedByUser = cancelledByUser.remove(model.name)
                   com.google.ai.edge.gallery.data.characters.DiagLog.record(
                     com.google.ai.edge.gallery.data.characters.DiagRecord(
                       engine = "LiteRT", model = model.name, params = "acelerador=$accelerator",
                       promptLabel = "SOLO PIEZAS: historial + mensaje; LiteRT arma la plantilla por dentro",
                       prompt = diagPrompt, response = rawAssistant.toString() + partialResult,
-                      stopReason = "terminó la respuesta (LiteRT no informa el motivo)",
+                      stopReason =
+                        if (stoppedByUser) "CANCELADA (el usuario o la app la cortó)"
+                        else "terminó la respuesta (LiteRT no informa el motivo)",
                       generatedTokens = perfChunks, generationSeconds = if (perfFirstAt > 0) (now - perfFirstAt) / 1000f else -1f,
                       firstTokenMs = ttft, totalMs = now - start,
                       extra = "los tokens son trozos de texto del streaming, no tokens exactos",
@@ -1293,6 +1308,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     setInProgress(false)
     setPreparing(false)
     clearWaitingPerfLine()
+    cancelledByUser.add(model.name)
     com.google.ai.edge.gallery.tts.TtsManager.liveCancel()
     model.runtimeHelper.stopResponse(model)
     Log.d(TAG, "Done stopping response")

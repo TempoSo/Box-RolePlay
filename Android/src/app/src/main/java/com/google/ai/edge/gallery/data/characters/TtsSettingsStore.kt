@@ -35,11 +35,12 @@ class TtsSettingsStore(context: Context) {
   fun setNumSteps(v: Int) = prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).apply()
 
   /**
-   * Pasos de Supertonic. Por defecto 8, el de Supertone (autor): su documentación recomienda
-   * 5 (bajo) a 12 (alto), con 10 para alta calidad. Separado de Pocket porque las escalas y las
-   * referencias de cada motor son distintas.
+   * Pasos de Supertonic. Supertone recomienda 5 (bajo) a 12 (alto), con 8 de referencia y 10
+   * para alta calidad. En llamada el valor validado en el Xiaomi es **6**: con 8 el RTF medido
+   * subía de ~0,83 a ~1,14 cuando el LLM escribía al mismo tiempo, y a 6 sigue sonando natural.
+   * Separado de Pocket porque las escalas y las referencias de cada motor son distintas.
    */
-  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 8).coerceIn(5, 12)
+  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 6).coerceIn(5, 12)
 
   fun setSupertonicSteps(v: Int) = prefs.edit().putInt("supertonic_steps", v.coerceIn(5, 12)).apply()
 
