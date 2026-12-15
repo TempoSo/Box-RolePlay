@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-14 — Voz: hilos Auto iguales para los tres motores y nota sobre Kokoro
+
+- **Rama**: `desarrollo`.
+- **Qué**: se revierte el Auto por motor para hilos (`autoKokoroThreads` eliminado): `ttsEngineThreads` vuelve a aplicar `autoTtsThreads` (mitad de los núcleos de rendimiento, tope 3 → **2** en el Xiaomi) a **Pocket, Supertonic y Kokoro por igual**, para que el valor no cambie según el modelo. El slider manual (1-8) sigue mandando sobre Auto para los tres. En la nota del slider se añade: «Kokoro gana con un par de núcleos más o con los mismos que el modelo de texto; si lo quieres exprimir, sube el slider». La ventana de trozo por motor (Pocket 70, Kokoro 80, Supertonic 150) se mantiene.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/TtsTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el Auto distinto para Kokoro hacía que la interfaz y el log cambiasen de valor al alternar de motor; se prefiere un único Auto y que quien quiera exprimir Kokoro suba el slider.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**72 suites, 502 pruebas, 0 fallos**). APK release arm64 **542.620.489 B**, MD5 `3921399107fc2ebad1b55d79e9a59230`, sin `testOnly`, en https://gofile.io/d/1rMwTyyl.
+
 ### 2026-12-14 — Voz: ventana de trozo por motor y Kokoro con 4 hilos en Auto
 
 - **Rama**: `desarrollo`.

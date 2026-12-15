@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.SpeechScope
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
-import com.google.ai.edge.gallery.data.characters.autoKokoroThreads
 import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.jegly.offlineLLM.smollm.SmolLM
 import com.google.ai.edge.gallery.tts.KokoroModelFiles
@@ -331,11 +330,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val autoThreads =
-                    remember(active?.type) {
-                        val cores = SmolLM.performanceCoreCount()
-                        if (active?.type == TtsModelType.KOKORO) autoKokoroThreads(cores) else autoTtsThreads(cores)
-                    }
+                val autoThreads = remember { autoTtsThreads(SmolLM.performanceCoreCount()) }
                 Text(
                     if (threads == 0) "Hilos TTS: Auto ($autoThreads)" else "Hilos TTS: $threads",
                     style = MaterialTheme.typography.bodyMedium,
@@ -351,10 +346,9 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    if (active?.type == TtsModelType.KOKORO)
-                        "0 = Auto: Kokoro usa hasta 4 núcleos de rendimiento; en este móvil = $autoThreads (con 4 suele ir ~20 % más rápido)."
-                    else
-                        "0 = Auto: mitad de los núcleos de rendimiento (1-3); en este móvil = $autoThreads. 2 fue lo más rápido medido.",
+                    "0 = Auto: mitad de los núcleos de rendimiento (1-3); en este móvil = $autoThreads. " +
+                        "Kokoro gana con un par de núcleos más o con los mismos que el modelo de texto; " +
+                        "si lo quieres exprimir, sube el slider.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
