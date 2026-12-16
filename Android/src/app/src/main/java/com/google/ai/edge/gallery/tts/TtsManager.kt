@@ -277,7 +277,15 @@ object TtsManager {
     val app = appContext ?: return false
     val settings = TtsSettingsStore(app)
     val inputs = resolveInputs(app, settings) ?: return false
-    val l = Live(LinkedBlockingQueue(), SpeechStreamer(settings.scope(), liveWindowFor(inputs.type)))
+    val l =
+      Live(
+        LinkedBlockingQueue(),
+        SpeechStreamer(
+          settings.scope(),
+          liveWindowFor(inputs.type),
+          sentenceOnly = inputs.type == TtsModelType.POCKET,
+        ),
+      )
     live = l
     launchJob(app, settings, inputs, l.queue)
     return true
@@ -350,12 +358,13 @@ object TtsManager {
 
   /**
    * Ventana de trozo en vivo según el motor. Supertonic va a 0,4-0,6× aunque compita con el LLM y
-   * se beneficia de frases largas; Pocket y Kokoro entregan un solo bloque al final (primer bloque
-   * al 90-100 % del tiempo) y con RTF ~1,2-1,5, así que trozos cortos acortan la espera y los huecos.
+   * se beneficia de frases largas; Kokoro entrega un solo bloque al final y con RTF ~1,2-1,5 usa
+   * trozos cortos. Pocket usa frases completas (hasta 220, igual que la mini app) porque los
+   * fragmentos pequeños a mitad de frase hacían que se saltara palabras.
    */
   private fun liveWindowFor(type: TtsModelType): Int =
     when (type) {
-      TtsModelType.POCKET -> 70
+      TtsModelType.POCKET -> 220
       TtsModelType.KOKORO -> 80
       TtsModelType.SUPERTONIC -> 150
     }

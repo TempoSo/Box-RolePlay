@@ -141,18 +141,24 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
 }
 
 /**
- * Pocket TTS espera una frase cerrada: mayúscula inicial y punto final. sherpa ya pone la mayúscula
- * y añade el punto si el texto acaba en letra o número, pero si el trozo acaba en coma, punto y coma,
- * dos puntos o guion (los cortes por cláusula del modo en vivo) lo deja tal cual, y su propio código
- * avisa: sin punto final el modelo «se salta la primera palabra o repite y estropea la última» (por
- * eso a veces se saltaban caracteres o salían trozos de 14 s). Se cambia esa puntuación final por
- * un punto.
+ * Pocket TTS espera una frase cerrada: mayúscula inicial y punto final. sherpa añade el punto si el
+ * texto acaba en letra o número y pasa a mayúscula el primer punto de código, pero:
+ *  - si el trozo acaba en coma, punto y coma, dos puntos o guion lo deja tal cual, y su propio
+ *    código avisa: sin punto final el modelo «se salta la primera palabra o repite»;
+ *  - si empieza por «¿», «¡» u otro signo, ese primer signo no es una letra y la frase se queda
+ *    con la inicial minúscula (también provoca saltos).
+ * Se cierran ambas cosas antes de entregar el texto al motor.
  */
 internal fun pocketFinalStop(text: String): String {
-  val t = text.trim()
+  var t = text.trim()
   if (t.isEmpty()) return t
   val last = t.last()
-  return if (last == ',' || last == ';' || last == ':' || last == '–' || last == '—' || last == '-')
-    t.dropLast(1).trimEnd() + "."
-  else t
+  if (last == ',' || last == ';' || last == ':' || last == '–' || last == '—' || last == '-') {
+    t = t.dropLast(1).trimEnd() + "."
+  }
+  val i = t.indexOfFirst { it.isLetter() }
+  if (i >= 0 && t[i].isLowerCase()) {
+    t = t.substring(0, i) + t[i].uppercaseChar() + t.substring(i + 1)
+  }
+  return t
 }

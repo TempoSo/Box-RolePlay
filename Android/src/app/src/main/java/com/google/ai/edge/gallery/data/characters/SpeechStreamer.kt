@@ -25,9 +25,15 @@ class SpeechStreamer(
     private val scope: SpeechScope,
     /**
      * Ventana en vivo: cuántos caracteres se espera antes de cortar por cláusula o espacio. Depende
-     * del motor (TtsManager.liveWindowFor): Supertonic 150, Kokoro 80, Pocket 70.
+     * del motor (TtsManager.liveWindowFor): Supertonic 150, Kokoro 80, Pocket 220 (frases completas).
      */
     private val maxLiveChars: Int = 150,
+    /**
+     * true para Pocket: solo corta en final de frase (o al llegar a [MAX_CHARS], como la mini app),
+     * nunca en una coma ni por espacio a mitad de cláusula. Los trozos de 20-60 caracteres cortados
+     * a mitad de frase hacían que el modelo se saltara palabras y sonaran a frases sin terminar.
+     */
+    private val sentenceOnly: Boolean = false,
 ) {
     /** Cláusula mínima antes de cortar; se escala con la ventana para no dominarla. */
     private val minLiveChars = minOf(24, maxLiveChars / 3)
@@ -78,6 +84,9 @@ class SpeechStreamer(
         // Un «Sí.» suelto cuesta ~1 s de relleno del motor: se espera a la frase siguiente. El
         // primer trozo no se retiene nunca: ahí manda la latencia de arranque.
         if (!first && chunks.size == 1 && SpeechText.isTiny(chunks[0])) {
+            // En modo frase (Pocket) no se corta por espacio para unir: se espera a que la frase
+            // siguiente esté completa (o a finish) y se unen las dos enteras.
+            if (sentenceOnly) return emptyList()
             // Trozo minúsculo («sólido).»): se une con el arranque de la frase siguiente en cuanto
             // hay texto suficiente, aunque la frase no haya terminado. Antes se retenía esperando
             // el final de una frase larga con el corte anclado, y la voz se quedaba muda.
@@ -117,6 +126,16 @@ class SpeechStreamer(
      * un máximo de palabras para arrancar; después, se espera al final de la frase.
      */
     private fun safeCut(text: String, first: Boolean): Int {
+        if (sentenceOnly) {
+            // Pocket: como la mini app, el motor recibe frases enteras (con su puntuación final) y
+            // se evita el corte por coma o por espacio que obligaba a cerrar a la fuerza el trozo
+            // con un punto inventado. Hasta MAX_CHARS el máximo coincide con SpeechText.chunks.
+            val head = if (text.length > MAX_CHARS) text.substring(0, MAX_CHARS) else text
+            val sentence = sentenceEnd(head)
+            if (sentence > 0) return sentence
+            if (text.length >= MAX_CHARS) return boundedCut(text)
+            return 0
+        }
         if (first) {
             // El arranque manda: se corta en la primera cláusula aunque la frase ya esté entera,
             // para que la voz empiece cuanto antes en vez de esperar 4 s de audio.

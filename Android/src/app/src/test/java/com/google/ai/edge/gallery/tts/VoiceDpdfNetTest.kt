@@ -81,4 +81,10 @@ class PocketFinalStopTest {
     assertEquals("Sin puntuación", pocketFinalStop("Sin puntuación"))
     assertEquals("", pocketFinalStop("  "))
   }
+
+  @Test fun poneMayusculaTambienTrasSignoDeApertura() {
+    assertEquals("Hola, mundo.", pocketFinalStop("hola, mundo,"))
+    assertEquals("¿Qué tal?", pocketFinalStop("¿qué tal?"))
+    assertEquals("¡Bien!", pocketFinalStop("¡bien!"))
+  }
 }

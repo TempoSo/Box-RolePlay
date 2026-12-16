@@ -229,8 +229,7 @@ class SpeechStreamerTest {
     }
 
     @Test fun laVentanaCortaDePocketCortaAntesQueLaDeSupertonic() {
-        // Pocket (70) y Kokoro (80) entregan un solo bloque al final y con RTF ~1,2-1,5: la ventana
-        // corta por espacio antes que esperar a una coma lejana; Supertonic (150) sí la espera.
+        // Ventana general (Supertonic/Kokoro): 70 corta antes de una coma lejana y 150 la espera.
         val texto = "Hola, un gusto, esta frase es muy larga sin ninguna pausa hasta que por fin aparece " +
             "una coma que está bastante lejos del principio, y luego sigue con más texto para terminar."
         fun trozos(max: Int): List<String> {
@@ -241,9 +240,43 @@ class SpeechStreamerTest {
             out += s.finish(texto)
             return out
         }
-        val pocket = trozos(70)
-        assertTrue("primer trozo Pocket: ${pocket.first()}", pocket.first().length <= 70)
+        val corta = trozos(70)
+        assertTrue("primer trozo ventana 70: ${corta.first()}", corta.first().length <= 70)
         val supertonic = trozos(150)
         assertTrue("Supertonic debe esperar a la coma", supertonic.first().endsWith("principio,"))
+    }
+
+    @Test fun pocketEnVivoEntregaFrasesEnterasYNoCortaPorComaNiPorEspacio() {
+        // Reproducción exacta del log 10:24: con la ventana vieja (70) salían siete trozos, dos de
+        // ellos cortados a mitad de frase («…tengo sentimientos… listo» / «para ayudarte…»), y
+        // Pocket se saltaba palabras. En modo frase debe parecerse a la mini app.
+        val texto =
+            "¡Hola! Estoy muy bien, gracias por preguntar. Como modelo de lenguaje, no tengo " +
+                "sentimientos, pero estoy funcionando perfectamente y listo para ayudarte con lo que " +
+                "necesites.\n\n¿Y tú, cómo estás hoy? ¿Hay algo en lo que te pueda asistir?"
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 220, sentenceOnly = true)
+        val out = mutableListOf<String>()
+        for (i in 1..texto.length) out += s.push(texto.substring(0, i))
+        out += s.finish(texto)
+        assertEquals(norm(texto), norm(out.joinToString(" ")))
+        assertTrue("ningún trozo puede terminar a mitad de frase: $out", out.all { it.last() in ".!?…\n" })
+        assertTrue(
+            "la frase larga debe ir entera",
+            out.any { it == "Como modelo de lenguaje, no tengo sentimientos, pero estoy funcionando perfectamente y listo para ayudarte con lo que necesites." },
+        )
+        assertTrue("no deben aparecer los trozos cortados del log anterior: $out", out.none { it == "Como modelo de lenguaje," })
+    }
+
+    @Test fun pocketEnVivoCortaUnaFraseLargaAlLlegarAlTope() {
+        val frase = "Esta frase se alarga muchísimo sin ningún punto intermedio y con muchas comas, una tras otra, " +
+            "para ver que al pasar de doscientos veinte caracteres se corta por una coma o un espacio, nunca a mitad de palabra, " +
+            "y que el resto se entrega después sin perder ni una sola letra del texto original."
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 220, sentenceOnly = true)
+        val out = mutableListOf<String>()
+        for (i in 1..frase.length) out += s.push(frase.substring(0, i))
+        out += s.finish(frase)
+        assertEquals(norm(frase), norm(out.joinToString(" ")))
+        assertTrue(out.size >= 2)
+        assertTrue("no se corta una palabra a la mitad: $out", out.dropLast(1).all { it.last().isWhitespace() || it.last() in ",;:" })
     }
 }
