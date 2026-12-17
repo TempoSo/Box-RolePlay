@@ -307,7 +307,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Kyutai recomienda 1 paso (su cabeza está entrenada para una pasada); sherpa-onnx usa 5 en sus ejemplos; 10 = máxima calidad.",
+                        "Kyutai recomienda 1 paso (su cabeza está entrenada para una pasada); sherpa-onnx usa 5, que es buen equilibrio para modelos pequeños (con 1 se notan más las repeticiones); 10 = máxima calidad.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

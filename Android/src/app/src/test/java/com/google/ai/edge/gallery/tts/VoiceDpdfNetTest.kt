@@ -76,15 +76,25 @@ class PocketFinalStopTest {
   }
 
   @Test fun dejaIgualLoQueYaTerminaBien() {
-    assertEquals("¿Qué tal?", pocketFinalStop("¿Qué tal?"))
+    assertEquals("Qué tal?", pocketFinalStop("¿Qué tal?"))
     assertEquals("Ya tiene punto.", pocketFinalStop("Ya tiene punto."))
     assertEquals("Sin puntuación", pocketFinalStop("Sin puntuación"))
     assertEquals("", pocketFinalStop("  "))
   }
 
-  @Test fun poneMayusculaTambienTrasSignoDeApertura() {
+  @Test fun quitaSignosDeAperturaYNormalizaGuiones() {
+    // Config de español de Kyutai (replace_characters): quita «¡» y «¿», y «–» pasa a coma.
+    assertEquals("Hola!", pocketFinalStop("¡Hola!"))
+    assertEquals("Y tú, cómo estás?", pocketFinalStop("¿Y tú, cómo estás?"))
     assertEquals("Hola, mundo.", pocketFinalStop("hola, mundo,"))
-    assertEquals("¿Qué tal?", pocketFinalStop("¿qué tal?"))
-    assertEquals("¡Bien!", pocketFinalStop("¡bien!"))
+    assertEquals("Pausa, y sigue.", pocketFinalStop("Pausa – y sigue."))
+    assertEquals("Con guion.", pocketFinalStop("Con guion –"))
+  }
+
+  @Test fun framesDespuesDeEosMasLargosEnFrasesCortas() {
+    assertEquals(6, pocketFramesAfterEos("Hola!"))
+    assertEquals(6, pocketFramesAfterEos("Estoy muy bien."))
+    assertEquals(5, pocketFramesAfterEos("Estoy muy bien, gracias por preguntar."))
+    assertEquals(5, pocketFramesAfterEos("Como modelo de lenguaje, no tengo sentimientos."))
   }
 }

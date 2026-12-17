@@ -101,6 +101,10 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     // - min_char_in_sentence alto: sherpa parte el texto en frases y genera cada una por separado
     //   desde el prompt de voz; con 30 por defecto, un trozo nuestro de 70 car con dos frases se
     //   convertía en dos generaciones. Así el trozo que ya troceamos va en una sola pasada.
+    // - frames_after_eos: sherpa usa 3 fijos (240 ms), pero el EOS puede adelantarse 2-3 letras;
+    //   Kyutai usa 5 para textos cortos (<=4 palabras) y 3 para largos. Subimos a 5/6 para que la
+    //   última consonante no se corte.
+    val clean = pocketFinalStop(text)
     gen.set(
       "extra",
       mapOf(
@@ -108,6 +112,7 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
         "temperature" to "0.3",
         "min_char_in_sentence" to "400",
         "max_char_in_sentence" to "220",
+        "frames_after_eos" to pocketFramesAfterEos(clean).toString(),
       ),
     )
 
@@ -115,7 +120,7 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     val method =
       engine.javaClass.methods.firstOrNull { it.name == "generateWithConfigAndCallback" && it.parameterCount == 3 }
         ?: error("sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)")
-    method.invoke(engine, pocketFinalStop(text), gen, callback)
+    method.invoke(engine, clean, gen, callback)
   }
 
   /**
@@ -150,15 +155,35 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
  * Se cierran ambas cosas antes de entregar el texto al motor.
  */
 internal fun pocketFinalStop(text: String): String {
-  var t = text.trim()
+  // El tokenizador/config de español de Kyutai (pocket_tts/config/spanish.yaml) quita «¡» y «¿»
+  // con replace_characters; el modelo no los espera y pueden afectar al arranque de la frase.
+  var t =
+    text
+      .replace("¡", "")
+      .replace("¿", "")
+      .replace(Regex("\\s*[–—]\\s*"), ", ")
+      .replace(Regex("\\s+"), " ")
+      .trim()
   if (t.isEmpty()) return t
   val last = t.last()
   if (last == ',' || last == ';' || last == ':' || last == '–' || last == '—' || last == '-') {
     t = t.dropLast(1).trimEnd() + "."
   }
+  // sherpa solo pasa a mayúscula el primer punto de código; si quedara algún signo delante o
+  // llegara una frase en minúscula, se pone la primera letra en mayúscula.
   val i = t.indexOfFirst { it.isLetter() }
   if (i >= 0 && t[i].isLowerCase()) {
     t = t.substring(0, i) + t[i].uppercaseChar() + t.substring(i + 1)
   }
   return t
+}
+
+/**
+ * Frames (80 ms cada uno) que se siguen generando tras detectar EOS. Sherpa deja 3 fijos; Kyutai
+ * usa 5 para frases de hasta 4 palabras y 3 para el resto. El EOS del modelo puede cruzar el
+ * umbral unas décimas antes del final real, así que 5/6 evita que se corte la última consonante.
+ */
+internal fun pocketFramesAfterEos(cleanText: String): Int {
+  val words = Regex("\\S+").findAll(cleanText).count()
+  return if (words <= 4) 6 else 5
 }

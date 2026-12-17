@@ -42,6 +42,22 @@
 
 ## 📝 Registro
 
+### 2026-12-16 — Voz: Pocket sin cortar letras al inicio/fin (PcmHeadTrim, fade-in, `¡¿` y frames tras EOS)
+
+- **Rama**: `desarrollo`.
+- **Bug**: el usuario reportó que en tiempo real Pocket todavía cortaba «2-3 letras al inicio y al final de las frases». Contrastado con Pocket TTS de Kyutai: en el log 21:11/21:15 los trozos ya son frases completas (`¡Hola!`, 92, 40 y 36 car), pero el motor pierde el arranque suave y el final de algunas frases.
+  - **Inicio**: `PcmHeadTrim` usaba umbral 0,01 (−40 dBFS) y solo 5 ms de pre-roll; las consonantes iniciales suaves quedaban por debajo y se recortaban. Kyutai además suaviza los primeros 5 ms de cada bloque porque el decodificador Mimi arranca con un escalón.
+  - **Final**: sherpa usa `frames_after_eos = 3` fijos (240 ms); Kyutai calcula 5 para frases de ≤4 palabras y 3 para el resto, y su EOS puede cruzar el umbral unas décimas antes del final real (issue de FluidAudio #1217: EOS prematuro mientras la voz sigue sonando; además falta el `_MIN_FRAMES_BEFORE_EOS = 6` nativo de Kyutai, que no se puede cambiar desde el AAR sin recompilarlo).
+  - **Texto**: la config española de Kyutai (`pocket_tts/config/spanish.yaml`) quita `¡` y `¿` y convierte `–` en coma; nosotros los estábamos pasando tal cual al tokenizador.
+- **Qué**:
+  - `PcmHeadTrim`: umbral por defecto 0,002 (−54 dBFS), pre-roll de 20 ms y fade-in de 5 ms en los primeros samples de cada bloque (en `accept`). Se mantiene el recorte del silencio inicial, pero ya no se come el inicio de la voz.
+  - `SherpaPocketEngine`: `pocketFinalStop` quita `¡`/`¿`, normaliza `–`/`—` a coma y sigue asegurando mayúscula inicial y punto final; se añade `pocketFramesAfterEos()` y se pasa `"frames_after_eos"` en `extra` (6 para frases de ≤4 palabras, 5 para el resto).
+  - `TtsSettingsDialog`: la nota de pasos recomienda 5 como equilibrio para modelos pequeños (1 puede acentuar repeticiones; 10 máxima calidad).
+- **Sobre el modelo rápido (12l/6l, carpeta `espa_ol_pocket_tts_onnx`)**: en el log 21:15 su RTF fue **0,58-0,67** con `pasos=1` (frente a 1,5-2,8 del 24l), así que sí sirve para tiempo real; conviene probarlo con **Pasos de Pocket = 5** (la rueda estaba en 1 en el log) y con estas correcciones de texto/EOS. El 24l queda para calidad con 5-10 pasos. Si con 5 pasos el modelo pequeño sigue repitiendo frases, habrá que valorar un tope de frase menor o reintento con otra semilla.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PcmHeadTrim.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaPocketEngine.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/PcmHeadTrimTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceDpdfNetTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el recorte agresivo de silencio y el EOS a 3 frames hacían que Pocket pareciera comerse consonantes al principio y sílabas al final; los signos `¡¿` no están en el vocabulario de entrenamiento que Kyutai indica para español.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 510 pruebas, 0 fallos**; nuevos tests de fade-in, umbral bajo, `pocketFinalStop` y `pocketFramesAfterEos`). APK release arm64 **542.636.873 B**, MD5 `bf9d11a430481052c573426370cc9f7e`, sin `testOnly`, en https://gofile.io/d/ALr72KMG.
+
 ### 2026-12-16 — Voz: Pocket en vivo por frases completas como la mini app (sin cortes a mitad de frase)
 
 - **Rama**: `desarrollo`.
