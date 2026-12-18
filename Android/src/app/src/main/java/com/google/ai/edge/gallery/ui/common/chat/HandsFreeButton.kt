@@ -97,6 +97,7 @@ fun HandsFreeButton(
 
   fun entregar(texto: String) {
     if (autoSend) {
+      onStatus("")
       VoiceLatency.vozTerminada()
       esperando = true
       onTranscript(texto)

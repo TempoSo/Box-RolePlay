@@ -21,7 +21,12 @@ object SpeechText {
     private val quoted = Regex("\"([^\"]+)\"|“([^”]+)”|«([^»]+)»")
 
     /** Texto que se debe leer según el alcance elegido (puede ser vacío). */
-    fun extract(message: String, scope: SpeechScope): String {
+    fun extract(
+        message: String,
+        scope: SpeechScope,
+        /** Mini app / documentos: lee las marcas sueltas de Markdown (`**`, `##`…) como palabras. */
+        speakMarkdownMarks: Boolean = false,
+    ): String {
         val text = message.replace("\r\n", "\n")
         val picked =
             when (scope) {
@@ -31,12 +36,13 @@ object SpeechText {
                     }
                 SpeechScope.ALL, SpeechScope.NARRATION_AND_DIALOGUE -> text
             }
-        return stripFormatting(picked)
+        return stripFormatting(picked, speakMarkdownMarks)
     }
 
     /** Quita *, _, #, `, [], <...> y espacios repetidos. */
-    fun stripFormatting(s: String): String =
+    fun stripFormatting(s: String, speakMarkdownMarks: Boolean = false): String =
         stripEmoji(s)
+            .let { if (speakMarkdownMarks) speakMarkdownMarks(it) else it }
             .replace(Regex("<[^>]{1,40}>"), " ") // <|channel>, <channel|>, etiquetas
             .replace(Regex("[*_`#~]+"), "")
             .replace(Regex("([!?])\\1{1,}"), "$1") // !!! -> !
@@ -47,6 +53,42 @@ object SpeechText {
             .replace(Regex("[ \\t]+"), " ")
             .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
+
+    /**
+     * Convierte las marcas de Markdown que aparecen como símbolos sueltos (por ejemplo
+     * «Gemma sigue enviando Markdown (**, ##, listas)») en palabras, sin tocar el formato real
+     * (`**negrita**`, `## Título` o viñetas al inicio de línea se siguen limpiando después).
+     */
+    private fun speakMarkdownMarks(s: String): String {
+        val mention =
+            Regex("""(?<![\p{L}\p{N}*#_`~])(\*{1,3}|#{1,6}|_{1,3}|`{1,3})(?![\p{L}\p{N}*#_`~])""")
+        return s.lineSequence().joinToString("\n") { line ->
+            val structural = Regex("""^(\s*)(#{1,6}|[*+-])(\s+)""").find(line)
+            if (structural != null) {
+                val prefix = structural.groupValues[1]
+                val rest = line.substring(structural.range.last + 1)
+                prefix + mention.replace(rest) { m -> " " + spokenMark(m.groupValues[1]) + " " }
+            } else {
+                mention.replace(line) { m -> " " + spokenMark(m.groupValues[1]) + " " }
+            }
+        }
+    }
+
+    private fun spokenMark(token: String): String {
+        val base =
+            when (token.first()) {
+                '*' -> "asterisco"
+                '#' -> "numeral"
+                '_' -> "guion bajo"
+                else -> "comilla invertida"
+            }
+        return when (token.length) {
+            1 -> base
+            2 -> "doble $base"
+            3 -> "triple $base"
+            else -> "$base ${token.length} veces"
+        }
+    }
 
     /**
      * Deja solo caracteres que los motores de voz entienden: espacios raros -> espacio, invisibles fuera,

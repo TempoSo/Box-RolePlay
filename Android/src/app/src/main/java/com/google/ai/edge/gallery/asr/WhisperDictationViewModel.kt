@@ -26,8 +26,6 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
   private val transcriber = WhisperTranscriber(context)
   private var dictation: WhisperTurnDictation? = null
 
-  /** La primera transcripción incluye cargar el modelo en memoria: conviene avisarlo. */
-  @Volatile private var primeraTranscripcion = true
   @Volatile private var preparadoPath = ""
 
   /** Hay dictado local activado y un Whisper completo en el teléfono. */
@@ -51,18 +49,12 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
         ?: WhisperTurnDictation(
             context = context,
             transcriber = transcriber,
-            onStatus = { mensaje ->
-              val aviso =
-                if (primeraTranscripcion && mensaje.startsWith("Transcribiendo")) {
-                  "Cargando el modelo Whisper (la primera vez tarda)…"
-                } else {
-                  mensaje
-                }
-              main.post { onStatus(aviso) }
-            },
+            // Ya no se cambia «Transcribiendo…» por un «Cargando el modelo…» permanente: el
+            // modelo se precarga al abrir el chat y el estado se limpia al terminar cada turno.
+            onStatus = { mensaje -> main.post { onStatus(mensaje) } },
             onResult = { resultado ->
               main.post {
-                primeraTranscripcion = false
+                onStatus("")
                 resultado
                   .onSuccess { texto ->
                     if (texto.isNotBlank()) onUtterance(texto)

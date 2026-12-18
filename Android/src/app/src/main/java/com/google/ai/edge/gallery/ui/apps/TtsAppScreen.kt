@@ -156,7 +156,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 enabled = text.isNotBlank() && !speaking,
-                                onClick = { exported = false; TtsManager.speak(context, text) },
+                                onClick = { exported = false; TtsManager.speakDocument(context, text) },
                                 modifier = Modifier.weight(1f),
                             ) { Icon(Icons.Rounded.PlayArrow, null); Text("Leer") }
                             OutlinedButton(

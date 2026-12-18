@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-17 — Voz: mini app lee marcas de Markdown; Pocket con pre-buffer, guardia anti-loop y limitador; banner de Whisper
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Mini app «Texto a voz» y Markdown**: `SpeechText.extract`/`stripFormatting` reciben `speakMarkdownMarks`; `TtsManager.speakDocument()` (usado por `TtsAppScreen`) lo activa. Las menciones sueltas de símbolos (`(**, ##, listas)`) se leen como «doble asterisco, doble numeral, listas»; el formato real (`**negrita**`, `## Título`, `* elemento`) se sigue limpiando sin leer «asterisco/numeral». El chat y el modo llamada mantienen la limpieza agresiva de siempre.
+  - **Pocket con pre-buffer y guardia anti-loop** (`TtsManager`): cada trozo de Pocket se sintetiza completo en memoria, se limita a ±0,98 (además de NaN→0) y se valida `ms/car` antes de encolarlo. Si supera **125 ms/car** (los bucles de 13,12 s para 77 car y 9,76 s para 43 car del log del 17/12), se registra «en bucle» y se reintenta partido por coma/espacio (hasta 2 niveles); si sigue fallando se descarta. Se añade fade-out de 5 ms al final de cada trozo.
+  - **Pre-roll y pausa controlada**: el reproductor de Pocket espera a acumular **1,2 s** de audio antes de `AudioTrack.play()` (un «¡Hola!» de 0,56 s ya no suena solo seguido de 3 s de silencio; la primera frase completa arranca con colchón). A mitad de lectura, si la cola se queda vacía y el búfer baja de 200 ms, pausa el AudioTrack y lo reanuda cuando hay 400 ms de colchón o terminó el productor, en vez de provocar underruns. El log `AGLTts` incluye ahora `ms/car` de cada trozo.
+  - **Banner de Whisper**: `WhisperDictationViewModel` ya no convierte «Transcribiendo…» en «Cargando el modelo Whisper…» permanentemente y limpia `onStatus("")` al recibir el resultado; `HandsFreeButton.entregar` también limpia el estado. El modelo se sigue precargando al abrir el chat y muestra «Cargando Whisper…» solo durante esa carga real.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechText.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/TtsAppScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperDictationViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/HandsFreeButton.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechPolishTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario quería que la mini app lea menciones de Markdown importantes, y en modo llamada una reproducción más estable: el log 22:06 del 17/12 mostró bucles de Pocket (170–227 ms/car) y underruns por trozos iniciales diminutos; se atacan ambos sin reescribir el motor.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 512 pruebas, 0 fallos**; nuevos tests de Markdown en `SpeechPolishTest`). APK release arm64 **542.636.873 B**, MD5 `aaacb7fb24b42534a1f5547216b93962`, sin `testOnly`, en https://gofile.io/d/QRJqs9nj.
+
 ### 2026-12-16 — Voz: Pocket sin cortar letras al inicio/fin (PcmHeadTrim, fade-in, `¡¿` y frames tras EOS)
 
 - **Rama**: `desarrollo`.

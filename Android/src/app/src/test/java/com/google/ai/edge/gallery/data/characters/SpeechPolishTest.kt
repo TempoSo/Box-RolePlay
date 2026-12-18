@@ -34,6 +34,27 @@ class SpeechPolishTest {
         assertFalse(SpeechText.isTiny("Claro que sí, amigo mío."))
     }
 
+    @Test fun miniAppLeeMencionesSueltasDeMarkdown() {
+        val texto = "Gemma sigue enviando Markdown (**, ##, listas)."
+        val chat = SpeechText.extract(texto, SpeechScope.ALL)
+        assertFalse(chat.contains("asterisco"))
+        assertFalse(chat.contains("numeral"))
+        val mini = SpeechText.extract(texto, SpeechScope.ALL, speakMarkdownMarks = true)
+        assertTrue(mini.contains("doble asterisco"))
+        assertTrue(mini.contains("doble numeral"))
+        assertTrue(mini.contains("listas"))
+    }
+
+    @Test fun miniAppNoConvierteElFormatoRealEnPalabras() {
+        val texto = "## Título\n**Hola** mundo\n* punto uno"
+        val mini = SpeechText.extract(texto, SpeechScope.ALL, speakMarkdownMarks = true)
+        assertTrue(mini.contains("Título"))
+        assertTrue(mini.contains("Hola mundo"))
+        assertTrue(mini.contains("punto uno"))
+        assertFalse(mini.contains("numeral"))
+        assertFalse(mini.contains("asterisco"))
+    }
+
     @Test fun longStaysSplit() {
         val long = (1..10).joinToString(" ") { "Esta es una frase bastante larga número $it para probar." }
         val c = SpeechText.chunks(long)
