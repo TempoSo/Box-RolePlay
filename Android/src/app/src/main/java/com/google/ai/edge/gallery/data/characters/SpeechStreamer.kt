@@ -34,6 +34,11 @@ class SpeechStreamer(
      * a mitad de frase hacían que el modelo se saltara palabras y sonaran a frases sin terminar.
      */
     private val sentenceOnly: Boolean = false,
+    /**
+     * true para Supertonic: si el primer trozo es minúsculo («Sí.»), se espera a la frase siguiente
+     * y se leen juntos en vez de pagar el relleno fijo del motor y dejar un hueco.
+     */
+    private val holdTinyFirst: Boolean = false,
 ) {
     /** Cláusula mínima antes de cortar; se escala con la ventana para no dominarla. */
     private val minLiveChars = minOf(24, maxLiveChars / 3)
@@ -82,8 +87,9 @@ class SpeechStreamer(
             usado = fin + 1
         }
         // Un «Sí.» suelto cuesta ~1 s de relleno del motor: se espera a la frase siguiente. El
-        // primer trozo no se retiene nunca: ahí manda la latencia de arranque.
-        if (!first && chunks.size == 1 && SpeechText.isTiny(chunks[0])) {
+        // primer trozo no se retiene nunca salvo en motores con [holdTinyFirst]: ahí manda la
+        // latencia de arranque, pero un relleno de 1,3 s en Supertonic suena peor que esperar.
+        if ((!first || holdTinyFirst) && chunks.size == 1 && SpeechText.isTiny(chunks[0])) {
             // En modo frase (Pocket) no se corta por espacio para unir: se espera a que la frase
             // siguiente esté completa (o a finish) y se unen las dos enteras.
             if (sentenceOnly) return emptyList()

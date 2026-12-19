@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-19 — Voz: reintentos de Pocket con más pasos, métricas por turno y colchón de Supertonic
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Pocket · reintentos con más pasos** (`TtsManager`): `Ready.generate` recibe los pasos por llamada y `collectPocket` reintenta con `pocketRetrySteps` (mínimo 3 pasos, +2 por nivel, tope 10) en lugar de partir siempre con los mismos pasos. Si un trozo aún cae en bucle tras los dos niveles de partición, hace un último intento con 10 pasos antes de descartarlo (antes se perdía la frase). Los avisos `en bucle` indican los pasos del reintento.
+  - **Log por turno y por motor**: al iniciar una lectura se registra `Turno de voz: <motor>, pasos=…, hilos=…, velocidad=…`; al acabar el productor, `Resumen de voz (<motor>): N trozos, M car, X ms de audio, reintentos=…, bucles=…, descartes=…`; el reproductor anota `pausas por colchón bajo` si hubo. Así se pueden comparar 12l/24l/Supertonic con el mismo guion aunque el cambio de modelo no llegue a sintetizar.
+  - **AudioTrack más estable**: se pausa el reproductor cuando quedan ≤400 ms de colchón (antes 200 ms) y se sondea la cola cada 20 ms (antes 50 ms); al reanudar se espera a 600 ms de audio disponible (antes 400 ms). Reduce los underruns cuando la síntesis tarda más que el audio encolado.
+  - **Supertonic · arranque sin relleno**: `SpeechStreamer` recibe `holdTinyFirst`; en Supertonic el primer trozo minúsculo («Sí.») espera a la frase siguiente y se leen juntos, evitando el ~1,3 s de relleno del motor y la micro-pausa posterior. Supertonic usa además un pre-roll de 600 ms (solo actúa si el primer trozo dura menos que eso).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceDpdfNetTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el análisis de la sesión del 19/12 (`session-20261219-163140`) y los vídeos muestran que en Pocket 12l con `pasos=1` los bucles (54 car a 194,1 ms/car, 32 car a 127,5 ms/car) se recuperaban partiendo el texto pero costaban ~10–20 s y provocaban underruns; además un trozo de 15 car a 138,7 ms/car terminaba descartado. Se refuerza el reintento y se instrumenta el turno; en Supertonic se corrige el arranque con trozos minúsculos. No se cambia el troceado por comas de Pocket (ya se validó que corte solo en frases completas) ni se añade fallback a TTS del sistema.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 514 pruebas, 0 fallos**; nuevos tests de `holdTinyFirst` y `pocketRetrySteps`). APK release arm64 **542.636.873 B**, MD5 `d5dd0d29f11834a2947660bb93cbf13b`, sin `testOnly`, en https://gofile.io/d/ChuRQBdQ.
+
 ### 2026-12-17 — Voz: mini app lee marcas de Markdown; Pocket con pre-buffer, guardia anti-loop y limitador; banner de Whisper
 
 - **Rama**: `desarrollo`.

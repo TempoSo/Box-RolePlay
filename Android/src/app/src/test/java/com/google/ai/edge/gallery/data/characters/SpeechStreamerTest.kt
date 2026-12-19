@@ -153,6 +153,13 @@ class SpeechStreamerTest {
         assertEquals(listOf("Sí."), s.finish("Hola, un gusto, Sí."))
     }
 
+    @Test fun supertonicRetieneElPrimerTrozoMinusculoHastaLaFraseSiguiente() {
+        // Un «Sí.» suelto en Supertonic cuesta ~1,3 s de relleno; se une a la frase que viene.
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 150, holdTinyFirst = true)
+        assertTrue(s.push("Sí.").isEmpty())
+        assertEquals(listOf("Sí. Claro que sí."), s.push("Sí. Claro que sí."))
+    }
+
     @Test fun aBlankLineBetweenParagraphsDoesNotStall() {
         // El fallo real del 14/12: tras «…del universo.» venía «\n\n» y el troceador cortaba ahí
         // (2 caracteres sin nada que decir) y se quedaba clavado, reteniendo todo lo demás.

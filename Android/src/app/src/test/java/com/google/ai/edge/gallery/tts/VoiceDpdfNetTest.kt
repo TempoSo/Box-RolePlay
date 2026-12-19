@@ -97,4 +97,13 @@ class PocketFinalStopTest {
     assertEquals(5, pocketFramesAfterEos("Estoy muy bien, gracias por preguntar."))
     assertEquals(5, pocketFramesAfterEos("Como modelo de lenguaje, no tengo sentimientos."))
   }
+
+  @Test fun reintentoDePocketSubePasosConTope() {
+    assertEquals(3, pocketRetrySteps(1))
+    assertEquals(3, pocketRetrySteps(2))
+    assertEquals(5, pocketRetrySteps(3))
+    assertEquals(7, pocketRetrySteps(5))
+    assertEquals(10, pocketRetrySteps(9))
+    assertEquals(10, pocketRetrySteps(10))
+  }
 }

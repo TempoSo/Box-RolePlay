@@ -236,11 +236,17 @@ object TtsManager {
   /** Pocket: espera mínima de audio antes de arrancar (una frase corta no suena sola y con hueco). */
   private const val POCKET_PRE_ROLL_MS = 1200
 
+  /** Supertonic: colchón breve antes de arrancar si el primer trozo es muy corto. */
+  private const val SUPERTONIC_PRE_ROLL_MS = 600
+
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
 
+  /** Al pausar por colchón bajo se deja margen para que la pausa llegue antes del underrun. */
+  private const val PAUSE_BUFFER_MS = 400
+
   /** Al reanudar tras una pausa por falta de datos, espera a tener algo de colchón. */
-  private const val RESUME_BUFFER_MS = 400
+  private const val RESUME_BUFFER_MS = 600
 
   /** Lee [message] con la voz del personaje actual (o la predeterminada). */
   fun speak(context: Context, message: String) {
@@ -308,6 +314,9 @@ object TtsManager {
           settings.scope(),
           liveWindowFor(inputs.type),
           sentenceOnly = inputs.type == TtsModelType.POCKET,
+          // Supertonic paga ~1,3 s de relleno por un «Sí.» suelto: si el primer trozo es minúsculo
+          // se espera a la frase siguiente y se leen juntos.
+          holdTinyFirst = inputs.type == TtsModelType.SUPERTONIC,
         ),
       )
     live = l
@@ -367,10 +376,10 @@ object TtsManager {
   }
 
 
-  /** Motor listo (cargado o reutilizado) y función que sintetiza un trozo de texto. */
+  /** Motor listo (cargado o reutilizado) y función que sintetiza un trozo con unos pasos dados. */
   private class Ready(
     val sampleRate: Int,
-    val generate: (String, (FloatArray) -> Boolean) -> Unit,
+    val generate: (String, Int, (FloatArray) -> Boolean) -> Unit,
   )
 
   /**
@@ -405,7 +414,6 @@ object TtsManager {
     app: Context,
     inputs: Inputs,
     speed: Float,
-    steps: Int,
     engineThreads: Int,
   ): Ready {
     return if (inputs.type == TtsModelType.KOKORO) {
@@ -431,7 +439,7 @@ object TtsManager {
             engineKey = key
           }
         }
-      Ready(eng.sampleRate) { chunk, cb -> eng.generate(chunk, sid, speed, cb) }
+      Ready(eng.sampleRate) { chunk, _, cb -> eng.generate(chunk, sid, speed, cb) }
     } else if (inputs.type == TtsModelType.SUPERTONIC) {
       val sf = inputs.supertonicFiles!!
       val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
@@ -454,7 +462,7 @@ object TtsManager {
           }
         }
       // Pasos de Supertonic: 6 por defecto (validado para conversación); 5-12 en Ajustes de voz.
-      Ready(eng.sampleRate) { chunk, cb -> eng.generate(chunk, sid, speed, steps, lang, cb) }
+      Ready(eng.sampleRate) { chunk, chunkSteps, cb -> eng.generate(chunk, sid, speed, chunkSteps, lang, cb) }
     } else {
       val pf = inputs.pocketFiles!!
       val wav = WavReader.parse(File(inputs.voiceRef!!).readBytes()) ?: error("La muestra de voz no es un WAV válido")
@@ -474,8 +482,8 @@ object TtsManager {
             engineKey = key
           }
         }
-      Ready(eng.sampleRate) { chunk, cb ->
-        eng.generate(chunk, wav.samples, wav.sampleRate, speed, steps, cb)
+      Ready(eng.sampleRate) { chunk, chunkSteps, cb ->
+        eng.generate(chunk, wav.samples, wav.sampleRate, speed, chunkSteps, cb)
       }
     }
   }
@@ -502,7 +510,7 @@ object TtsManager {
       runCatching {
         val threads = ttsEngineThreads(settings)
         val t0 = System.currentTimeMillis()
-        engineFor(app, inputs, settings.speed(), stepsFor(settings, inputs.type), threads)
+        engineFor(app, inputs, settings.speed(), threads)
         Log.i(TAG, "Motor de voz precargado en ${System.currentTimeMillis() - t0} ms")
         main.removeCallbacks(releaseTask)
         if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)
@@ -523,6 +531,13 @@ object TtsManager {
     val engineThreads = ttsEngineThreads(settings)
     val stepsText = if (inputs.type == TtsModelType.KOKORO) "" else "pasos=$steps "
     val isPocket = inputs.type == TtsModelType.POCKET
+    val stats = JobStats()
+    Log.i(
+      TAG,
+      "Turno de voz: ${inputs.type.label}, " +
+        (if (inputs.type == TtsModelType.KOKORO) "sin pasos" else "pasos=$steps") +
+        ", hilos=$engineThreads, velocidad=$speed" + if (live != null) ", en vivo" else "",
+    )
     executor.execute {
       var playerStarted = false
       try {
@@ -530,7 +545,7 @@ object TtsManager {
         // La síntesis compite con el LLM por los mismos núcleos. Con prioridad de audio gana el
         // turno de CPU cuando hace falta: es lo que evita los picos de 2-4× de un trozo suelto.
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-        val ready = engineFor(app, inputs, speed, steps, engineThreads)
+        val ready = engineFor(app, inputs, speed, engineThreads)
         val sr = ready.sampleRate
         val genChunk = ready.generate
 
@@ -543,9 +558,15 @@ object TtsManager {
         val producerDone = AtomicBoolean(false)
         // Pocket retiene un poco de audio antes de arrancar: así un «¡Hola!» de 0,5 s no suena
         // solo y seguido de 3 s de silencio, sino que la primera frase entera ya va con colchón.
-        val preRollFrames = if (isPocket) POCKET_PRE_ROLL_MS.toLong() * sr / 1000 else 0L
+        // Supertonic usa un colchón menor solo si el primer trozo es más corto que ese margen.
+        val preRollFrames =
+          when (inputs.type) {
+            TtsModelType.POCKET -> POCKET_PRE_ROLL_MS.toLong() * sr / 1000
+            TtsModelType.SUPERTONIC -> SUPERTONIC_PRE_ROLL_MS.toLong() * sr / 1000
+            else -> 0L
+          }
         player.execute {
-          playBlocks(app, blocks, queued, bufferedMs, failed, producerDone, sr, myGen, preRollFrames)
+          playBlocks(app, blocks, queued, bufferedMs, failed, producerDone, sr, myGen, preRollFrames, stats)
         }
         playerStarted = true
 
@@ -575,13 +596,16 @@ object TtsManager {
             val t0 = System.currentTimeMillis()
             var synth =
               if (isPocket) {
-                synthPocketChunk(chunk, genChunk, blocks, queued, sr, myGen, failed)
+                synthPocketChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed, stats)
               } else {
-                synthChunk(chunk, genChunk, blocks, queued, sr, myGen, failed)
+                synthChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed)
               }
             if (!isPocket && synth.frames == 0 && generation.get() == myGen && !failed.get()) {
-              synth = retryChunk(chunk, genChunk, blocks, queued, sr, myGen, failed)
+              synth = retryChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed)
             }
+            stats.chunks.incrementAndGet()
+            stats.chars.addAndGet(chunk.length)
+            stats.audioFrames.addAndGet(synth.frames.toLong())
             val genMs = System.currentTimeMillis() - t0
             // El tiempo ya no incluye esperas de AudioTrack: es el coste real del motor.
             // «colchón» es audio escrito menos audio ya reproducido: lo que queda por sonar.
@@ -598,6 +622,13 @@ object TtsManager {
         } finally {
           blocks.put(END_BLOCK)
           producerDone.set(true)
+          val totalAudioMs = stats.audioFrames.get() * 1000L / sr.coerceAtLeast(1)
+          Log.i(
+            TAG,
+            "Resumen de voz (${inputs.type.label}): ${stats.chunks.get()} trozos, ${stats.chars.get()} car, " +
+              "$totalAudioMs ms de audio, reintentos=${stats.retries.get()}, bucles=${stats.loops.get()}, " +
+              "descartes=${stats.dropped.get()}",
+          )
         }
       } catch (e: Throwable) {
         Log.e(TAG, "TTS failed", e)
@@ -622,6 +653,17 @@ object TtsManager {
     operator fun plus(o: Synth) = Synth(frames + o.frames, blocks + o.blocks, minOf(firstMs, o.firstMs))
   }
 
+  /** Contadores del turno de voz para comparar motores en AGLTts con el mismo guion. */
+  private class JobStats {
+    val chunks = AtomicInteger(0)
+    val chars = AtomicInteger(0)
+    val audioFrames = AtomicLong(0)
+    val retries = AtomicInteger(0)
+    val loops = AtomicInteger(0)
+    val dropped = AtomicInteger(0)
+    val pauses = AtomicInteger(0)
+  }
+
   /** Muestras fuera de rango o NaN se recortan antes de AudioTrack (evita clipping en float). */
   private fun clampBlock(samples: FloatArray): FloatArray {
     val out = samples.copyOf()
@@ -640,7 +682,8 @@ object TtsManager {
    */
   private fun synthChunk(
     text: String,
-    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    steps: Int,
+    genChunk: (String, Int, (FloatArray) -> Boolean) -> Unit,
     blocks: LinkedBlockingQueue<FloatArray>,
     queued: AtomicLong,
     sr: Int,
@@ -665,7 +708,7 @@ object TtsManager {
       }
       frames += clamped.size
     }
-    genChunk(text) { samples ->
+    genChunk(text, steps) { samples ->
       if (generation.get() != myGen || failed.get()) return@genChunk false
       calls++
       if (firstMs < 0) firstMs = System.currentTimeMillis() - t0
@@ -684,53 +727,87 @@ object TtsManager {
    */
   private fun synthPocketChunk(
     text: String,
-    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    steps: Int,
+    genChunk: (String, Int, (FloatArray) -> Boolean) -> Unit,
     blocks: LinkedBlockingQueue<FloatArray>,
     queued: AtomicLong,
     sr: Int,
     myGen: Int,
     failed: AtomicBoolean,
-  ): Synth = collectPocket(text, genChunk, blocks, queued, sr, myGen, failed, depth = 0)
+    stats: JobStats,
+  ): Synth =
+    collectPocket(text, steps, genChunk, blocks, queued, sr, myGen, failed, stats, depth = 0, final = false)
 
   private fun collectPocket(
     text: String,
-    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    steps: Int,
+    genChunk: (String, Int, (FloatArray) -> Boolean) -> Unit,
     blocks: LinkedBlockingQueue<FloatArray>,
     queued: AtomicLong,
     sr: Int,
     myGen: Int,
     failed: AtomicBoolean,
+    stats: JobStats,
     depth: Int,
+    final: Boolean,
   ): Synth {
-    val got = synthChunk(text, genChunk, blocks, queued, sr, myGen, failed, collect = true)
+    val got = synthChunk(text, steps, genChunk, blocks, queued, sr, myGen, failed, collect = true)
     if (got.frames > 0 && !isPocketRunaway(text, got.frames, sr)) {
       enqueuePocket(got.parts, blocks, queued, sr)
       return Synth(got.frames, got.blocks, got.firstMs)
     }
+    val esBucle = got.frames > 0
+    if (esBucle) stats.loops.incrementAndGet()
     val audioMs = got.frames * 1000L / sr.coerceAtLeast(1)
-    val pieces = if (got.frames == 0 || depth < 2) splitPocketText(text) else listOf(text)
-    if (depth >= 2 || pieces.size < 2) {
-      if (got.frames > 0) {
-        Log.w(TAG, "Voz: trozo de ${text.length} car en bucle ($audioMs ms, ${fmt1(audioMs.toDouble() / text.length.coerceAtLeast(1))} ms/car); se descarta")
+    val msCar = audioMs.toDouble() / text.length.coerceAtLeast(1)
+    val retrySteps = pocketRetrySteps(steps)
+    val conPasos = if (retrySteps > steps) " con pasos=$retrySteps" else ""
+    val pieces = splitPocketText(text)
+    if (depth < 2 && pieces.size >= 2) {
+      stats.retries.incrementAndGet()
+      if (esBucle) {
+        Log.w(
+          TAG,
+          "Voz: trozo de ${text.length} car en bucle ($audioMs ms, ${fmt1(msCar)} ms/car); " +
+            "se reintenta en ${pieces.size} partes$conPasos",
+        )
       } else {
-        Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras y no se puede partir")
+        Log.w(
+          TAG,
+          "Voz: un trozo de ${text.length} car devolvió 0 muestras; se reintenta en ${pieces.size} partes$conPasos",
+        )
       }
-      return Synth(0, got.blocks, got.firstMs)
+      var out = Synth(0, 0, 0)
+      for (p in pieces) {
+        if (generation.get() != myGen || failed.get()) break
+        out += collectPocket(p, retrySteps, genChunk, blocks, queued, sr, myGen, failed, stats, depth + 1, final = false)
+      }
+      return out
     }
-    if (got.frames > 0) {
+    // Ya no se puede partir más: un último intento con 10 pasos antes de descartar la frase.
+    if (!final && steps < 10) {
+      stats.retries.incrementAndGet()
+      if (esBucle) {
+        Log.w(
+          TAG,
+          "Voz: trozo de ${text.length} car en bucle ($audioMs ms, ${fmt1(msCar)} ms/car); " +
+            "último intento con pasos=10",
+        )
+      } else {
+        Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras; último intento con pasos=10")
+      }
+      return collectPocket(text, 10, genChunk, blocks, queued, sr, myGen, failed, stats, depth, final = true)
+    }
+    stats.dropped.incrementAndGet()
+    if (esBucle) {
       Log.w(
         TAG,
-        "Voz: trozo de ${text.length} car en bucle ($audioMs ms, ${fmt1(audioMs.toDouble() / text.length.coerceAtLeast(1))} ms/car); se reintenta en ${pieces.size} partes",
+        "Voz: trozo de ${text.length} car en bucle ($audioMs ms, ${fmt1(msCar)} ms/car); se descarta",
       )
     } else {
-      Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras; se reintenta en ${pieces.size} partes")
+      Log.w(TAG, "Voz: un trozo de ${text.length} car devolvió 0 muestras y no se puede partir")
     }
-    var out = Synth(0, 0, 0)
-    for (p in pieces) {
-      if (generation.get() != myGen || failed.get()) break
-      out += collectPocket(p, genChunk, blocks, queued, sr, myGen, failed, depth + 1)
-    }
-    return out
+    return Synth(0, got.blocks, got.firstMs)
   }
 
   /** ¿El audio supera lo razonable para el texto? Normal en Pocket: 40-95 ms/car; bucle: 170-227. */
@@ -779,7 +856,8 @@ object TtsManager {
    */
   private fun retryChunk(
     text: String,
-    genChunk: (String, (FloatArray) -> Boolean) -> Unit,
+    steps: Int,
+    genChunk: (String, Int, (FloatArray) -> Boolean) -> Unit,
     blocks: LinkedBlockingQueue<FloatArray>,
     queued: AtomicLong,
     sr: Int,
@@ -798,7 +876,7 @@ object TtsManager {
     var out = Synth(0, 0, 0)
     for (p in parts) {
       if (generation.get() != myGen || failed.get()) break
-      out += synthChunk(p, genChunk, blocks, queued, sr, myGen, failed)
+      out += synthChunk(p, steps, genChunk, blocks, queued, sr, myGen, failed)
     }
     return out
   }
@@ -819,6 +897,7 @@ object TtsManager {
     sr: Int,
     myGen: Int,
     preRollFrames: Long,
+    stats: JobStats,
   ) {
     var out: AudioTrack? = null
     // Copia del audio para poder exportarlo como WAV. En PCM16 (2 B/muestra) y con tope: antes era
@@ -869,15 +948,17 @@ object TtsManager {
         }
       }
       val resumeFrames = (RESUME_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
+      val pauseFrames = (PAUSE_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
       var pausedForBuffer = false
       while (generation.get() == myGen && !failed.get()) {
-        val block = blocks.poll(50, TimeUnit.MILLISECONDS)
+        val block = blocks.poll(20, TimeUnit.MILLISECONDS)
         if (block == null) {
           if (playing && !pausedForBuffer && !producerDone.get()) {
             val bufferedFrames = totalFrames - t.playbackHeadPosition
-            if (bufferedFrames <= sr / 5) { // quedan <= 200 ms: mejor pausar que dejar underrun
+            if (bufferedFrames <= pauseFrames) { // queda margen: pausar antes del underrun
               runCatching { t.pause() }
               pausedForBuffer = true
+              stats.pauses.incrementAndGet()
             }
           }
           continue
@@ -914,9 +995,10 @@ object TtsManager {
         bufferedMs.set((totalFrames - t.playbackHeadPosition) * 1000L / sr.coerceAtLeast(1))
         if (!producerDone.get() && !pausedForBuffer && blocks.isEmpty()) {
           val bufferedFrames = totalFrames - t.playbackHeadPosition
-          if (bufferedFrames <= sr / 5) {
+          if (bufferedFrames <= pauseFrames) {
             runCatching { t.pause() }
             pausedForBuffer = true
+            stats.pauses.incrementAndGet()
           }
         }
       }
@@ -941,6 +1023,9 @@ object TtsManager {
         if (block.isEmpty()) break
       }
     } finally {
+      if (stats.pauses.get() > 0) {
+        Log.i(TAG, "Voz: ${stats.pauses.get()} pausas por colchón bajo")
+      }
       runCatching { out?.release() }
       if (track === out) track = null
       if (generation.get() == myGen) finishJob()
@@ -968,3 +1053,7 @@ object TtsManager {
     }
   }
 }
+
+/** Reintento de Pocket: al menos 3 pasos y +2 por nivel, con tope en 10. */
+internal fun pocketRetrySteps(steps: Int): Int =
+  if (steps < 3) 3 else (steps + 2).coerceAtMost(10)
