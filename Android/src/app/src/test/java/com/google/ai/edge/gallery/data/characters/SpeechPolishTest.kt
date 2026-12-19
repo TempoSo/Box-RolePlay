@@ -55,6 +55,43 @@ class SpeechPolishTest {
         assertFalse(mini.contains("asterisco"))
     }
 
+    @Test fun markdownDeGeminiSeLimpiaAntesDelTts() {
+        val raw =
+            "## ¿Qué son las Metas?\n" +
+                "**Metas**: logros que una persona o grupo se propone alcanzar.\n" +
+                "---\n" +
+                "1. **Específica**: deben ser claras y **definibles**.\n" +
+                "2. **Medible**: por ejemplo, 42.195 km."
+        val limpio = SpeechText.extract(raw, SpeechScope.ALL)
+        assertFalse(limpio.contains("*"))
+        assertFalse(limpio.contains("#"))
+        assertTrue(limpio.contains("¿Qué son las Metas?"))
+        assertTrue(limpio.contains("Metas: logros"))
+        assertTrue(limpio.contains("Específica: deben ser claras y definibles."))
+        assertTrue(limpio.contains("42.195 km"))
+        val chunks = SpeechText.chunks(limpio)
+        assertTrue("ningún trozo debe ser solo un número de lista: $chunks", chunks.none { it.trim().matches(Regex("""\d+[.)]""")) })
+    }
+
+    @Test fun decimalNoSeParteEnElPunto() {
+        val texto = "El maratón mide 42.195 km y es una distancia oficial."
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 220, sentenceOnly = true)
+        val out = mutableListOf<String>()
+        for (i in 1..texto.length) out += s.push(texto.substring(0, i))
+        out += s.finish(texto)
+        assertEquals(listOf(texto), out)
+    }
+
+    @Test fun listaNumeradaSeUneConSuFrase() {
+        val texto = "1. **Específica**: deben ser claras y definibles.\n2. **Medible**: por ejemplo, 42.195 km."
+        val limpio = SpeechText.extract(texto, SpeechScope.ALL)
+        val chunks = SpeechText.chunks(limpio)
+        assertTrue(chunks.isNotEmpty())
+        assertTrue("ningún trozo debe ser solo un número de lista: $chunks", chunks.none { it.trim().matches(Regex("""\d+[.)]""")) })
+        assertTrue(chunks.any { it.contains("Específica") })
+        assertTrue(chunks.any { it.contains("42.195 km") })
+    }
+
     @Test fun longStaysSplit() {
         val long = (1..10).joinToString(" ") { "Esta es una frase bastante larga número $it para probar." }
         val c = SpeechText.chunks(long)

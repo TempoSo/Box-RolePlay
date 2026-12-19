@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-19 — Voz: estándar de 5 pasos, corte limpio de turno anterior, decimales en streaming y botón para borrar registros
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Estándar de 5 pasos**: `TtsSettingsStore.numSteps()` (Pocket) y `supertonicSteps()` pasan a tener **5** por defecto (antes 1 y 6). El slider sigue permitiendo 1–10 en Pocket y 5–12 en Supertonic; quien ya tuviera un valor guardado en preferencias lo conserva. Notas de «Ajustes de voz» actualizadas.
+  - **Un solo turno de voz activo**: `TtsManager.launchJob` llama a `stopPlayback()` antes de abrir la lectura nueva. Pausa/vacía la pista anterior de inmediato (además de los dos ejecutores de un solo hilo y el `generationId` que ya existían), cubriendo también lecturas lanzadas desde botones distintos de «Enviar».
+  - **Decimales en streaming**: `SpeechStreamer.sentenceEnd` ya no corta un punto que queda al final del texto en streaming si va precedido de un dígito (`42.` + `195` → `42.195`), así que no se generan trozos partidos en decimales. Solo aplica al punto ambiguo; `!`, `?`, `…` y frases terminadas en letra se cortan igual que antes.
+  - **Borrar registros guardados**: nueva tarjeta en Configuración → «Soporte y datos» con confirmación y estado. `LogExporter.clearStoredLogs()` borra las sesiones de `files/logs/` (y abre una sesión nueva limpia), las últimas generaciones de `files/diag/`, `last_crash.txt` y los reportes temporales de `cacheDir/logs`; no toca chats, personajes, modelos ni ajustes. `PersistentLog.clear()` mantiene vivos los hilos de logcat y memoria escribiendo en la sesión nueva.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/TtsSettingsStore.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/PersistentLog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/LogExporter.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxSettingsScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechPolishTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el usuario fija 5 pasos como estándar en Pocket y Supertonic; en las pruebas con 24l/12l se reportaron solapes de voz, cortes en decimales como `42.195` y necesidad de limpiar logs entre pruebas sin borrar datos. El text de TTS ya se limpia de Markdown/emojis en `SpeechText.extract` (el Markdown visible en la UI no entra al motor); se añade el test del ejemplo real de «metas» con `**`, `##`, listas y `42.195` y se corrige el corte real del decimal en streaming.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 517 pruebas, 0 fallos**; +3 tests en `SpeechPolishTest`). APK release arm64 **542.653.257 B**, MD5 `4837679fddc2762c3c44ee15308af066`, sin `testOnly`, en https://gofile.io/d/TD151TV9.
+
 ### 2026-12-19 — Voz: Supertonic con pre-roll de 1,5 s para arranques cortos
 
 - **Rama**: `desarrollo`.

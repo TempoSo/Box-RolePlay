@@ -214,6 +214,16 @@ object LogExporter {
         return sb.toString()
     }
 
+    /** Borra las sesiones persistidas, las generaciones del modo diagnóstico y el último crash
+     *  guardado, para empezar una prueba limpia sin tocar chats, modelos ni ajustes. */
+    fun clearStoredLogs(context: Context) {
+        val app = context.applicationContext
+        PersistentLog.clear(app)
+        DiagLog.clear(app)
+        runCatching { File(app.filesDir, CRASH_FILE).delete() }
+        runCatching { File(app.cacheDir, "logs").listFiles()?.forEach { it.delete() } }
+    }
+
     /** Escribe el reporte y abre el menú de compartir. */
     fun share(context: Context) {
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }

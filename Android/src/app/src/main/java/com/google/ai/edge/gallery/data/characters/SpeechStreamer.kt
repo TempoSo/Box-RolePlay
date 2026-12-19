@@ -186,6 +186,9 @@ class SpeechStreamer(
                 '\n' -> end = i + 1
                 '.', '!', '?', '…' -> {
                     if (text[i] == '.' && isListMarkerDot(text, i)) continue
+                    // En streaming un punto tras un dígito al final del texto aún puede ser el de
+                    // «42.195» («42.» + «195» en el próximo token): se espera a ver el siguiente.
+                    if (text[i] == '.' && i == text.length - 1 && i > 0 && text[i - 1].isDigit()) continue
                     val glued =
                         text[i] == '.' && i + 1 < text.length &&
                             (text[i + 1].isLetterOrDigit() || text[i + 1] == '.')

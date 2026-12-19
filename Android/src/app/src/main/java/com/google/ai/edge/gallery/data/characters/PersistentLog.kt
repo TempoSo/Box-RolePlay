@@ -40,6 +40,30 @@ object PersistentLog {
         logsDir(context).listFiles { f -> f.name.startsWith("session-") }.orEmpty()
             .sortedByDescending { it.name }
 
+    /**
+     * Borra todas las sesiones guardadas y deja una nueva sesión limpia abierta para lo que se
+     * registre a partir de ahora. No borra chats, modelos ni ajustes. El hilo de logcat y el de
+     * memoria siguen escribiendo en la sesión nueva.
+     */
+    @Synchronized
+    fun clear(context: Context) {
+        val app = context.applicationContext
+        runCatching {
+            writer?.runCatching { close() }
+            writer = null
+            val dir = logsDir(app)
+            dir.listFiles()?.forEach { it.delete() }
+            file = null
+            written = 0L
+            if (started) {
+                val name = "session-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".log"
+                file = File(dir, name)
+                open(append = false)
+                mark("LOGS", "registros borrados a mano; empieza una sesión limpia")
+            }
+        }
+    }
+
     @Synchronized
     fun start(context: Context) {
         if (started) return

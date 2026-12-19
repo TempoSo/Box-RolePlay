@@ -524,6 +524,9 @@ object TtsManager {
   }
 
   private fun launchJob(app: Context, settings: TtsSettingsStore, inputs: Inputs, queue: LinkedBlockingQueue<String>) {
+    // Un solo consumidor de audio: antes de abrir el turno nuevo se pausa y vacía la pista anterior.
+    // Así ni un cambio de turno ni una lectura lanzada desde otro botón pueden solaparse.
+    stopPlayback()
     val myGen = generation.incrementAndGet()
     _lastWav.value = null // una lectura nueva invalida el WAV de la anterior
     live?.takeIf { it.queue !== queue }?.let { live = null }

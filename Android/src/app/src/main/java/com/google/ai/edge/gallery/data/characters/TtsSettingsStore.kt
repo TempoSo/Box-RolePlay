@@ -26,21 +26,21 @@ class TtsSettingsStore(context: Context) {
   fun setSpeed(v: Float) = prefs.edit().putFloat("speed", v.coerceIn(0.5f, 2.0f)).apply()
 
   /**
-   * Pasos de Pocket. Por defecto 1, lo que usa Kyutai (autor del modelo): su cabeza de flow es
-   * LSD, entrenada para una sola pasada; más pasos apenas cambian la calidad y suman cómputo
-   * (sherpa-onnx usa 5 en sus ejemplos y 10 es el máximo que se deja probar).
+   * Pasos de Pocket. Por defecto 5: el estándar de la app para conversación. Con 1 paso el modelo
+   * rápido repite más y la guardia anti-bucle tiene que reintentar; 5 estabiliza sin salir del
+   * tiempo real en el modelo pequeño. El máximo del slider es 10.
    */
-  fun numSteps(): Int = prefs.getInt("num_steps", 1).coerceIn(1, 10)
+  fun numSteps(): Int = prefs.getInt("num_steps", 5).coerceIn(1, 10)
 
   fun setNumSteps(v: Int) = prefs.edit().putInt("num_steps", v.coerceIn(1, 10)).apply()
 
   /**
-   * Pasos de Supertonic. Supertone recomienda 5 (bajo) a 12 (alto), con 8 de referencia y 10
-   * para alta calidad. En llamada el valor validado en el Xiaomi es **6**: con 8 el RTF medido
-   * subía de ~0,83 a ~1,14 cuando el LLM escribía al mismo tiempo, y a 6 sigue sonando natural.
-   * Separado de Pocket porque las escalas y las referencias de cada motor son distintas.
+   * Pasos de Supertonic. Supertone recomienda 5 (bajo) a 12 (alto). La app usa **5** por defecto
+   * como estándar común con Pocket; el valor validado en el Xiaomi con 6 pasos daba RTF ~0,83 y a
+   * 5 ronda 0,63-0,75, todavía por delante del audio. Separado de Pocket porque las escalas de cada
+   * motor son distintas.
    */
-  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 6).coerceIn(5, 12)
+  fun supertonicSteps(): Int = prefs.getInt("supertonic_steps", 5).coerceIn(5, 12)
 
   fun setSupertonicSteps(v: Int) = prefs.edit().putInt("supertonic_steps", v.coerceIn(5, 12)).apply()
 

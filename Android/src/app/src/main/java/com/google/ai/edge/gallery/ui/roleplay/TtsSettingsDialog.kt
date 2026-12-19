@@ -307,7 +307,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Kyutai recomienda 1 paso (su cabeza está entrenada para una pasada); sherpa-onnx usa 5, que es buen equilibrio para modelos pequeños (con 1 se notan más las repeticiones); 10 = máxima calidad.",
+                        "La app usa 5 pasos por defecto (estándar de conversación): con 1 paso el modelo pequeño repite más; 5 lo estabiliza y sigue en tiempo real; 10 = máxima calidad.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -325,7 +325,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "Supertone recomienda 5-12 pasos; 6 para conversación (más rápido), 8 por defecto en la app original y 10 para alta calidad.",
+                        "Supertone recomienda 5-12 pasos; la app usa 5 por defecto (estándar común con Pocket). Con 6-10 mejora el detalle a costa de algo más de tiempo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

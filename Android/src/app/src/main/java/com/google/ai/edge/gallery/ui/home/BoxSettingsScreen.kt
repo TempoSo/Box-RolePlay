@@ -10,10 +10,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,7 @@ import com.google.ai.edge.gallery.ui.roleplay.SamplerDialog
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Configuración: cada fila abre su pantalla o su ajuste. */
 @Composable
@@ -46,6 +51,8 @@ fun BoxSettingsScreen(
   var showSampler by remember { mutableStateOf(false) }
   var showPerf by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf<String?>(null) }
+  var clearLogsStatus by remember { mutableStateOf<String?>(null) }
+  var showClearLogs by remember { mutableStateOf(false) }
   var diagOn by remember { mutableStateOf(com.google.ai.edge.gallery.data.characters.DiagLog.isEnabled(context)) }
   // BUG-023: el backend de restauración ya existe; solo faltaba la UI. Estado propio de Ajustes.
   var restoreStatus by remember { mutableStateOf<String?>(null) }
@@ -75,6 +82,35 @@ fun BoxSettingsScreen(
   if (showTts) TtsSettingsDialog(onDismiss = { showTts = false })
   if (showSampler) SamplerDialog(onDismiss = { showSampler = false })
   if (showPerf) EnginePerfDialog(onDismiss = { showPerf = false })
+  if (showClearLogs) {
+    AlertDialog(
+      onDismissRequest = { showClearLogs = false },
+      title = { Text("Borrar registros guardados") },
+      text = {
+        Text(
+          "Se borrarán las sesiones de log guardadas, las últimas generaciones del modo " +
+            "diagnóstico y el último cierre inesperado. No se tocan chats, personajes, modelos " +
+            "ni ajustes. Las pruebas nuevas empezarán limpias."
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showClearLogs = false
+            scope.launch {
+              val result = withContext(Dispatchers.IO) { runCatching { LogExporter.clearStoredLogs(context) } }
+              clearLogsStatus =
+                result.fold(
+                  { "Registros borrados; la próxima prueba empieza limpia." },
+                  { "No se pudieron borrar: ${it.message}" },
+                )
+            }
+          }
+        ) { Text("Borrar") }
+      },
+      dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text("Cancelar") } },
+    )
+  }
 
   BoxScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
     Column(
@@ -146,6 +182,13 @@ fun BoxSettingsScreen(
         onClick = {
           scope.launch(Dispatchers.IO) { runCatching { LogExporter.share(context) } }
         },
+      )
+      BoxActionCard(
+        icon = Icons.Rounded.Delete,
+        title = "Borrar registros guardados",
+        subtitle = clearLogsStatus
+          ?: "Limpia las sesiones de log y el diagnóstico anterior sin borrar chats ni modelos (para pruebas limpias)",
+        onClick = { showClearLogs = true },
       )
       BoxActionCard(
         icon = Icons.Rounded.BugReport,
