@@ -236,8 +236,13 @@ object TtsManager {
   /** Pocket: espera mínima de audio antes de arrancar (una frase corta no suena sola y con hueco). */
   private const val POCKET_PRE_ROLL_MS = 1200
 
-  /** Supertonic: colchón breve antes de arrancar si el primer trozo es muy corto. */
-  private const val SUPERTONIC_PRE_ROLL_MS = 600
+  /**
+   * Supertonic no streamea dentro de un trozo (`bloques=1`): si el primer trozo dura menos que
+   * este colchón (p. ej. «¡Claro que sí!», 1,2 s), se espera al siguiente para no arrancar y
+   * quedarse en silencio mientras se sintetiza la frase siguiente. Un primer trozo normal (≥1,5 s)
+   * no paga espera.
+   */
+  private const val SUPERTONIC_PRE_ROLL_MS = 1500
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0

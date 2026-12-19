@@ -42,6 +42,14 @@
 
 ## 📝 Registro
 
+### 2026-12-19 — Voz: Supertonic con pre-roll de 1,5 s para arranques cortos
+
+- **Rama**: `desarrollo`.
+- **Qué**: `SUPERTONIC_PRE_ROLL_MS` sube de 600 ms a **1500 ms** en `TtsManager`. Supertonic no entrega audio hasta terminar el trozo completo (`bloques=1`); con el log del 19/12, tras un primer trozo de 14 car («¡Claro que sí!», 1198 ms de audio) el siguiente tardaba 3,28 s y el AudioTrack se quedaba sin datos y hacía `restartIfDisabled`. Con 1500 ms, si el primer trozo dura menos se espera al segundo (ya validado con audio) antes de pulsar `play`; si el primer trozo ya dura ≥1,5 s no añade espera.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: el log `box-log-20261219-164236.txt` confirma que Supertonic con `pasos=5 hilos=2` va a RTF global **0,63** (48,96 s de síntesis para 78,19 s de audio), sin bucles ni descartes, y que los únicos 2 underruns (de 23 trozos) ocurren en el primer corte de cada turno, ambos con audio inicial de 1,04 s y 1,20 s.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 514 pruebas, 0 fallos**). APK release arm64 **542.636.873 B**, MD5 `af7c7d2fba1df2794341ca82a34993be`, sin `testOnly`, en https://gofile.io/d/le911nAd.
+
 ### 2026-12-19 — Voz: reintentos de Pocket con más pasos, métricas por turno y colchón de Supertonic
 
 - **Rama**: `desarrollo`.
