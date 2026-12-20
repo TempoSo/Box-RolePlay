@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.SpeechScope
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
+import com.google.ai.edge.gallery.data.characters.VoiceVisualizerStyle
 import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.jegly.offlineLLM.smollm.SmolLM
 import com.google.ai.edge.gallery.tts.KokoroModelFiles
@@ -67,6 +69,7 @@ import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceStore
+import com.google.ai.edge.gallery.ui.common.chat.VoiceVisualizer
 import java.io.File
 
 /** Ajustes de voz en un diálogo (se abre desde Roleplay y desde Ajustes de Box). */
@@ -97,6 +100,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     var steps by remember { mutableIntStateOf(store.numSteps()) }
     var stSteps by remember { mutableIntStateOf(store.supertonicSteps()) }
     var threads by remember { mutableIntStateOf(store.ttsThreads()) }
+    var visualizer by remember { mutableStateOf(store.callVisualizer()) }
 
     val pickModel =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -279,6 +283,40 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                             selected = scope == sc,
                             onClick = { scope = sc; store.setScope(sc) },
                             label = { Text(label) },
+                        )
+                    }
+                }
+
+                Text("Visualizador de llamada", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceVisualizerStyle.entries.forEach { st ->
+                        FilterChip(
+                            selected = visualizer == st,
+                            onClick = { visualizer = st; store.setCallVisualizer(st) },
+                            label = { Text(st.label) },
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    VoiceVisualizer(
+                        style = visualizer,
+                        color = Color(0xFF60A5FA),
+                        speaking = true,
+                        listening = true,
+                        loading = false,
+                        level = 0.65f,
+                        modifier = Modifier.size(88.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(visualizer.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            visualizer.description + " Reacciona al micrófono y a la voz del TTS.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

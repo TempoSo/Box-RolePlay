@@ -9,6 +9,22 @@
 
 ---
 
+## ✅ Probado en dispositivo — Motorola one fusion (Android 11, API 30), 2026-12-20
+
+APK release arm64 `543.428.181 B` (MD5 `c4c75d029e2504938a953c570a4cd253`, sin `testOnly`) · Gemma-4-E2B-it LiteRT-LM · Supertonic 3 (voz 0, 5 pasos) · sin modelo ASR local instalado.
+
+- [x] **Instalación y arranque**: instala en Android 11 con `minSdk 30`; el tema cae a la paleta estática sin `Resources$NotFoundException` (colores dinámicos solo desde API 31).
+- [x] **Modo llamada arranca en Minimal**: orbe + estado + última frase, **sin** campo de texto; el altavoz activa/silencia la voz; en Texto aparece el campo «Escribe un mensaje…» y «Enviar mensaje».
+- [x] **Minimal↔Texto**: botón superior, botón del dock, toque en el orbe y swipe abajo/arriba (umbral 64 dp) cambian de modo; la transcripción en burbujas aparece en Texto.
+- [x] **Enviar desde Texto**: respuesta de Gemma E2B y locución completa con Supertonic (2 trozos, 59 car, 4,19 s de audio, 0 bucles, 0 descartes, sin `0 muestras`).
+- [x] **Barge-in por texto**: con «Hablando…» visible, preescribir «Para» y enviar cancela la síntesis en curso (`Voz: lectura cancelada durante la síntesis`) y responde/locuta el turno nuevo sin solapes.
+- [x] **Visualizador configurable**: chips Orbe/Barras/Onda/Anillo en «Modelos y voces» con vista previa y descripción; la preferencia persiste al cambiar de estilo y abrir la llamada con Anillo no crashea.
+- [x] **Micrófono del sistema sin cortar el TTS**: sin ASR local, el micro se pausa mientras el personaje piensa/habla; el reconocedor de Google ya no pide foco de audio durante la locución ni provoca `onAudioFocusChange(-2)`.
+- [ ] **Pendiente en Xiaomi**: barge-in oral real, filtro de eco y AEC con ASR local (Whisper/sherpa/Parakeet), voces por personaje y ajuste rápido de voz dentro de la llamada.
+- **Nota de memoria**: con Gemma E2B LiteRT-LM + Supertonic en 3,7 GB de RAM el sistema queda muy justo (`MemFree ~110 MB`, `MemAvailable ~1,6 GB`); vigilar cierres por `lowMemory`.
+
+---
+
 ## 🚧 Pendiente — Contexto por modelo (APK 2026-12-08)
 
 - [ ] **Recomendado por RAM**: en «Mis modelos → Editar» de un modelo descargado, el contexto inicial

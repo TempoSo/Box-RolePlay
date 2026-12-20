@@ -327,12 +327,19 @@ fun GalleryTheme(content: @Composable () -> Unit) {
   StatusBarColorController(useDarkTheme = darkTheme)
 
   // Box: Use Material 3 You dynamic colors extracted from wallpaper.
-  // minSdk 35 guarantees dynamic color is always available.
+  // Nexo: los colores dinámicos (`system_accent*`) solo existen desde Android 12 (API 31).
+  // Con minSdk 30 hay que caer a la paleta estática en Android 11 o el arranque revienta
+  // con Resources$NotFoundException dentro de DynamicTonalPalette.
   val context = view.context
-  val colorScheme = when {
-    darkTheme -> androidx.compose.material3.dynamicDarkColorScheme(context)
-    else -> androidx.compose.material3.dynamicLightColorScheme(context)
-  }
+  val colorScheme =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      when {
+        darkTheme -> androidx.compose.material3.dynamicDarkColorScheme(context)
+        else -> androidx.compose.material3.dynamicLightColorScheme(context)
+      }
+    } else {
+      if (darkTheme) darkScheme else lightScheme
+    }
 
   // Derive custom colors from the dynamic scheme for backward compatibility
   val customColorsPalette = if (darkTheme) {

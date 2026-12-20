@@ -198,6 +198,7 @@ class SherpaOfflineDictation(
     var fill = 0
     var gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
     var listo = false
+    val aec = AudioEcho.enable(record)
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -248,6 +249,7 @@ class SherpaOfflineDictation(
       }
       return
     } finally {
+      AudioEcho.disable(aec)
       runCatching { record.stop() }
       runCatching { record.release() }
     }

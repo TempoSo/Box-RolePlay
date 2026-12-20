@@ -227,6 +227,7 @@ class SherpaStreamingDictation(
     val shorts = ShortArray(CHUNK_SAMPLES)
     val tracker = UtteranceTracker()
     var ultimoParcial = ""
+    val aec = AudioEcho.enable(record)
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -290,6 +291,7 @@ class SherpaStreamingDictation(
         aviso.onError("Dictado local: ${msg(e)}")
       }
     } finally {
+      AudioEcho.disable(aec)
       runCatching { record.stop() }
       runCatching { record.release() }
       if (myGen == generation) running = false

@@ -927,6 +927,7 @@ fun ChatPanel(
         sceneMode = sceneMode,
         sceneNames = sceneNames,
         scenePersonaName = scenePersonaName,
+        onInterrupt = onStopButtonClicked,
       )
     }
   }

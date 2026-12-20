@@ -43,6 +43,16 @@ class CallGuardTest {
         assertFalse(CallGuard.isNoiseTranscript("Hola, ¿qué tal?"))
     }
 
+    @Test fun detectaEcoDelTtsPeroNoUnaPreguntaNueva() {
+        val tts = listOf("Claro que sí, estoy aquí para escucharte y ayudarte con lo que necesites.")
+        assertTrue(CallGuard.isEchoTranscript("estoy aquí para escucharte", tts))
+        assertTrue(CallGuard.isEchoTranscript("claro que sí", tts))
+        assertTrue(CallGuard.isEchoTranscript("sí", tts))
+        assertFalse(CallGuard.isEchoTranscript("¿Qué hora es?", tts))
+        assertFalse(CallGuard.isEchoTranscript("espera, cambia de tema", tts))
+        assertFalse(CallGuard.isEchoTranscript("hola", emptyList()))
+    }
+
     @Test fun detectaOracionRepetidaYRecortaLaSegunda() {
         val texto =
             "Vamos a verificar las bobinas internas. Vamos a verificar las bobinas internas."

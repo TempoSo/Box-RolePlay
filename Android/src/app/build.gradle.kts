@@ -34,7 +34,7 @@ android {
 
   defaultConfig {
     applicationId = "com.temposo.nexo"
-    minSdk = 35
+    minSdk = 30
     targetSdk = 37
     // Identidad propia: deja de instalarse como una versión de Box (paquete nuevo y versión alta).
     versionCode = 100

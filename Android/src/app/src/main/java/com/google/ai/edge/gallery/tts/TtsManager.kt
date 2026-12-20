@@ -50,6 +50,14 @@ object TtsManager {
   private val _speaking = MutableStateFlow(false)
   val speaking: StateFlow<Boolean> = _speaking
 
+  /**
+   * Nivel (0..1) del audio TTS que se está reproduciendo en este momento. Alimenta el visualizador
+   * de llamada para que reaccione a la voz real del personaje. Se calcula por ventanas de 40 ms
+   * sobre las  muestras PCM que se escriben en AudioTrack (sin FFT ni coste apreciable).
+   */
+  private val _level = MutableStateFlow(0f)
+  val level: StateFlow<Float> = _level
+
   /** Último audio generado íntegramente como WAV PCM16, para poder exportarlo desde «Texto a voz». */
   private val _lastWav = MutableStateFlow<ByteArray?>(null)
   val lastWav: StateFlow<ByteArray?> = _lastWav
@@ -134,6 +142,7 @@ object TtsManager {
     generation.incrementAndGet()
     runCatching { track?.pause(); track?.flush() }
     _speaking.value = false
+    _level.value = 0f
     abandonFocus()
   }
 
@@ -983,6 +992,35 @@ object TtsManager {
       }
       val resumeFrames = (RESUME_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
       val pauseFrames = (PAUSE_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
+      // El visualizador de llamada lee la energía real de lo que ya suena: se guardan ventanas de
+      // 40 ms con su posición absoluta en la pista y se consulta la que corresponde a la cabeza de
+      // reproducción. Así reacciona tanto en motores que entregan todo de golpe (Supertonic) como
+      // en los que van por bloques (Pocket/Kokoro).
+      val levelWindow = (sr * 40 / 1000).coerceAtLeast(1)
+      val levelStarts = ArrayList<Long>()
+      val levelValues = ArrayList<Float>()
+      var levelCursor = 0
+      fun appendLevels(block: FloatArray, baseFrame: Long) {
+        var offset = 0
+        while (offset < block.size) {
+          val end = minOf(block.size, offset + levelWindow)
+          levelStarts.add(baseFrame + offset)
+          levelValues.add(VoiceLevel.rmsLevel(block, offset, end))
+          offset = end
+        }
+      }
+      fun updateLevel(posFrames: Long) {
+        if (levelValues.isEmpty()) {
+          if (_level.value != 0f) _level.value = 0f
+          return
+        }
+        while (levelCursor + 1 < levelStarts.size && levelStarts[levelCursor + 1] <= posFrames) {
+          levelCursor++
+        }
+        while (levelCursor > 0 && levelStarts[levelCursor] > posFrames) levelCursor--
+        val value = if (posFrames >= levelStarts[levelCursor]) levelValues[levelCursor] else 0f
+        if (_level.value != value) _level.value = value
+      }
       var pausedForBuffer = false
       while (generation.get() == myGen && !failed.get()) {
         val block = blocks.poll(20, TimeUnit.MILLISECONDS)
@@ -993,8 +1031,10 @@ object TtsManager {
               runCatching { t.pause() }
               pausedForBuffer = true
               stats.pauses.incrementAndGet()
+              if (_level.value != 0f) _level.value = 0f
             }
           }
+          if (!pausedForBuffer && playing) updateLevel(t.playbackHeadPosition.toLong())
           continue
         }
         if (block.isEmpty()) {
@@ -1018,12 +1058,21 @@ object TtsManager {
           // Marca «voz→primer audio» del turno (log AGLlamaPerf) al empezar a escribir el primer bloque.
           VoiceLatency.primerAudio()
         }
-        t.write(block, 0, block.size, AudioTrack.WRITE_BLOCKING)
+        appendLevels(block, totalFrames)
+        // Se escribe en ventanas de 40 ms: un bloque largo (Supertonic entrega el trozo entero)
+        // bloquearía WRITE_BLOCKING durante segundos y congelaría el nivel del visualizador.
+        var offset = 0
+        while (offset < block.size && generation.get() == myGen && !failed.get()) {
+          val n = minOf(levelWindow, block.size - offset)
+          t.write(block, offset, n, AudioTrack.WRITE_BLOCKING)
+          totalFrames += n
+          offset += n
+          updateLevel(t.playbackHeadPosition.toLong())
+        }
         if (captured.size() < captureLimit) {
           val pcm = pcm16(block)
           captured.write(pcm, 0, minOf(pcm.size.toLong(), captureLimit - captured.size()).toInt())
         }
-        totalFrames += block.size
         // Colchón real: lo escrito menos lo ya reproducido (antes «cola» bajaba a 0 en cuanto el
         // reproductor cogía el bloque, aunque quedaran segundos sonando).
         bufferedMs.set((totalFrames - t.playbackHeadPosition) * 1000L / sr.coerceAtLeast(1))
@@ -1033,6 +1082,7 @@ object TtsManager {
             runCatching { t.pause() }
             pausedForBuffer = true
             stats.pauses.incrementAndGet()
+            if (_level.value != 0f) _level.value = 0f
           }
         }
       }
@@ -1044,6 +1094,7 @@ object TtsManager {
         // así que el botón «Parar» seguía activo hasta el timeout y se cortaba el final del audio.
         val deadline = System.currentTimeMillis() + (totalFrames * 1000L / sr) + 3000
         while (generation.get() == myGen && t.playbackHeadPosition < totalFrames && System.currentTimeMillis() < deadline) {
+          updateLevel(t.playbackHeadPosition.toLong())
           Thread.sleep(50)
         }
       }
@@ -1060,6 +1111,7 @@ object TtsManager {
       if (stats.pauses.get() > 0) {
         Log.i(TAG, "Voz: ${stats.pauses.get()} pausas por colchón bajo")
       }
+      _level.value = 0f
       runCatching { out?.release() }
       if (track === out) track = null
       if (generation.get() == myGen) finishJob()
@@ -1081,6 +1133,7 @@ object TtsManager {
   private fun finishJob() {
     main.post {
       _speaking.value = false
+      _level.value = 0f
       abandonFocus()
       main.removeCallbacks(releaseTask)
       if (!voiceMode) main.postDelayed(releaseTask, IDLE_RELEASE_MS)

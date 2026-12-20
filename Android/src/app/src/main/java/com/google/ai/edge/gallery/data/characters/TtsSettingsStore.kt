@@ -83,6 +83,13 @@ class TtsSettingsStore(context: Context) {
 
   fun setSupertonicLang(lang: String) = prefs.edit().putString("supertonic_lang", lang.lowercase()).apply()
 
+  /** Visualizador elegido para la pantalla de llamada (por defecto el orbe clásico). */
+  fun callVisualizer(): VoiceVisualizerStyle =
+    VoiceVisualizerStyle.fromId(prefs.getString("call_visualizer", null))
+
+  fun setCallVisualizer(style: VoiceVisualizerStyle) =
+    prefs.edit().putString("call_visualizer", style.id).apply()
+
   companion object {
     /** Idiomas confirmados en el modelo Supertonic de 5 idiomas; otros modelos pueden aceptar más. */
     val SUPERTONIC_LANGS = setOf("es", "en", "fr", "pt", "ko")

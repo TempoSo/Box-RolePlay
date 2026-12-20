@@ -6,6 +6,7 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
@@ -20,9 +21,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -69,6 +74,19 @@ fun HandsFreeButton(
   onStatus: (String) -> Unit = {},
   /** Amplitud de la voz (0..1) para el orbe/visualizador. */
   onAmplitude: (Float) -> Unit = {},
+  /**
+   * Interrupción oral (modo llamada): el micrófono sigue escuchando mientras el modelo piensa o el
+   * TTS habla, para cortar la respuesta con una pregunta nueva. En el chat normal se mantiene
+   * pausado durante la respuesta para no capturarla.
+   */
+  bargeIn: Boolean = false,
+  /** Devuelve false para descartar la transcripción (p. ej. eco de la propia voz del TTS). */
+  acceptTranscript: (String) -> Boolean = { true },
+  /** Botón e icono configurables para el dock grande del modo llamada. */
+  buttonSize: Dp = 48.dp,
+  iconSize: Dp = 24.dp,
+  containerColor: Color? = null,
+  contentColor: Color? = null,
 ) {
   val context = LocalContext.current
   val dictate: HoldToDictateViewModel = hiltViewModel()
@@ -79,6 +97,16 @@ fun HandsFreeButton(
   var esperando by remember { mutableStateOf(false) }
   var reiniciando by remember { mutableStateOf(false) }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
+  // Refs: los callbacks que se registran en los motores ASR pueden dispararse composiciones
+  // después; deben leer siempre la versión más reciente (eco, envío, estado…).
+  val acceptRef = rememberUpdatedState(acceptTranscript)
+  val onTranscriptRef = rememberUpdatedState(onTranscript)
+  val onPartialRef = rememberUpdatedState(onPartial)
+  val onStatusRef = rememberUpdatedState(onStatus)
+  val onActiveRef = rememberUpdatedState(onActiveChanged)
+  val onAmplitudeRef = rememberUpdatedState(onAmplitude)
+  val onDictationRef = rememberUpdatedState(onDictation)
+  val autoSendRef = rememberUpdatedState(autoSend)
 
   fun usaModeloLocal(): Boolean = dictadoLocal.disponible()
 
@@ -88,9 +116,12 @@ fun HandsFreeButton(
   fun usaParakeet(): Boolean =
     SttModels.engine(context) == SttEngine.PARAKEET && dictadoParakeet.disponible()
 
+  /** Hay un motor de dictado local (sherpa/Whisper/Parakeet) que no pide foco de audio. */
+  fun tieneAsrLocal(): Boolean = usaWhisper() || usaParakeet() || usaModeloLocal()
+
   fun avisarStatus(mensaje: String) {
-    onStatus(mensaje)
-    if (!autoSend && mensaje.isNotBlank()) {
+    onStatusRef.value(mensaje)
+    if (!autoSendRef.value && mensaje.isNotBlank()) {
       Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
     }
   }
@@ -101,27 +132,36 @@ fun HandsFreeButton(
         // «mm», «eh» o silencio transcrito como muletilla: no es un turno. Se relanza el micro
         // sin enviar nada al modelo (si no, se dispara una respuesta a un ruido).
         Log.i("AGHandsFree", "Se ignora una transcripción de ruido: «${texto.take(30)}»")
-        onStatus("")
+        onStatusRef.value("")
         VoiceLatency.descartar()
         esperando = true
         return
       }
-      onStatus("")
+      if (!acceptRef.value(texto)) {
+        // Eco de la propia voz del personaje mientras el TTS sigue hablando: se descarta y se
+        // vuelve a escuchar sin cortar la respuesta.
+        Log.i("AGHandsFree", "Se ignora un posible eco del TTS: «${texto.take(40)}»")
+        onStatusRef.value("")
+        VoiceLatency.descartar()
+        esperando = true
+        return
+      }
+      onStatusRef.value("")
       VoiceLatency.vozTerminada()
       esperando = true
-      onTranscript(texto)
+      onTranscriptRef.value(texto)
       VoiceLatency.enviado()
     } else {
       // Dictado: el texto se queda en el campo para editar o enviar; no se manda solo.
       VoiceLatency.descartar()
       activo = false
       esperando = false
-      onActiveChanged(false)
+      onActiveRef.value(false)
       dictadoLocal.pausar()
       dictadoWhisper.detener()
       dictadoParakeet.detener()
       dictate.stopHandsFree()
-      if (texto.isNotBlank()) onDictation(texto)
+      if (texto.isNotBlank()) onDictationRef.value(texto)
     }
   }
 
@@ -136,7 +176,7 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
-        onActiveChanged(false)
+        onActiveRef.value(false)
         dictadoParakeet.detener()
       },
       onStatus = { mensaje ->
@@ -155,16 +195,16 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
-        onActiveChanged(false)
+        onActiveRef.value(false)
         dictadoWhisper.detener()
       },
       onStatus = { mensaje -> avisarStatus(mensaje) },
-      onAmplitude = { level -> onAmplitude(level / 65_535f) },
+      onAmplitude = { level -> onAmplitudeRef.value(level / 65_535f) },
     )
 
   fun iniciarLocal(): Boolean =
     dictadoLocal.iniciar(
-      onPartial = { texto -> onPartial(texto) },
+      onPartial = { texto -> onPartialRef.value(texto) },
       onUtterance = { texto ->
         // El micrófono se cierra mientras el personaje piensa y habla: si no, se oiría a sí mismo.
         dictadoLocal.pausar()
@@ -174,12 +214,12 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
-        onActiveChanged(false)
+        onActiveRef.value(false)
         dictadoLocal.detener()
-        onPartial("")
+        onPartialRef.value("")
       },
       onStatus = { mensaje -> avisarStatus(mensaje) },
-      onAmplitude = { level -> onAmplitude(level / 65_535f) },
+      onAmplitude = { level -> onAmplitudeRef.value(level / 65_535f) },
     )
 
   fun iniciarSistema() {
@@ -191,11 +231,11 @@ fun HandsFreeButton(
           entregar(texto)
         }
       },
-      onAmplitudeChanged = { level -> onAmplitude(level / 100f) },
+      onAmplitudeChanged = { level -> onAmplitudeRef.value(level / 100f) },
       onError = {
         activo = false
         esperando = false
-        onActiveChanged(false)
+        onActiveRef.value(false)
         dictate.stopHandsFree()
       },
     )
@@ -207,17 +247,17 @@ fun HandsFreeButton(
     if (!autoSend) TtsManager.stop()
     if (usaWhisper() && iniciarWhisper()) {
       activo = true
-      onActiveChanged(true)
+      onActiveRef.value(true)
       return
     }
     if (usaParakeet() && iniciarParakeet()) {
       activo = true
-      onActiveChanged(true)
+      onActiveRef.value(true)
       return
     }
     if (usaModeloLocal() && iniciarLocal()) {
       activo = true
-      onActiveChanged(true)
+      onActiveRef.value(true)
       return
     }
     if (!autoSend) {
@@ -229,18 +269,18 @@ fun HandsFreeButton(
         android.widget.Toast.LENGTH_LONG,
       ).show()
       activo = false
-      onActiveChanged(false)
+      onActiveRef.value(false)
       return
     }
     iniciarSistema()
     activo = true
-    onActiveChanged(true)
+    onActiveRef.value(true)
   }
 
   fun parar() {
     activo = false
     esperando = false
-    onActiveChanged(false)
+    onActiveRef.value(false)
     dictadoLocal.detener()
     dictadoWhisper.detener()
     dictadoParakeet.detener()
@@ -278,14 +318,32 @@ fun HandsFreeButton(
     }
   }
 
-  LaunchedEffect(activo, esperando, inProgress, ttsSpeaking) {
-    if (autoSend && !reiniciando && HandsFreePolicy.debeReiniciar(activo, esperando, inProgress, ttsSpeaking)) {
+  // El barge-in solo se hace con ASR local. Con el reconocedor del sistema (Google), cada
+  // reinicio de escucha pide foco de audio y corta el TTS; además no está hecho para escucha
+  // continua. En ese caso el micrófono se pausa mientras el personaje piensa o habla.
+  val bargeInEfectivo = bargeIn && tieneAsrLocal()
+
+  LaunchedEffect(activo, esperando, inProgress, ttsSpeaking, bargeInEfectivo) {
+    if (autoSend && activo && !bargeInEfectivo && (inProgress || ttsSpeaking)) {
+      // Cierra el micro sin tocar `activo` ni la voz: se reabrirá al terminar la respuesta.
+      dictadoLocal.pausar()
+      dictadoWhisper.detener()
+      dictadoParakeet.detener()
+      dictate.stopHandsFree()
+      onPartialRef.value("")
+      esperando = true
+      return@LaunchedEffect
+    }
+    val debeReiniciar =
+      if (bargeInEfectivo) activo && esperando
+      else HandsFreePolicy.debeReiniciar(activo, esperando, inProgress, ttsSpeaking)
+    if (autoSend && !reiniciando && debeReiniciar) {
       reiniciando = true
       try {
         // Pequeña pausa para no relanzar el reconocedor justo al cerrarse el anterior. En modo
         // pro se espera un poco más para dejar arrancar los turnos de grupo/encadenado.
         delay(restartDelayMs)
-        if (inProgress || ttsSpeaking) {
+        if (!bargeInEfectivo && (inProgress || ttsSpeaking)) {
           // Otro personaje ha empezado a hablar; no se abre el micrófono.
         } else {
           iniciar()
@@ -313,15 +371,17 @@ fun HandsFreeButton(
   IconButton(
     onClick = { alPulsar() },
     enabled = enabled,
-    modifier = modifier,
+    modifier = modifier.size(buttonSize),
     colors =
       IconButtonDefaults.iconButtonColors(
         containerColor =
-          if (activo) MaterialTheme.colorScheme.primaryContainer
-          else MaterialTheme.colorScheme.surfaceContainerHigh,
+          containerColor
+            ?: if (activo) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor =
-          if (activo) MaterialTheme.colorScheme.onPrimaryContainer
-          else MaterialTheme.colorScheme.onSurfaceVariant,
+          contentColor
+            ?: if (activo) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
       ),
   ) {
     Icon(
@@ -330,6 +390,7 @@ fun HandsFreeButton(
         if (activo) "Detener dictado"
         else if (autoSend) "Conversación manos libres"
         else "Dictar en el mensaje",
+      modifier = Modifier.size(iconSize),
     )
   }
 }

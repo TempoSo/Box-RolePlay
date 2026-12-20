@@ -97,6 +97,7 @@ class WhisperTurnDictation(
     var fill = 0
     var gate = SpeechGate()
     var listo = false
+    val aec = AudioEcho.enable(record)
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -144,6 +145,7 @@ class WhisperTurnDictation(
       }
       return
     } finally {
+      AudioEcho.disable(aec)
       runCatching { record.stop() }
       runCatching { record.release() }
     }

@@ -47,6 +47,41 @@ object CallGuard {
         text.length > maxChars
 
     /**
+     * Heurística de eco para el barge-in: mientras el TTS habla, el micrófono también lo oye. Si
+     * la transcripción es un subconjunto claro de lo que el personaje acaba de decir (una palabra
+     * exacta o ≥75 % de contención en frases más largas), se descarta como eco y no corta la voz.
+     * Una pregunta nueva del usuario no comparte ese porcentaje y sí interrumpe.
+     */
+    fun isEchoTranscript(transcript: String, assistantTexts: List<String>): Boolean {
+        val asked = words(transcript).map { it.norm }
+        if (asked.isEmpty()) return true
+        if (assistantTexts.isEmpty()) return false
+        val compactAsked = asked.joinToString("")
+        val assistantWords = ArrayList<String>()
+        for (t in assistantTexts) {
+            if (compactAsked.length >= 4) {
+                val compactAssistant = words(t).joinToString("") { it.norm }
+                if (compactAssistant.contains(compactAsked)) return true
+            }
+            assistantWords += words(t).map { it.norm }
+        }
+        if (assistantWords.isEmpty()) return false
+        val counts = HashMap<String, Int>()
+        for (w in assistantWords) counts[w] = (counts[w] ?: 0) + 1
+        var contained = 0
+        for (w in asked) {
+            val c = counts[w] ?: continue
+            if (c > 0) {
+                contained++
+                counts[w] = c - 1
+            }
+        }
+        val ratio = contained.toDouble() / asked.size
+        val threshold = if (asked.size <= 3) 1.0 else 0.75
+        return ratio >= threshold
+    }
+
+    /**
      * Busca una repetición dentro de la misma respuesta: una oración con ≥70 % de palabras en
      * común con otra anterior (o la misma frase exacta si es corta), o una secuencia de 6 palabras
      * que vuelve a aparecer. Devuelve la repetición más temprana o null.
