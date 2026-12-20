@@ -78,10 +78,12 @@ fun VoiceProOverlay(
 
   DisposableEffect(Unit) {
     TtsManager.appContext = context.applicationContext
+    TtsManager.setCallMode(true)
     TtsManager.setVoiceMode(voiceOn)
     // El motor de voz se carga al entrar en la llamada, no en el primer mensaje.
     if (voiceOn) TtsManager.precalentar(context)
     onDispose {
+      TtsManager.setCallMode(false)
       TtsManager.setVoiceMode(false)
       TtsManager.stop()
     }

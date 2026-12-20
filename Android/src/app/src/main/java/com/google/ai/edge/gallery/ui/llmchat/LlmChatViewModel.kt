@@ -480,7 +480,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     val maxTokens =
       model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN)
     return com.google.ai.edge.gallery.data.characters.ContextUsage.compute(
-      promptText = _currentSystemPrompt.value,
+      promptText =
+        if (com.google.ai.edge.gallery.tts.TtsManager.callMode)
+          com.google.ai.edge.gallery.data.characters.CallMode.appendTo(_currentSystemPrompt.value)
+        else _currentSystemPrompt.value,
       texts = texts.map { it.content },
       keep = keep,
       dropped = liteRtWindows[model.name]?.dropped ?: ggufWindows[model.name]?.dropped ?: 0,
@@ -522,12 +525,19 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     contextTail: Int = 0,
     /** Mensajes que el turno añadirá al historial; evita resetear turnos sin mensaje de usuario. */
     expectedDelta: Int = 2,
+    /** Modo llamada: añade el contrato de voz al final del system prompt (sin persistirlo). */
+    callMode: Boolean = false,
   ) {
     val helper = model.runtimeHelper
     // Los chats antiguos tenían los recuerdos congelados en el system prompt; se quitan para no
     // duplicarlos ahora que se inyectan por turno.
     val basePrompt =
-      com.google.ai.edge.gallery.data.characters.MemoryRetriever.quitaBloqueAntiguo(_currentSystemPrompt.value)
+      com.google.ai.edge.gallery.data.characters.CallMode.appendTo(
+        com.google.ai.edge.gallery.data.characters.MemoryRetriever.quitaBloqueAntiguo(
+          _currentSystemPrompt.value
+        ),
+        callMode = callMode,
+      )
     try {
       val previous = previousTexts(model, contextTail)
       val retriever = com.google.ai.edge.gallery.data.characters.MemoryRetriever
@@ -932,6 +942,15 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     // BUG-033: un turno sin texto (Aleatorio / hablante forzado) lleva dentro los mensajes que el
     // usuario escribió como contexto y que el motor aún no ha visto.
     val contextTail = if (input.isBlank() && !promptSuffix.isNullOrBlank()) trailingUserTexts(model) else emptyList()
+    // Modo llamada (pro): snapshot del turno. Aplica prompt de voz, tope de tokens y guardarraíles
+    // aunque el usuario silencie la voz (voiceMode=false) mientras la pantalla de llamada siga abierta.
+    val callMode = com.google.ai.edge.gallery.tts.TtsManager.callMode
+    val effectiveMaxResponseTokens =
+      when {
+        maxResponseTokens != null && maxResponseTokens > 0 -> maxResponseTokens
+        callMode -> com.google.ai.edge.gallery.data.characters.CallMode.MAX_RESPONSE_TOKENS
+        else -> null
+      }
     val engineInput =
       com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.engineInput(
         input = input,
@@ -978,6 +997,15 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       val rawAssistant = StringBuilder()
       val sceneFilter = sceneRestriction
       var agentBubbleStarted = false
+      // Guardarraíles del modo llamada (prompt + código): anti-bucle/límite de caracteres sobre el
+      // texto que se iba a dictar y watchdog de stream (si el modelo calla demasiado, se corta).
+      val callText = StringBuilder()
+      var callStopped = false
+      var callTrimPending = false
+      var callLoopCut: String? = null
+      val callLastActivity = java.util.concurrent.atomic.AtomicLong(0L)
+      val callFirstToken = java.util.concurrent.atomic.AtomicBoolean(false)
+      val callFinished = java.util.concurrent.atomic.AtomicBoolean(false)
       // BUG-044 (diagnóstico): LiteRT no pasa por LlamaCppEngine, así que se registra aquí. Lo que
       // se guarda es lo que la app le da al motor (historial + mensaje); el formateo interno de
       // LiteRT no se ve desde Kotlin.
@@ -1002,7 +1030,50 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                 if (perfFirstAt == 0L) perfFirstAt = System.currentTimeMillis()
                 perfChunks++
               }
-              if ((isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
+              if (callMode) {
+                callLastActivity.set(System.currentTimeMillis())
+                if (done) callFinished.set(true)
+                if (partialResult.isNotEmpty() && partialThinkingResult.isNullOrEmpty()) {
+                  callFirstToken.set(true)
+                  if (!callStopped) {
+                    callText.append(partialResult)
+                    val speakFull =
+                      if (sceneFilter != null)
+                        com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.filterReply(
+                          callText.toString(),
+                          sceneFilter,
+                        )
+                      else callText.toString()
+                    val loop = com.google.ai.edge.gallery.data.characters.CallGuard.firstLoop(speakFull)
+                    val overLimit =
+                      com.google.ai.edge.gallery.data.characters.CallGuard.exceedsLimit(speakFull)
+                    if (loop != null || overLimit) {
+                      callStopped = true
+                      callTrimPending = true
+                      callLoopCut =
+                        if (sceneFilter == null) {
+                          if (loop != null)
+                            com.google.ai.edge.gallery.data.characters.CallGuard.trimLoop(speakFull)
+                          else
+                            com.google.ai.edge.gallery.data.characters.CallGuard.trimToLimit(speakFull)
+                        } else {
+                          // En escenas el texto visible lleva encabezados y filtro por hablante:
+                          // se corta la generación sin reescribir el crudo.
+                          null
+                        }
+                      val motivo =
+                        if (loop != null) "bucle «${loop.repeated.take(60)}»"
+                        else "límite de ${com.google.ai.edge.gallery.data.characters.CallGuard.MAX_RESPONSE_CHARS} caracteres"
+                      Log.i("AGLlamaPerf", "voz: guardarraíl de llamada ($motivo); se corta respuesta y voz")
+                      cancelledByUser.add(model.name)
+                      com.google.ai.edge.gallery.tts.TtsManager.liveCancel()
+                      model.runtimeHelper.stopResponse(model)
+                    }
+                  }
+                }
+              }
+              if (!callStopped &&
+                (isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
                 partialResult.isNotEmpty() && partialThinkingResult.isNullOrEmpty()) {
                 if (!liveTried) {
                   liveTried = true
@@ -1133,7 +1204,20 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
                 // Incrementally update the streamed partial results.
                 val latencyMs: Long = if (done) System.currentTimeMillis() - start else -1
-                if (sceneFilter != null) {
+                val useCallCut =
+                  callMode && callStopped && callTrimPending && callLoopCut != null &&
+                    sceneFilter == null && !done
+                val skipCallUpdate = callMode && callStopped && !callTrimPending && !done
+                if (callTrimPending) callTrimPending = false
+                if (useCallCut) {
+                  setLastTextMessageContent(
+                    model = model,
+                    content = callLoopCut!!,
+                    latencyMs = latencyMs.toFloat(),
+                  )
+                } else if (skipCallUpdate) {
+                  // La respuesta quedó cortada por el guardarraíl: no se pintan más tokens.
+                } else if (sceneFilter != null) {
                   // BUG-004: se guarda el texto crudo y se pinta el filtrado. Como el bloque de un
                   // hablante no permitido desaparece, el mensaje visible puede encoger: se reemplaza
                   // su contenido en vez de concatenar.
@@ -1188,7 +1272,8 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
                 // Box: Persist assistant response to encrypted DB
                 val assistantMsg = getLastMessageWithTypeAndSide(model, ChatMessageType.TEXT, ChatSide.AGENT)
-                if ((isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
+                if (!callStopped &&
+                  (isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&
                   assistantMsg is ChatMessageText && assistantMsg.content.isNotEmpty()) {
                   if (liveOn) com.google.ai.edge.gallery.tts.TtsManager.liveEnd(assistantMsg.content)
                   else com.google.ai.edge.gallery.tts.TtsManager.autoSpeak(assistantMsg.content)
@@ -1207,6 +1292,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           }
 
         val cleanUpListener: () -> Unit = {
+          callFinished.set(true)
           setInProgress(false)
           setPreparing(false)
           clearWaitingPerfLine()
@@ -1214,6 +1300,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
         val errorListener: (String) -> Unit = { message ->
           Log.e(TAG, "Error occurred while running inference")
+          callFinished.set(true)
           com.google.ai.edge.gallery.tts.TtsManager.liveCancel()
           setInProgress(false)
           setPreparing(false)
@@ -1229,11 +1316,11 @@ open class LlmChatViewModelBase() : ChatViewModel() {
             if (enableThinking) put("enable_thinking", "true")
             // El tope auxiliar solo lo entiende el motor GGUF; LiteRT gestiona su propio límite
             // (y su visión integrada) con sus opciones, así que no se le manda esta clave.
-            if (maxResponseTokens != null &&
-              maxResponseTokens > 0 &&
+            if (effectiveMaxResponseTokens != null &&
+              effectiveMaxResponseTokens > 0 &&
               model.runtimeHelper is com.google.ai.edge.gallery.runtime.LlamaCppModelHelper
             ) {
-              put("max_response_tokens", "$maxResponseTokens")
+              put("max_response_tokens", "$effectiveMaxResponseTokens")
             }
           }.ifEmpty { null }
 
@@ -1275,7 +1362,32 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         // Un turno con mensaje nuevo suma usuario + asistente; sin él (escenas, continuation)
         // sólo suma la burbuja del asistente. Saberlo evita reseteos falsos por desincronización.
         val delta = if (persistInput && engineInput.isNotBlank()) 2 else 1
-        applySystemPromptIfNeeded(model, engineInput, contextTail.size, delta)
+        applySystemPromptIfNeeded(model, engineInput, contextTail.size, delta, callMode)
+
+        callLastActivity.set(System.currentTimeMillis())
+        if (callMode) {
+          viewModelScope.launch {
+            while (!callFinished.get()) {
+              delay(1000)
+              if (callFinished.get()) break
+              val idle = System.currentTimeMillis() - callLastActivity.get()
+              val limite =
+                if (callFirstToken.get())
+                  com.google.ai.edge.gallery.data.characters.CallMode.WATCHDOG_IDLE_MS
+                else
+                  com.google.ai.edge.gallery.data.characters.CallMode.WATCHDOG_FIRST_TOKEN_MS
+              if (idle > limite) {
+                Log.w(
+                  TAG,
+                  "Voz: watchdog de llamada (${idle / 1000} s sin texto); se corta la respuesta y la voz",
+                )
+                callFinished.set(true)
+                stopResponse(model)
+                break
+              }
+            }
+          }
+        }
 
         model.runtimeHelper.runInference(
           model = model,

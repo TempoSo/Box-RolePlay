@@ -62,6 +62,17 @@ object TtsManager {
     private set
 
   /**
+   * Modo llamada (pro): la pantalla de conversación está abierta, aunque el usuario silencie la
+   * voz. Mantiene el prompt de llamada y los guardarraíles activos aunque [voiceMode] esté en false.
+   */
+  @Volatile var callMode: Boolean = false
+    private set
+
+  fun setCallMode(on: Boolean) {
+    callMode = on
+  }
+
+  /**
    * Activa o desactiva el modo conversación. Mientras está activo el motor no se descarga por
    * inactividad (la llamada sigue «caliente»); al salir se libera a los 2 min como siempre.
    */

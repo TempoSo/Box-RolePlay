@@ -69,7 +69,7 @@ class SpeechPolishTest {
         assertTrue(limpio.contains("Metas: logros"))
         assertFalse("los números de lista no deben leerse: $limpio", limpio.contains("1. "))
         assertTrue(limpio.contains("Específica: deben ser claras y definibles."))
-        assertTrue(limpio.contains("42.195 km"))
+        assertTrue(limpio.contains("42.195 kilómetros"))
         val chunks = SpeechText.chunks(limpio)
         assertTrue("ningún trozo debe ser solo un número de lista: $chunks", chunks.none { it.trim().matches(Regex("""\d+[.)]""")) })
     }
@@ -80,7 +80,7 @@ class SpeechPolishTest {
         val out = mutableListOf<String>()
         for (i in 1..texto.length) out += s.push(texto.substring(0, i))
         out += s.finish(texto)
-        assertEquals(listOf(texto), out)
+        assertEquals(listOf("El maratón mide 42.195 kilómetros y es una distancia oficial."), out)
     }
 
     @Test fun listaNumeradaSeUneConSuFrase() {
@@ -90,7 +90,27 @@ class SpeechPolishTest {
         assertTrue(chunks.isNotEmpty())
         assertTrue("ningún trozo debe ser solo un número de lista: $chunks", chunks.none { it.trim().matches(Regex("""\d+[.)]""")) })
         assertTrue(chunks.any { it.contains("Específica") })
-        assertTrue(chunks.any { it.contains("42.195 km") })
+        assertTrue(chunks.any { it.contains("42.195 kilómetros") })
+    }
+
+    @Test fun simbolosYUnidadesSeLeenEnPalabras() {
+        val t = SpeechText.stripFormatting("Temp 110 °C, 43 %, 100 μF, 220 Ω, 5 dB y 3 km.")
+        assertTrue(t, t.contains("110 grados Celsius"))
+        assertTrue(t, t.contains("43 por ciento"))
+        assertTrue(t, t.contains("100 microfaradios"))
+        assertTrue(t, t.contains("220 ohmios"))
+        assertTrue(t, t.contains("5 decibelios"))
+        assertTrue(t, t.contains("3 kilómetros"))
+        assertFalse("no deben quedar símbolos técnicos: $t", t.any { it in "°%Ωμ" })
+    }
+
+    @Test fun guionesLargosUrlsYFlechasSeLimpianAntesDelTts() {
+        val t = SpeechText.stripFormatting("Dale, te escucho—sin apuro. Mira https://x.y/z y mide 42.195 km.")
+        assertTrue(t, t.contains("Dale, te escucho, sin apuro."))
+        assertFalse(t, t.contains("http"))
+        assertTrue(t, t.contains("42.195 kilómetros"))
+        assertEquals("de 20 a 35 voltios", SpeechText.stripFormatting("de 20–35 V"))
+        assertEquals("A a B", SpeechText.stripFormatting("A -> B"))
     }
 
     @Test fun longStaysSplit() {

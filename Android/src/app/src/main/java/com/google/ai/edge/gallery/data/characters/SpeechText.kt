@@ -39,16 +39,20 @@ object SpeechText {
         return stripFormatting(picked, speakMarkdownMarks)
     }
 
-    /** Quita *, _, #, `, [], <...> y espacios repetidos. */
+    /**
+     * Quita *, _, #, `, [], <...>, URLs, guiones largos y espacios repetidos, y expande símbolos y
+     * unidades frecuentes a palabras que el motor de voz pronuncia bien (°C, %, Ω, μF, dB…).
+     */
     fun stripFormatting(s: String, speakMarkdownMarks: Boolean = false): String =
         stripEmoji(s)
             .let { if (speakMarkdownMarks) speakMarkdownMarks(it) else it }
             .replace(Regex("<[^>]{1,40}>"), " ") // <|channel>, <channel|>, etiquetas
+            .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1") // [texto](url) -> texto
+            .replace(Regex("(?i)\\b(?:https?://|www\\.)\\S+"), " ") // URLs sueltas no se leen
             .replace(Regex("[*_`#~]+"), "")
             .replace(Regex("([!?])\\1{1,}"), "$1") // !!! -> !
             .replace(Regex("\\.{4,}"), "...") // ...... -> ...
-            .replace(Regex("\\s*[-–—]{2,}\\s*"), ", ") // -- -> pausa
-            .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1") // [texto](url) -> texto
+            .let { normalizeSpeechSymbols(it) }
             .let { normalizeChars(it) }
             .replace(Regex("[ \\t]+"), " ")
             .replace(Regex("\\n{3,}"), "\n\n")
@@ -88,6 +92,69 @@ object SpeechText {
             3 -> "triple $base"
             else -> "$base ${token.length} veces"
         }
+    }
+
+    /** Unidades habituales tras un número («110 V», «43 %», «100 μF», «3 km»...). */
+    private val UNIT_WORDS =
+        mapOf(
+            "kHz" to "kilohercios", "MHz" to "megahercios", "Hz" to "hercios",
+            "kΩ" to "kiloohmios", "MΩ" to "megaohmios", "Ω" to "ohmios",
+            "μF" to "microfaradios", "µF" to "microfaradios", "uF" to "microfaradios",
+            "nF" to "nanofaradios", "pF" to "picofaradios", "mF" to "milifaradios",
+            "kV" to "kilovoltios", "mV" to "milivoltios", "V" to "voltios",
+            "kA" to "kiloamperios", "mA" to "miliamperios", "μA" to "microamperios",
+            "µA" to "microamperios", "uA" to "microamperios", "A" to "amperios",
+            "kW" to "kilovatios", "MW" to "megavatios", "mW" to "milivatios", "W" to "vatios",
+            "km" to "kilómetros", "cm" to "centímetros", "mm" to "milímetros", "m" to "metros",
+            "kg" to "kilogramos", "mg" to "miligramos", "g" to "gramos",
+            "mL" to "mililitros", "ml" to "mililitros", "L" to "litros",
+            "dB" to "decibelios", "ms" to "milisegundos", "min" to "minutos",
+            "s" to "segundos", "h" to "horas",
+        )
+
+    private val UNIT_AFTER_NUMBER =
+        Regex(
+            """(?<=\d)\s*(kHz|MHz|Hz|kΩ|MΩ|Ω|μF|µF|uF|nF|pF|mF|kV|mV|V|kA|mA|μA|µA|uA|A|kW|MW|mW|W|km|cm|mm|kg|mg|mL|ml|dB|ms|min|h|m|s|g|L)(?![\p{L}\p{N}])"""
+        )
+
+    /**
+     * Normalizador léxico previo al TTS: pasa a palabras los símbolos que los motores leen como
+     * ruido o en otro idioma («%», «°C», «Ω», «μF», «dB», guiones largos, flechas, «1x»...).
+     * No toca números ni decimales: el prompt de llamada ya pide escribirlos como se pronuncian.
+     */
+    private fun normalizeSpeechSymbols(input: String): String {
+        var t = input
+        // Rangos «20–35» -> «20 a 35»; después guiones largos/reglas usados como pausa -> coma.
+        t = t.replace(Regex("(?<=\\d)\\s*[–—]\\s*(?=\\d)"), " a ")
+        t = t.replace(Regex("\\s*(?:-{2,}|[–—]+)\\s*"), ", ")
+        // Temperaturas y grados.
+        t = t.replace(Regex("(?i)\\s*(?:°|º)\\s*C\\b"), " grados Celsius")
+        t = t.replace(Regex("(?i)\\s*(?:°|º)\\s*F\\b"), " grados Fahrenheit")
+        t = t.replace(Regex("\\s*°(?=\\s|$|[.,;:])"), " grados")
+        // Porcentajes: «43%» -> «43 por ciento».
+        t = t.replace(Regex("(\\d)\\s*%")) { m -> m.groupValues[1] + " por ciento" }
+        t = t.replace("%", " por ciento")
+        // Unidades tras un número.
+        t = t.replace(UNIT_AFTER_NUMBER) { m -> " " + (UNIT_WORDS[m.groupValues[1]] ?: m.groupValues[1]) }
+        // «1x» -> «una vez», «2x» -> «2 veces».
+        t =
+            t.replace(Regex("(?<![\\p{L}\\d])(\\d+)\\s*[xX]\\b")) { m ->
+                val n = m.groupValues[1]
+                if (n == "1") "una vez" else "$n veces"
+            }
+        // Símbolos matemáticos y técnicos frecuentes.
+        t =
+            t.replace(Regex("\\s*(?:->|=>|→)\\s*"), " a ")
+                .replace("±", " más o menos ")
+                .replace("×", " por ")
+                .replace("÷", " entre ")
+                .replace("²", " al cuadrado ")
+                .replace("³", " al cubo ")
+                .replace("€", " euros ")
+                .replace("μ", " micro ")
+                .replace("µ", " micro ")
+                .replace("+", " más ")
+        return t.replace(Regex("[ \\t]+"), " ")
     }
 
     /**

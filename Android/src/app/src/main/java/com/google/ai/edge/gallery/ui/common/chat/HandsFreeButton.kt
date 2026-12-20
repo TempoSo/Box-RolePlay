@@ -97,6 +97,15 @@ fun HandsFreeButton(
 
   fun entregar(texto: String) {
     if (autoSend) {
+      if (com.google.ai.edge.gallery.data.characters.CallGuard.isNoiseTranscript(texto)) {
+        // «mm», «eh» o silencio transcrito como muletilla: no es un turno. Se relanza el micro
+        // sin enviar nada al modelo (si no, se dispara una respuesta a un ruido).
+        Log.i("AGHandsFree", "Se ignora una transcripción de ruido: «${texto.take(30)}»")
+        onStatus("")
+        VoiceLatency.descartar()
+        esperando = true
+        return
+      }
       onStatus("")
       VoiceLatency.vozTerminada()
       esperando = true
