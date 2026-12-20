@@ -319,9 +319,11 @@ object TtsManager {
           settings.scope(),
           liveWindowFor(inputs.type),
           sentenceOnly = inputs.type == TtsModelType.POCKET,
-          // Supertonic paga ~1,3 s de relleno por un «Sí.» suelto: si el primer trozo es minúsculo
-          // se espera a la frase siguiente y se leen juntos.
-          holdTinyFirst = inputs.type == TtsModelType.SUPERTONIC,
+          // Pocket y Supertonic pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si el primer
+          // trozo es minúsculo se espera a la frase siguiente y se leen juntos (en Pocket el
+          // pre-roll ya esperaba al segundo trozo, así que ahora se ahorra además su síntesis).
+          holdTinyFirst =
+            inputs.type == TtsModelType.SUPERTONIC || inputs.type == TtsModelType.POCKET,
         ),
       )
     live = l
@@ -608,8 +610,15 @@ object TtsManager {
               } else {
                 synthChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed)
               }
-            if (!isPocket && synth.frames == 0 && generation.get() == myGen && !failed.get()) {
+            // Si el usuario canceló mientras el motor sintetizaba, el callback devuelve 0 muestras:
+            // no es un fallo del trozo y no debe reintentarse ni contaminar el resumen.
+            if (generation.get() != myGen || failed.get()) {
+              Log.i(TAG, "Voz: lectura cancelada durante la síntesis; se descarta el trozo en curso")
+              break
+            }
+            if (!isPocket && synth.frames == 0) {
               synth = retryChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed)
+              if (generation.get() != myGen || failed.get()) break
             }
             stats.chunks.incrementAndGet()
             stats.chars.addAndGet(chunk.length)
@@ -698,14 +707,18 @@ object TtsManager {
     myGen: Int,
     failed: AtomicBoolean,
     collect: Boolean = false,
+    /** Pocket: tope de muestras para abortar en caliente un bucle en vez de esperar a que acabe. */
+    maxFrames: Long = Long.MAX_VALUE,
   ): Synth {
     var frames = 0
     var calls = 0
     var firstMs = -1L
+    var abortedForLoop = false
     val t0 = System.currentTimeMillis()
     val trim = PcmHeadTrim(sr)
+    val tail = PcmTailFade(sr)
     val parts = if (collect) ArrayList<FloatArray>() else null
-    fun emit(samples: FloatArray) {
+    fun enqueue(samples: FloatArray) {
       if (samples.isEmpty()) return
       val clamped = clampBlock(samples)
       if (parts != null) {
@@ -720,10 +733,17 @@ object TtsManager {
       if (generation.get() != myGen || failed.get()) return@genChunk false
       calls++
       if (firstMs < 0) firstMs = System.currentTimeMillis() - t0
-      trim.accept(samples, ::emit)
+      trim.accept(samples) { tail.accept(it, ::enqueue) }
+      if (frames > maxFrames) {
+        abortedForLoop = true
+        return@genChunk false
+      }
       true
     }
-    if (generation.get() == myGen && !failed.get()) trim.finish(::emit)
+    if (!abortedForLoop && generation.get() == myGen && !failed.get()) {
+      trim.finish { tail.accept(it, ::enqueue) }
+      tail.finish(::enqueue)
+    }
     return Synth(frames, calls, maxOf(0L, firstMs), parts ?: emptyList())
   }
 
@@ -759,9 +779,13 @@ object TtsManager {
     depth: Int,
     final: Boolean,
   ): Synth {
-    val got = synthChunk(text, steps, genChunk, blocks, queued, sr, myGen, failed, collect = true)
+    val maxFrames =
+      if (text.isEmpty()) Long.MAX_VALUE
+      else (text.length * POCKET_MAX_MS_PER_CHAR * sr / 1000.0).toLong() + 1
+    val got = synthChunk(text, steps, genChunk, blocks, queued, sr, myGen, failed, collect = true, maxFrames = maxFrames)
+    if (generation.get() != myGen || failed.get()) return Synth(0, got.blocks, got.firstMs)
     if (got.frames > 0 && !isPocketRunaway(text, got.frames, sr)) {
-      enqueuePocket(got.parts, blocks, queued, sr)
+      enqueuePocket(got.parts, blocks, queued)
       return Synth(got.frames, got.blocks, got.firstMs)
     }
     val esBucle = got.frames > 0
@@ -840,21 +864,12 @@ object TtsManager {
     return listOf(a, b)
   }
 
-  /** Encola las partes ya validadas de Pocket, con fade-out de 5 ms al final del trozo. */
-  private fun enqueuePocket(parts: List<FloatArray>, blocks: LinkedBlockingQueue<FloatArray>, queued: AtomicLong, sr: Int) {
-    for ((idx, part) in parts.withIndex()) {
-      var out = part
-      if (idx == parts.lastIndex && part.isNotEmpty()) {
-        val fade = (sr / 200).coerceAtLeast(1)
-        val n = minOf(fade, part.size)
-        out = part.copyOf()
-        for (i in 0 until n) {
-          // La última muestra queda a 0 y la primera del fade casi a 1: sin chasquido al cortar.
-          out[out.size - 1 - i] *= i.toFloat() / n
-        }
-      }
-      blocks.put(out)
-      queued.addAndGet(out.size.toLong())
+  /** Encola las partes ya validadas de Pocket; el fade-out de 5 ms ya lo aplica [synthChunk]. */
+  private fun enqueuePocket(parts: List<FloatArray>, blocks: LinkedBlockingQueue<FloatArray>, queued: AtomicLong) {
+    for (part in parts) {
+      if (part.isEmpty()) continue
+      blocks.put(part)
+      queued.addAndGet(part.size.toLong())
     }
   }
 

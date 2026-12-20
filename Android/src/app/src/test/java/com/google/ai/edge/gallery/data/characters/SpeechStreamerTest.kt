@@ -117,7 +117,23 @@ class SpeechStreamerTest {
     @Test fun aListNumberIsNotASentenceEnd() {
         val s = SpeechStreamer(SpeechScope.ALL)
         val frase = "1. África es el continente más grande y tiene muchos países."
-        assertEquals(listOf(frase), s.push(frase))
+        // El número de lista no se lee en voz alta: el TTS recibe solo la frase.
+        assertEquals(listOf("África es el continente más grande y tiene muchos países."), s.push(frase))
+    }
+
+    @Test fun noCortaDejandoUnConectorSueltoAlFinal() {
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 30)
+        s.push("Hola, un gusto, ")
+        assertEquals(
+            listOf("estoy aquí contigo"),
+            s.push("Hola, un gusto, estoy aquí contigo para escucharte"),
+        )
+    }
+
+    @Test fun pocketRetieneElPrimerTrozoMinusculoHastaLaFraseSiguiente() {
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 220, sentenceOnly = true, holdTinyFirst = true)
+        assertTrue(s.push("¡Hola!").isEmpty())
+        assertEquals(listOf("¡Hola! Claro que sí."), s.push("¡Hola! Claro que sí."))
     }
 
     @Test fun aClauseIsDeliveredBeforeTheSentenceEnds() {

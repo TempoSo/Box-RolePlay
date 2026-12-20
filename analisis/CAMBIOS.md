@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-19 — Voz: cancelación limpia, fade-out universal, conectores, listas y aborto temprano de bucles Pocket
+
+- **Rama**: `desarrollo`.
+- **Contexto de los 4 logs**: Supertonic (5 pasos, 2 hilos) fue el más estable y rápido: RTF global ~0,58, 0 reintentos/bucles/descartes, 5 pausas por colchón y 0 underruns en turnos completos. Kokoro va a RTF ~1,47 (mediana 1,34, máx 2,18) y acumuló 1–8 pausas + underruns en cada turno. Pocket 12l (5 pasos) sigue teniendo bucles (4 en un turno de 112 s de audio; la guardia los recuperó con pasos 7/9 sin descartes) y 8 pausas + underrun. Pocket 24l va a RTF ~2,56, consume ~3,1 GB nativos, tiene `voz→primer audio` de 11–12 s y 7 pausas; con 4 hilos empeoró (primer audio 17,6 s). En todos los modelos, al cancelar el turno (CANCELLED) quedaba un trozo en curso con 0 muestras que Pocket registraba como «se reintenta en 2 partes» y ensuciaba `Resumen de voz`.
+- **Qué**:
+  - **Cancelación limpia** (`TtsManager`): `collectPocket` sale sin reintentar si `generation` cambió o falló; `launchJob` descarta el trozo en curso sin loguear `0 muestras` ni sumarlo al resumen cuando la lectura se cancela a mitad de síntesis. Los reintentos huérfanos tras `CANCELLED` desaparecen.
+  - **Aborto temprano de bucles Pocket** (`TtsManager`): `synthChunk` recibe `maxFrames` y devuelve `false` al callback en cuanto el audio supera el tope de `POCKET_MAX_MS_PER_CHAR` (125 ms/car), en vez de esperar a que termine todo el bucle. `synthChunk` aplica `PcmTailFade` (5 ms) a todos los motores y ya no hay fade duplicado en `enqueuePocket`.
+  - **Pocket retiene también el primer trozo minúsculo** (`holdTinyFirst = true` para Pocket y Supertonic): «¡Hola!» se une a la frase siguiente y se evita pagar su síntesis aparte (en 24l, 6 car costaban 4,7 s para 560 ms de audio).
+  - **Listas sin «uno.»** (`SpeechText.normalizeChars`): se elimina la numeración `1. ` / `2)` al inicio de línea o tras puntuación; los decimales como `42.195` no se tocan. Test del ejemplo «metas» actualizado.
+  - **Conectores al final** (`SpeechStreamer.safeSpaceCut`): si un corte por espacio dejaría al final una preposición/artículo/conjunción («para», «de», «y»…), retrocede una palabra para no partir «Estoy aquí para | escucharte».
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PcmTailFade.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechStreamer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/SpeechText.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/PcmTailFadeTest.kt` (nuevo), `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechPolishTest.kt`, `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`.
+- **Por qué**: las micro-pausas/cortes secos de Supertonic y los clics entre trozos se reducen con fade-out y sin conectores sueltos; el Markdown ya se limpiaba antes del TTS pero la numeración de listas sí llegaba a espeak («uno.»); tras cancelar, Pocket lanzaba avisos de reintento falsos; y los bucles de 12l costaban segundos de más esperando el final completo.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**73 suites, 522 pruebas, 0 fallos**; nuevos tests de `PcmTailFade`, conector débil, lista en Pocket y `¡Hola!` inicial). APK release arm64 **542.653.257 B**, MD5 `7dbb6104f37900ebdaa28445d9ae62cc`, sin `testOnly`, en https://gofile.io/d/nHQEXyaS.
+
 ### 2026-12-19 — Voz: estándar de 5 pasos, corte limpio de turno anterior, decimales en streaming y botón para borrar registros
 
 - **Rama**: `desarrollo`.

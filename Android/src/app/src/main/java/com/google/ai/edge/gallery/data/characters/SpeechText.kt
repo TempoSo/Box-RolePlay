@@ -102,6 +102,7 @@ object SpeechText {
             .replace(Regex("[’‘´ʼ]"), "'")
             .replace(Regex("[\"“”„‟«»]"), "")
             .replace(Regex("(?m)^\\s*[-•·▪●○◦►▶>]+\\s+"), "") // viñetas y citas al inicio de línea
+            .replace(Regex("(?m)((?:^|[.!?…,;:])\\s*)\\d+[.)]\\s+"), "$1") // numeración de lista: no leer «uno.»
             .replace(Regex("[()\\[\\]{}]"), " ")
             .replace(Regex("[|\\\\^=+/<>@]+"), " ")
             .replace("&", " y ")

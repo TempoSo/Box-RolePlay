@@ -67,6 +67,7 @@ class SpeechPolishTest {
         assertFalse(limpio.contains("#"))
         assertTrue(limpio.contains("¿Qué son las Metas?"))
         assertTrue(limpio.contains("Metas: logros"))
+        assertFalse("los números de lista no deben leerse: $limpio", limpio.contains("1. "))
         assertTrue(limpio.contains("Específica: deben ser claras y definibles."))
         assertTrue(limpio.contains("42.195 km"))
         val chunks = SpeechText.chunks(limpio)

@@ -167,12 +167,31 @@ class SpeechStreamer(
         val clause = head.indexOfLast { it == ',' || it == ';' }
         if (clause >= minLiveChars) return clause + 1
         if (text.length >= maxLiveChars) {
-            // Sin puntuación en toda la ventana: se corta por el último espacio para no quedarse mudo.
+            // Sin puntuación en toda la ventana: se corta por el último espacio para no quedarse mudo,
+            // pero sin dejar un conector suelto al final («…estoy aquí para» | «escucharte»).
             val space = head.lastIndexOf(' ')
-            if (space >= maxLiveChars * 2 / 3) return space + 1
+            if (space >= maxLiveChars * 2 / 3) return safeSpaceCut(text, space, minLiveChars)
         }
         if (text.length >= MAX_CHARS) return boundedCut(text)
         return 0
+    }
+
+    /**
+     * Corte en [space] evitando terminar el trozo con una palabra débil (preposición, artículo,
+     * conjunción…) que suena a frase partida. Si el último espacio deja un conector al final,
+     * retrocede al espacio anterior siempre que no se baje de [minCut].
+     */
+    private fun safeSpaceCut(text: String, space: Int, minCut: Int): Int {
+        var cut = space
+        while (cut > minCut) {
+            var start = cut - 1
+            while (start >= 0 && !text[start].isWhitespace()) start--
+            val word = text.substring(start + 1, cut).lowercase().trim { !it.isLetter() }
+            if (word !in WEAK_ENDINGS) break
+            if (start < minCut) break
+            cut = start
+        }
+        return cut + 1
     }
 
     /**
@@ -219,7 +238,7 @@ class SpeechStreamer(
         val clause = window.indexOfLast { it == ',' || it == ';' }
         if (clause >= MAX_CHARS * 2 / 3) return clause + 1
         val space = window.lastIndexOf(' ')
-        return if (space > MAX_CHARS / 3) space + 1 else MAX_CHARS
+        return if (space > MAX_CHARS / 3) safeSpaceCut(text, space, MAX_CHARS / 3) else MAX_CHARS
     }
 
     /** Primer separador de cláusula que deje al menos [minWords] palabras delante. */
@@ -255,5 +274,17 @@ class SpeechStreamer(
         const val FIRST_COMMA_WORDS = 10
         /** Tope duro de un trozo: uno vacío costaría muchos segundos. */
         const val MAX_CHARS = 220
+        /** Conectores que no deben quedar como última palabra de un trozo cortado por espacio. */
+        val WEAK_ENDINGS = setOf(
+            "a", "al", "de", "del", "el", "la", "los", "las", "un", "una", "unos", "unas",
+            "y", "e", "o", "u", "que", "para", "por", "con", "sin", "en", "entre", "sobre",
+            "hasta", "desde", "mi", "tu", "su", "mis", "tus", "sus", "lo", "le", "les", "se",
+            "me", "te", "nos", "os", "si", "no", "muy", "mas", "más", "pero", "sino", "aunque",
+            "porque", "cuando", "como", "donde", "quien", "cual", "este", "esta", "estos",
+            "estas", "ese", "esa", "esos", "esas", "todo", "toda", "todos", "todas", "otro",
+            "otra", "tan", "tanto", "cada", "tambien", "también", "tampoco", "ya", "aun",
+            "aún", "ademas", "además", "entonces", "pues", "ni", "mediante", "durante",
+            "según", "segun", "contra", "hacia", "tras",
+        )
     }
 }
