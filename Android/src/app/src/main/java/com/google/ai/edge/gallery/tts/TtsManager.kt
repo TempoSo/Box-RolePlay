@@ -212,10 +212,16 @@ object TtsManager {
           toast(app, "El modelo Supertonic está incompleto.")
           return null
         }
-        val ref = candidates.firstOrNull { TtsVoiceRef.isSupertonic(it) }
-        val sid = TtsVoiceRef.supertonicSid(ref) ?: settings.supertonicDefaultSid()
+        val ref = candidates.firstOrNull { TtsVoiceRef.isSupertonic(it) || TtsVoiceRef.isSupertonicFile(it) }
+        val estiloPropio =
+          TtsVoiceRef.supertonicFilePath(ref)?.let { File(it) }?.takeIf { it.isFile }
+        val sid = if (estiloPropio != null) 0 else TtsVoiceRef.supertonicSid(ref) ?: settings.supertonicDefaultSid()
         val lang = TtsVoiceRef.supertonicLang(ref) ?: settings.supertonicLang()
-        return Inputs(TtsModelType.SUPERTONIC, TtsVoiceRef.supertonic(sid, lang), null, null, files, lang)
+        val styleFiles = if (estiloPropio != null) files.copy(voiceStyle = estiloPropio) else files
+        val outRef =
+          if (estiloPropio != null) TtsVoiceRef.supertonicFile(estiloPropio.absolutePath)
+          else TtsVoiceRef.supertonic(sid, lang)
+        return Inputs(TtsModelType.SUPERTONIC, outRef, null, null, styleFiles, lang)
       }
       TtsModelType.KOKORO -> {
         val files = KokoroModelFiles.resolve(active.dir)
@@ -471,7 +477,7 @@ object TtsManager {
       val sf = inputs.supertonicFiles!!
       val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
       val lang = inputs.lang
-      val key = "supertonic|${sf.ttsJson.absolutePath}|$lang|t$engineThreads"
+      val key = "supertonic|${sf.ttsJson.absolutePath}|${sf.voiceStyle.absolutePath}|$lang|t$engineThreads"
       val existing = supertonicEngine
       val eng: SherpaSupertonicEngine =
         if (existing != null && engineKey == key) existing

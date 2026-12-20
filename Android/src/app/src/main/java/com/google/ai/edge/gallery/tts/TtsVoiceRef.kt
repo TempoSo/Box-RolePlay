@@ -10,6 +10,7 @@ import java.io.File
 object TtsVoiceRef {
   private const val KOKORO = "kokoro:"
   private const val SUPERTONIC = "supertonic:"
+  private const val SUPERTONIC_FILE = "supertonic_file:"
 
   fun kokoro(sid: Int): String = "$KOKORO$sid"
 
@@ -38,11 +39,21 @@ object TtsVoiceRef {
 
   fun isSupertonic(ref: String?): Boolean = supertonicSid(ref) != null
 
+  /** Voz Supertonic importada de un archivo local (estilo propio, `voice.bin` de una voz). */
+  fun supertonicFile(path: String): String = "$SUPERTONIC_FILE$path"
+
+  fun supertonicFilePath(ref: String?): String? =
+    ref?.takeIf { it.startsWith(SUPERTONIC_FILE) }?.removePrefix(SUPERTONIC_FILE)?.takeIf { it.isNotBlank() }
+
+  fun isSupertonicFile(ref: String?): Boolean = supertonicFilePath(ref) != null
+
   /** Motor al que pertenece la referencia; null si no es utilizable. */
   fun typeOf(ref: String?): TtsModelType? =
     when {
       isKokoro(ref) -> TtsModelType.KOKORO
       isSupertonic(ref) -> TtsModelType.SUPERTONIC
+      isSupertonicFile(ref) ->
+        supertonicFilePath(ref)?.let(::File)?.takeIf { it.exists() }?.let { TtsModelType.SUPERTONIC }
       ref != null && File(ref).exists() -> TtsModelType.POCKET
       else -> null
     }

@@ -78,10 +78,11 @@ No hay subida de audio, ni API, ni tokens, ni esperas de servidor.
 - [ ] Probar en Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria.
 
 ### Fase 3 — Nexo Android: Supertonic con estilos propios
-- [ ] Extender `SherpaSupertonicEngine`/`SupertonicModelFiles` para aceptar `voiceStyle` propio por voz (`sid=0`) sin copiar los ~400 MB de ONNX.
-- [ ] Importar JSON de estilo → convertir a `voice.bin` (lógica pura, testeable) o importar `voice.bin` directo; guardar en `files/tts/voices/supertonic/<id>.bin`.
-- [ ] Ampliar `TtsVoiceRef`/`TtsManager` para referencias `supertonic_file:<id>` (o similar) manteniendo compatibilidad con `supertonic:N@lang`.
-- [ ] Probar una voz importada en la mini app y en un personaje.
+- [x] Extender `SherpaSupertonicEngine`/`SupertonicModelFiles` para aceptar `voiceStyle` propio por voz (`sid=0`) sin copiar los ~400 MB de ONNX (`SupertonicModelFiles.copy(voiceStyle=…)` + clave de caché con la ruta).
+- [x] Lógica pura de importación JSON → `voice.bin` (51.760 B) y validación de `voice.bin` de una voz (`SupertonicVoiceStyle`) con tests.
+- [x] Referencias `supertonic_file:<ruta>` en `TtsVoiceRef`/`TtsManager`.
+- [ ] Guardar los estilos importados en `files/tts/voices/supertonic/<id>.bin` y mostrarlos en la biblioteca/selector.
+- [ ] Pantalla de importación en Voice Studio (elegir JSON/voice.bin) y probar una voz importada en la mini app y en un personaje, alternando con un preset.
 
 ### Fase 4 — Nexo Android: pantalla «Crear voz» + biblioteca + «Probar»
 - [ ] Selector de motor destino y origen local (Pocket Sherpa = flujo actual; MediaPipe = importar `.bin`/catálogo; Supertonic = importar JSON/voice.bin).

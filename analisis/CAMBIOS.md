@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Supertonic 3: importación local de estilos JSON → `voice.bin` y voz Supertonic por archivo
+
+- **Rama**: `desarrollo`.
+- **Contexto**: dentro del plan 100 % local (sin servidores), las voces importadas de Supertonic 3 llegan como JSON de estilo (`style_ttl` [1,50,256] + `style_dp` [1,8,16]) o como `voice.bin` de una sola voz. El motor de Nexo cargaba un único `voice.bin` con 10 presets y un `sid`; faltaba soportar un estilo propio por voz.
+- **Qué**:
+  - **`SupertonicVoiceStyle`** (nuevo): valida el JSON de Supertonic 3 con Gson, comprueba bloques/dims exactos/tipo `float32`/valores finitos y genera el `voice.bin` de una voz (cabecera 6×int64 LE + float32 `style_ttl` + `style_dp`, 51.760 B). También valida un `voice.bin` de una sola voz importado y expone `dimensiones`.
+  - **`TtsVoiceRef`**: nuevo prefijo `supertonic_file:<ruta>` con `supertonicFile()`, `supertonicFilePath()`, `isSupertonicFile()`; `typeOf`/`usable` lo reconocen como `SUPERTONIC` solo si el archivo existe (antes de la detección genérica de WAV de Pocket).
+  - **`TtsManager`**: en `resolveInputs` elige la primera referencia Supertonic (preset `supertonic:N@lang` o archivo propio); si es archivo usa `sid=0`, `lang` de ajustes y copia `SupertonicModelFiles` con `voiceStyle` apuntando a ese archivo; la clave de caché del motor incluye ahora la ruta de `voiceStyle` para recargar al cambiar entre preset y voz importada.
+  - **Pruebas** (`SupertonicVoiceStyleTest`): 6 casos nuevos (tamaño 51.760 B, dims `(1,50,256,1,8,16)`, cabecera LSB y valores float, rechazo de dims ajenas a Supertonic 3, bloque faltante/datos insuficientes, tipo no float/JSON inválido, validación de `voice.bin` y referencias `supertonic_file`).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SupertonicVoiceStyle.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsVoiceRef.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/SupertonicVoiceStyleTest.kt` (nuevo), `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: es la base sin UI de la importación local de voces Supertonic 3; permite cargar un estilo propio sin duplicar los ~400 MB de ONNX y sin servidor.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**77 suites, 541 pruebas, 0 fallos**). Falta la pantalla de importación en Voice Studio y probar la voz importada en dispositivo.
+
 ### 2026-12-20 — Voces 100 % locales: se retira `servidor_voces/` y el plan de servicios externos
 
 - **Rama**: `desarrollo`.
