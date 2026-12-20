@@ -42,6 +42,24 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Plan de creación de voces (PocketTTS MediaPipe + Supertonic 3) y base del servidor `servidor_voces/`
+
+- **Rama**: `desarrollo`.
+- **Contexto**: se definió el sistema completo para que un usuario cree voces desde Nexo sin abrir Colab ni PC: backend gratuito (Hugging Face Space Docker/FastAPI) con cola, y en Android selector de creación con tres caminos: Pocket Sherpa igual que hoy (WAV local), Pocket MediaPipe vía servidor (PKTV en `voices/<id>.bin` lateral, sin tocar el `.litertlm`) y Supertonic 3 vía servidor (estilo JSON → `voice.bin` de una sola voz). Además se confirmó que MediaPipe PocketTTS carga voces laterales `voices/<voiceId>.bin` automáticamente y que el formato `PKTV` es el safetensors de Kyutai convertido a bf16 (verificado 0 diferencias con `lola`/`alba`), y que `voice.bin` de sherpa es `6×int64 dims + float32 style_ttl + style_dp`.
+- **Qué**:
+  - **Documento vivo** `analisis/PLAN_VOCES_CLONADAS.md`: flujo completo de UI, decisiones por motor, descubrimientos técnicos, contrato de API, estado por fases (backend, motor MediaPipe, estilos Supertonic, pantalla «Crear voz»/biblioteca/«Probar», pruebas), licencias y consentimiento.
+  - **`servidor_voces/` (nuevo)**:
+    - `app.py`: FastAPI con `POST /v1/voices` (multipart: `engine`, `lang`, `name`, `transcript`, `consent`, `wav`), `GET /v1/voices/{id}`, `GET /v1/voices/{id}/result`, `/health`; cola con worker en hilo, validación de WAV (PCM16, 8–48 kHz, 0,5–30 s, ≤16 MB), `consent=true` obligatorio, API key opcional (`X-API-Key`), TTL de resultados (900 s), borrado del WAV temporal y modo `NEXO_FAKE_ENGINES=1` para pruebas.
+    - `engines/pocket.py`: ejecuta `pocket-tts export-voice --language spanish` y convierte el `.safetensors` a `PKTV` con `converters/safetensors_to_pktv.py`.
+    - `engines/supertonic.py`: ejecuta `supertonic3-tts clone` (CPU, `SUPERTONIC_CLONE_ARGS` configurable, por defecto `--iters 60 --voice-quality 5`) y convierte el JSON de estilo con `converters/supertonic_style_to_voice_bin.py`.
+    - `converters/safetensors_to_pktv.py`: lectura de `transformer.layers.N.self_attn/cache` F32 `[2,1,T,H,D]`, conversión a bf16 con redondeo al par y cabecera `PKTV + uint32 T`.
+    - `converters/supertonic_style_to_voice_bin.py`: JSON `style_ttl`/`style_dp` → `voice.bin` de una voz (`dims` + float32).
+    - `Dockerfile` (compila `supertonic3-tts` Rust, descarga binario oficial `pocket-tts` v4.0.1/3.3.0 y modelo público Supertonic 3), `requirements.txt`, `.dockerignore`, `scripts/download_supertonic_model.sh`, `README.md` (API, variables, despliegue en HF Space, licencias/consentimiento) y `tests/test_converters.py`.
+  - `analisis/PLAN_PRUEBAS.md`: nueva sección «Pendiente — Creación de voces con servidor» con pruebas del backend, motor Pocket MediaPipe, Supertonic con estilo propio, pantalla «Crear voz», importación de voces integradas, «Probar»/asignación y fallos de red/validación.
+- **Archivos**: `analisis/PLAN_VOCES_CLONADAS.md` (nuevo), `analisis/CAMBIOS.md`, `analisis/PLAN_PRUEBAS.md`, `servidor_voces/app.py` (nuevo), `servidor_voces/engines/__init__.py` (nuevo), `servidor_voces/engines/pocket.py` (nuevo), `servidor_voces/engines/supertonic.py` (nuevo), `servidor_voces/converters/__init__.py` (nuevo), `servidor_voces/converters/safetensors_to_pktv.py` (nuevo), `servidor_voces/converters/supertonic_style_to_voice_bin.py` (nuevo), `servidor_voces/Dockerfile` (nuevo), `servidor_voces/requirements.txt` (nuevo), `servidor_voces/.dockerignore` (nuevo), `servidor_voces/scripts/download_supertonic_model.sh` (nuevo), `servidor_voces/README.md` (nuevo), `servidor_voces/tests/test_converters.py` (nuevo).
+- **Por qué**: PocketTTS necesita un encoder (gated, fuera de MediaPipe y del `.litertlm`) y Supertonic 3 no tiene Voice Builder oficial; un backend gratuito con cola permite que todo el flujo ocurra desde Nexo sin PC encendida. El `.litertlm` y el modelo de Supertonic no se duplican ni se modifican: las voces son archivos laterales pequeños por voz.
+- **Verificación**: `pytest tests/test_converters.py` → **5 pruebas, 0 fallos**. Validación con archivos reales: `lola.safetensors → PKTV` coincide byte a byte con la sección `lola` de `pocket_tts_es_int8.litertlm`; `F1.json → voice.bin` da 51.760 B con dims `(1,50,256,1,8,16)`; API con `NEXO_FAKE_ENGINES=1` vía TestClient: consentimiento ausente → 400, trabajos Pocket y Supertonic → `done`, descarga con cabeceras `X-Nexo-*` y formatos `pktv`/`supertonic_voice_bin`. Pendiente de desplegar el Space real y probar motores reales; fases Android en `analisis/PLAN_VOCES_CLONADAS.md`.
+
 ### 2026-12-20 — Modo llamada rediseñado (Minimal/Texto, visualizador configurable y barge-in) y soporte Android 11
 
 - **Rama**: `desarrollo`.

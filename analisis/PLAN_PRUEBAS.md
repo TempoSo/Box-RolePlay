@@ -1,7 +1,7 @@
 # Plan de pruebas — Box RolePlay (rama `desarrollo`)
 
 > **Documento vivo.** Arriba queda solo lo pendiente; las re-pruebas ya verificadas se archivan al final.
-> Última actualización: 2026-12-08 (contexto por modelo) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
+> Última actualización: 2026-12-20 (creación de voces con servidor: Pocket MediaPipe + Supertonic 3) · Checklist original: [`PRUEBAS.md`](PRUEBAS.md) · Registro: [`CAMBIOS.md`](CAMBIOS.md) · Abiertos/dudosos: [`BUGS.md`](BUGS.md) · Cerrados: [`BUGS_CERRADOS.md`](BUGS_CERRADOS.md)
 
 **Equipo de prueba:** Xiaomi 2311DRK48G · Android 16 (SDK 36) · arm64-v8a · app v1.1.0 (100)
 **Bloque 2 probado además en:** POCO duchamp · HyperOS 3.0.9.0 · Android 15 (fingerprint del crash de BUG-001).
@@ -22,6 +22,23 @@ APK release arm64 `543.428.181 B` (MD5 `c4c75d029e2504938a953c570a4cd253`, sin `
 - [x] **Micrófono del sistema sin cortar el TTS**: sin ASR local, el micro se pausa mientras el personaje piensa/habla; el reconocedor de Google ya no pide foco de audio durante la locución ni provoca `onAudioFocusChange(-2)`.
 - [ ] **Pendiente en Xiaomi**: barge-in oral real, filtro de eco y AEC con ASR local (Whisper/sherpa/Parakeet), voces por personaje y ajuste rápido de voz dentro de la llamada.
 - **Nota de memoria**: con Gemma E2B LiteRT-LM + Supertonic en 3,7 GB de RAM el sistema queda muy justo (`MemFree ~110 MB`, `MemAvailable ~1,6 GB`); vigilar cierres por `lowMemory`.
+
+---
+
+## 🚧 Pendiente — Creación de voces con servidor (PocketTTS MediaPipe + Supertonic 3)
+
+> Plan y contrato completos en [`PLAN_VOCES_CLONADAS.md`](PLAN_VOCES_CLONADAS.md). Código del backend en `servidor_voces/`.
+
+- [ ] **Backend desplegado**: Space Docker (HF) arranca, `GET /health` responde con `pocket` y `supertonic` disponibles, y acepta `POST /v1/voices` con `X-API-Key`.
+- [ ] **Pocket real (servidor)**: subir un WAV limpio en español → `done` → descargar `PKTV`; colocarlo en `voices/<id>.bin` junto a `pocket_tts_es_int8.litertlm` y sintetizar con `voiceId=<id>` en MediaPipe (sin tocar el `.litertlm`). Comparar voiceId lateral con `lola`.
+- [ ] **Pocket importación integrada**: copiar una voz pública española preconvertida (p. ej. `anna`, `azelma`, `mary`) a `voices/<id>.bin` y que aparezca en la biblioteca de Nexo, se pueda «Probar» y asignar a un personaje.
+- [ ] **Supertonic real (servidor)**: clonar una muestra en español con frase guía; medir tiempo con `--iters 60 --voice-quality 5`; descargar `voice.bin` (51.760 B) y comprobar dims `(1,50,256,1,8,16)`.
+- [ ] **Supertonic en Nexo**: el estilo propio se carga con `sid=0` sin duplicar los ONNX; probar voz clonada en la mini app y en un personaje, cambiar entre preset y clonada.
+- [ ] **Selector «Crear voz»**: Pocket Sherpa conserva el flujo actual (WAV local); Pocket MediaPipe y Supertonic muestran grabar/importar WAV/importar voz integrada, consentimiento y estados de progreso; nada de abrir navegador ni Colab.
+- [ ] **Biblioteca y «Probar»**: la voz creada queda guardada con nombre editable, motor, duración; se puede reproducir una frase de prueba, borrar con confirmación y asignar como voz de personaje/predeterminada; funciona sin conexión tras descargarla.
+- [ ] **Voces integradas sin servidor**: catálogo de voces públicas (Pocket `PKTV` españolas; Supertonic JSON/voice.bin) importable al instante.
+- [ ] **Fallos y privacidad**: servidor dormido/cold start (mensaje y reintento), sin red, WAV inválido o >30 s, sin consentimiento (no se envía), job caducado (404), error del motor; el WAV no queda guardado en el servidor y el aviso de privacidad es visible antes de subir.
+- [ ] **Motor Pocket MediaPipe estable**: llamada/lectura con `lola` y con una voz lateral clonada; medir RTF y memoria en Motorola (Android 11) y Xiaomi; comprobar crédito CC-BY-4.0 a Kyutai visible.
 
 ---
 
