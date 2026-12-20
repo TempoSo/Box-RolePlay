@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Voces 100 % locales: se retira `servidor_voces/` y el plan de servicios externos
+
+- **Rama**: `desarrollo`.
+- **Decisión del usuario**: de momento **no se integra ningún servicio externo** (ni HF Spaces, ni Oracle, ni Colab, ni Cloudflare, ni backend propio). Todo lo de creación/importación de voces debe funcionar en el dispositivo.
+- **Qué**:
+  - Se elimina del repo la carpeta `servidor_voces/` creada en `f7e53ba` (API FastAPI, workers Pocket/Supertonic, convertidores, Dockerfile, README y tests) y se borran las referencias a servidor/API/tokens de los planes vivos.
+  - Se reescribe `analisis/PLAN_VOCES_CLONADAS.md` como plan **100 % local**: Pocket Sherpa se mantiene igual (WAV + clonado local); Pocket MediaPipe importa voces laterales `voices/<id>.bin` (`PKTV`) y un catálogo empaquetado; Supertonic 3 importa estilos JSON/`voice.bin` propios y el motor los carga con `sid=0`, sin duplicar ONNX; biblioteca + botón «Probar» + asignación a personajes, todo offline.
+  - Se reemplaza la sección pendiente de `analisis/PLAN_PRUEBAS.md` por la lista de pruebas locales (importación Pocket, estilo Supertonic, errores, persistencia, «Probar», llamada).
+- **Archivos**: `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/PLAN_PRUEBAS.md`, `analisis/CAMBIOS.md`; eliminada la carpeta `servidor_voces/` completa (`app.py`, `engines/`, `converters/`, `scripts/`, `tests/`, `Dockerfile`, `requirements.txt`, `.dockerignore`, `.gitignore`, `README.md`).
+- **Por qué**: el usuario pidió detener toda conexión con servicios externos por ahora y avanzar solo con lo que se pueda hacer localmente en Nexo. El historial de `f7e53ba` se conserva en git por si se retoma el backend más adelante.
+- **Verificación**: `git status` sin `servidor_voces/`; planes vivos sin referencias a servidor/API/servicios. Sin cambios de código Android todavía (siguiente fase: motor Pocket MediaPipe local).
+
 ### 2026-12-20 — Plan de creación de voces (PocketTTS MediaPipe + Supertonic 3) y base del servidor `servidor_voces/`
 
 - **Rama**: `desarrollo`.

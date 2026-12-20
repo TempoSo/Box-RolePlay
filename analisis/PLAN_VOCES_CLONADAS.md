@@ -1,20 +1,22 @@
-# 🎙️ Plan vivo — Creación y clonado de voces (PocketTTS MediaPipe + Supertonic 3)
+# 🎙️ Plan vivo — Creación y clonado de voces 100 % local (PocketTTS MediaPipe + Supertonic 3)
 
-> **Documento vivo de continuidad.** Aquí queda definido el flujo completo, las decisiones tomadas, el contrato de la API, el estado de implementación y lo que falta. Actualizar la sección de estado conforme avance el trabajo. Hermanos: [`CAMBIOS.md`](CAMBIOS.md) · [`PLAN_PRUEBAS.md`](PLAN_PRUEBAS.md) · [`BUGS.md`](BUGS.md).
+> **Documento vivo de continuidad.** Aquí queda definido el flujo completo, las decisiones tomadas, el estado de implementación y lo que falta. Actualizar la sección de estado conforme avance el trabajo. Hermanos: [`CAMBIOS.md`](CAMBIOS.md) · [`PLAN_PRUEBAS.md`](PLAN_PRUEBAS.md) · [`BUGS.md`](BUGS.md).
 
 Última actualización: **2026-12-20**
+
+> **Decisión 2026-12-20:** de momento **no se integra ningún servidor ni servicio externo** (ni HF Spaces, ni Oracle, ni Colab, ni Cloudflare, ni backend propio). Se retiró `servidor_voces/` del repo. Todo lo que se implemente ahora debe funcionar en el dispositivo, importando archivos o usando las voces ya integradas en los modelos. El backend de clonado remoto queda aparcado para más adelante.
 
 ---
 
 ## 1. Objetivo
 
-Que un usuario sin conocimientos técnicos pueda **crear una voz propia desde Nexo** (grabar o importar un WAV), ver el progreso dentro de la propia interfaz de Nexo y usarla después en personajes y llamadas, sin abrir Colab, sin PC encendida y sin tocar archivos del modelo.
+Permitir que un usuario cree/importe voces **desde Nexo**, sin PC ni servicios externos, y las use en personajes y llamadas:
 
-El sistema cubre **dos motores de voz** desde una única pantalla y un único backend gratuito:
+- **PocketTTS vía Sherpa** (el que ya existe hoy): **se mantiene exactamente igual**. Voice Studio guarda la muestra WAV en local y Sherpa clona en el móvil con `referenceAudio` + `encoder.onnx`.
+- **PocketTTS vía MediaPipe + LiteRT** (`pocket_tts_es_int8.litertlm`): motor estable para llamada/lectura, con **voces laterales** `voices/<id>.bin` (`PKTV`) cargadas automáticamente por MediaPipe sin tocar el `.litertlm`.
+- **Supertonic 3** (sherpa-onnx, modelo ya existente en Nexo): voces de estilo (`style_ttl` + `style_dp`) que se pueden importar como JSON/`voice.bin` de una sola voz, sin duplicar los ~400 MB de ONNX.
 
-- **PocketTTS vía MediaPipe + LiteRT** (`pocket_tts_es_int8.litertlm`): voces laterales `voices/<id>.bin` (`PKTV`). Es el motor estable para llamada/lectura.
-- **Supertonic 3** (sherpa-onnx, modelo ya existente en Nexo): voz de estilo (`style_ttl` + `style_dp`) convertible a `voice.bin` de una sola voz.
-- **PocketTTS vía Sherpa** (el que ya existe hoy): **se mantiene exactamente igual** que hasta ahora (Voice Studio guarda la muestra WAV en local y Sherpa clona en el móvil con `referenceAudio` + `encoder.onnx`); no pasa por el servidor.
+En esta etapa **no hay creación remota desde un WAV nuevo** para MediaPipe ni para Supertonic: para esas dos se **importan voces ya preparadas** (archivos `.bin`/`.json` o catálogo de voces públicas preconvertidas) y se integran en la biblioteca. Pocket Sherpa sigue siendo la vía para clonar directamente un WAV grabado en el móvil.
 
 ---
 
@@ -22,11 +24,11 @@ El sistema cubre **dos motores de voz** desde una única pantalla y un único ba
 
 ### 2.1. Por motor
 
-| Motor | Cómo se crea la voz | Dónde se ejecuta | Archivo/resultado en Nexo | Notas |
+| Motor | Cómo se obtiene la voz | Dónde se procesa | Archivo/resultado en Nexo | Notas |
 |---|---|---|---|---|
 | **Pocket Sherpa** (actual) | Grabar/importar WAV → se guarda la muestra | 100 % en Android (sin cambios) | WAV de referencia en la biblioteca actual | No se toca el flujo actual. Sigue siendo el clonado instantáneo local. |
-| **Pocket MediaPipe** (nuevo) | Grabar/importar WAV → servidor; **o** importar voz preintegrada (pack de voces públicas) | Servidor (encoder oficial `pocket-tts`, CPU) | `.../pocket_tts_es_int8.litertlm/voices/<id>.bin` (`PKTV` bf16) | El `.litertlm` base **no se modifica nunca**. `listVoices()` no muestra las voces laterales; Nexo lleva su propia biblioteca. |
-| **Supertonic 3** | Grabar/importar WAV (+ frase guía para transcripción) → servidor; **o** importar JSON/voice.bin ya integrado | Servidor (`supertonic3-tts`, Rust, CPU; lento) | `voice.bin` de una sola voz (dims `1,50,256,1,8,16` + float32 `style_ttl` + `style_dp`) | El modelo ONNX de Supertonic no se duplica; el motor de Nexo cargará un `voiceStyle` propio por voz (`sid=0`). |
+| **Pocket MediaPipe** (nuevo) | Importar una voz preparada: archivo `PKTV .bin` o voz del catálogo de voces públicas integradas | En el móvil solo se copia el archivo | `.../pocket_tts_es_int8.litertlm/voices/<id>.bin` | El `.litertlm` base **no se modifica nunca**. `listVoices()` no muestra las voces laterales; Nexo lleva su propia biblioteca. |
+| **Supertonic 3** | Importar un estilo preparado: JSON (`style_ttl`/`style_dp`) o `voice.bin` de una sola voz; o usar los presets del modelo | En el móvil se convierte JSON → `voice.bin` si hace falta | Archivo de estilo propio de la voz (`<id>.bin`), cargado con `sid=0` | El modelo ONNX de Supertonic no se duplica; se extiende `SherpaSupertonicEngine` para `voiceStyle` propio. |
 
 ### 2.2. Descubrimientos técnicos confirmados (2026-12-20)
 
@@ -35,126 +37,71 @@ El sistema cubre **dos motores de voz** desde una única pantalla y un único ba
 - **MediaPipe PocketTTS carga voces laterales automáticamente** si existe `<directorio del .litertlm>/voices/<voiceId>.bin` con el `PKTV`. Probado con MediaPipe Python 1.5.0: `synthesize(..., voice_id="clon_side", locale="es-ES")` funcionó sin tocar el `.litertlm`. Un `.safetensors` directo en `voices/` **no** se acepta: tiene que ser el `PKTV` convertido.
 - El nombre de la voz lateral puede ser arbitrario (`clon_side`, `clon_prueba`, etc.). `listVoices()` solo devuelve las voces conocidas (`lola`); el motor nativo sí sintetiza con el `voiceId` pasado en `SynthesisOptions`.
 - Error nativo si falta: `PocketTTS voice embedding '<id>' not found or invalid in model_dir: <ruta>`.
-- La API de MediaPipe TTS **no permite inyectar un encoder**: no hay `addVoice`/`registerVoice` ni campo de audio prompt en `Text2SpeechMetadata`; el bundle no trae `mimi.encoder`. Por eso el encoder corre fuera (servidor o PC).
+- La API de MediaPipe TTS **no permite inyectar un encoder**: no hay `addVoice`/`registerVoice` ni campo de audio prompt en `Text2SpeechMetadata`; el bundle no trae `mimi.encoder`. Por eso no se puede clonar un WAV nuevo con MediaPipe desde el móvil.
 - Bundle oficial español: `litert-community/pocket-tts → pocket_tts_es_int8.litertlm` (126.033.928 B; voces `lola` es-ES y `alba`; licencia **CC-BY-4.0** de Kyutai; CPU only; `com.google.mediapipe:tasks-audio:1.2.0`, `.so` arm64 ~19,9 MB).
-- `kyutai/pocket-tts` es **gated**: hay que aceptar términos para el encoder (`mimi.encoder`). `kyutai/pocket-tts-without-voice-cloning` es público pero tiene el encoder a ceros; sirve para descargar embeddings ya calculados (`languages/spanish/embeddings/*.safetensors`, ~27 voces españolas).
-- **PocketTTS tiene binario Rust standalone** (`pocket-tts export-voice --language spanish wav out.safetensors`), sin Python/PyTorch, ideal para el Space.
 - **Supertonic 3**:
-  - El Voice Builder oficial de Supertone cerró (31-ago-2026). Los clonadores comunitarios generan un JSON con `style_ttl` (dims `[1,50,256]`) y `style_dp` (`[1,8,16]`), `type: float32`, compatible con los presets.
-  - Formato real de `voice.bin` de sherpa (verificado con `voice.bin` de 517.168 B): 6 × `int64` = dims (`10,50,256,10,8,16`) + `float32 style_ttl` + `float32 style_dp`. Una voz única = dims (`1,50,256,1,8,16`) + 51.200 B de TTL + 512 B de DP = 51.760 B.
-  - Clonador elegido para el servidor gratuito: **`supertonic3-tts` (Rust, MIT)** con `clone --reference wav --ref-text "..." --output out.json --root-models-path <modelo> --language es` (CPU por defecto; usa `speaker_encoder.onnx` 3D-Speaker Apache-2.0). Es lento en CPU: ~25 min con 200 iteraciones en 2 núcleos; bajar con `--iters` y `--voice-quality 5` (configurable en el servidor). Alternativas GPU (`supertonic.embed`, `supertonic_embeddings_trainer`) piden CUDA 8–12 GB y 5–10 min; no entran en Space CPU gratis.
-  - La transcripción de la referencia (`--ref-text`) es opcional pero muy recomendable: en Nexo se mostrará una **frase guía** para que el usuario la lea mientras graba; también se puede dejar vacía.
+  - El Voice Builder oficial de Supertone cerró (31-ago-2026). Los estilos comunitarios son un JSON con `style_ttl` (dims `[1,50,256]`) y `style_dp` (`[1,8,16]`), `type: float32`, compatible con los presets.
+  - Formato real de `voice.bin` de sherpa (verificado con `voice.bin` oficial de 517.168 B): 6 × `int64` = dims (`10,50,256,10,8,16`) + `float32 style_ttl` + `float32 style_dp`. Una voz única = dims (`1,50,256,1,8,16`) + 51.200 B de TTL + 512 B de DP = **51.760 B**.
   - Los JSON de v2 y v3 **no son compatibles** entre sí. Nexo usa Supertonic 3 (31 idiomas).
-- **Licencias**: código de `supertonic3-tts` MIT; modelo Supertonic 3 **OpenRAIL-M** (uso lícito y sin suplantación); PocketTTS/MediaPipe **CC-BY-4.0** (crédito a Kyutai); encoders y voces siempre con **consentimiento** de la persona grabada. Nunca extraer recursos de apps de pago.
+- **Licencias**: modelo/voces PocketTTS **CC-BY-4.0** (crédito visible a Kyutai); Supertonic 3 **OpenRAIL-M** (uso lícito, sin suplantación). Las voces importadas deben tener **consentimiento** de la persona grabada. Nunca extraer recursos de apps de pago.
 
-### 2.3. Backend: HF Space CPU + FastAPI (con cola de trabajos)
+### 2.3. Flujo de UI en Nexo («Crear voz»)
 
-- Un único **Hugging Face Space** gratuito con Docker + FastAPI, CPU Basic, sin tarjeta y sin PC 24/7.
-- El Space se duerme por inactividad y despierta solo con la primera petición; Nexo muestra «Despertando servidor…» y reintenta. Si el proyecto crece, el mismo contenedor se migra a una VM gratis 24/7 o Cloud Run sin cambiar la API ni Nexo.
-- Trabajos asíncronos: `POST /v1/voices` encola; Nexo consulta `GET /v1/voices/{id}` hasta `done` y descarga `GET /v1/voices/{id}/result`. Las peticiones HTTP no se quedan colgadas esperando a Supertonic.
-- El WAV se borra al terminar el trabajo; los resultados caducan (~15 min) y se eliminan. Límite de subida y duración. `consent=true` obligatorio. API key opcional (`X-API-Key`) para reducir abuso.
-- Secrets del Space: `HF_TOKEN` (para que el worker de Pocket descargue el modelo gated de Kyutai; el dueño del Space acepta la licencia) y `NEXO_API_KEY`. El token nunca va en el APK.
-- Cola con un solo worker (CPU); si hay varios trabajos, se encolan. Pocket tarda segundos/decenas de segundos; Supertonic puede tardar minutos.
+Todo dentro de Voice Studio, con la estética actual de Nexo y **sin conexiones de red**:
 
-### 2.4. Flujo de UI en Nexo («Crear voz»)
+1. **Pocket Sherpa**: igual que hoy — grabar/importar WAV, guardar la muestra local y clonar con el motor Sherpa existente.
+2. **Pocket MediaPipe**:
+   - Enseñar las voces ya disponibles (`lola` integrada + voces laterales `voices/*.bin` que haya en el modelo).
+   - **Importar voz**: elegir un archivo `.bin` (`PKTV`) del dispositivo o una voz de un catálogo empaquetado/integrado, ponerle nombre y copiarlo a `.../<modelo>/voices/<voiceId>.bin`.
+   - La voz entra en la biblioteca de Nexo y se puede **Probar** y asignar.
+3. **Supertonic 3**:
+   - Enseñar los presets integrados (`sid` 0..9) y las voces personalizadas importadas.
+   - **Importar voz**: elegir un JSON de estilo o un `voice.bin` de una voz; convertirlo a `voice.bin` de una sola voz en el móvil si es JSON; guardarlo como estilo propio de la voz (sin copiar los ONNX).
+   - La voz entra en la biblioteca y se puede **Probar** y asignar.
+4. **Biblioteca y «Probar»**: nombre editable, etiqueta de motor, duración, botón «Probar» (frase de prueba), borrar con confirmación, asignar a personaje o voz predeterminada.
 
-Todo dentro de Voice Studio, con la estética actual de Nexo, sin abrir navegador:
-
-1. Elegir **motor de destino**: `Pocket (MediaPipe)` o `Supertonic 3`. (Pocket Sherpa sigue en su flujo actual de siempre: guardar muestra WAV local.)
-2. Elegir origen:
-   - **Grabar** una muestra nueva (5–10 s; para Supertonic se muestra una frase guía para leer y se guarda como transcripción, editable/borrable).
-   - **Importar WAV** nuevo.
-   - **Importar de voces ya integradas**: catálogo de voces públicas preconvertidas (Pocket: voces españolas de Kyutai → `voices/<id>.bin`; Supertonic: JSON/voice.bin integrados).
-3. Limpieza local del WAV (lo que ya existe: limpieza/DPDFNet/normalización) y aviso de **consentimiento y privacidad** («tu audio se sube a un servidor para crear la voz»).
-4. Botón **«Crear voz»** → subir → estados de progreso dentro de Nexo («Limpiando audio…», «Subiendo muestra…», «Procesando en el servidor…», «Descargando voz…»), con reintento si el Space está frío o falla.
-5. La voz entra en la **biblioteca** de voces (nombre editable, etiqueta del motor, duración, borrar con confirmación) y tiene botón **«Probar»** (síntesis de una frase de prueba).
-6. Se puede asignar a un personaje o elegir como voz predeterminada. Las voces descargadas funcionan **sin conexión**.
+No hay subida de audio, ni API, ni tokens, ni esperas de servidor.
 
 ---
 
-## 3. Contrato de la API (`servidor_voces/`)
+## 3. Estado de implementación
 
-Base URL configurable en Nexo (`BuildConfig`/ajustes), por defecto la URL pública del Space.
-
-### `POST /v1/voices` (multipart/form-data)
-
-| Campo | Tipo | Obligatorio | Descripción |
-|---|---|---|---|
-| `engine` | string | sí | `pocket` (MediaPipe) o `supertonic` |
-| `lang` | string | no | BCP-47 corto; por defecto `es` |
-| `name` | string | no | Nombre visible sugerido |
-| `transcript` | string | no | Texto de la muestra (recomendado en Supertonic) |
-| `consent` | bool | sí | Debe ser `true` |
-| `wav` | archivo | sí | WAV mono/estéreo PCM16, 1–30 s, ≤16 MB |
-
-Respuesta `202`: `{ "job_id": "...", "status": "queued", "engine": "pocket", "lang": "es" }`.
-
-### `GET /v1/voices/{job_id}`
-
-`200`: `{ "job_id", "engine", "lang", "status": "queued|processing|done|error", "progress": 0..100, "message": "...", "voice_id": "...", "filename": "...", "error": "..." }`.
-
-### `GET /v1/voices/{job_id}/result`
-
-Solo si `status == "done"`. Devuelve el archivo binario con cabeceras:
-
-- `X-Nexo-Voice-Id`: id sugerido (`voz_XXXXXXXX`).
-- `X-Nexo-Engine`: `pocket` | `supertonic`.
-- `X-Nexo-Format`: `pktv` (Pocket) | `supertonic_voice_bin` (Supertonic).
-- `X-Nexo-Filename`: nombre sugerido.
-
-Destino en Nexo:
-- **Pocket**: `<dir modelo MediaPipe>/voices/<voice_id>.bin` (contenido `PKTV`).
-- **Supertonic**: archivo de estilo propio de la voz (`<id>.bin`), cargado por `SherpaSupertonicEngine` como `voiceStyle` con `sid=0`.
-
-### Otros
-
-- `GET /health` → `{ "ok": true, "engines": {...}, "modelos": {...} }` (sin auth).
-- Errores: `400` (validación/consentimiento), `401` (API key), `404` (job), `409` (resultado aún no listo), `413` (WAV demasiado grande), `503` (engine no disponible en el servidor).
-
----
-
-## 4. Estado de implementación
-
-### Fase 1 — Backend (en curso)
-- [x] Definición del flujo y contrato (este documento).
-- [x] Estructura `servidor_voces/`: `app.py` (FastAPI + cola + TTL + validación WAV + API key), `engines/pocket.py`, `engines/supertonic.py`.
-- [x] Convertidor `safetensors_to_pktv.py` (formato `PKTV` bf16).
-- [x] Convertidor `supertonic_style_to_voice_bin.py` (JSON → `voice.bin` de una voz).
-- [x] `Dockerfile` para HF Space + `requirements.txt` + `.dockerignore` + `README.md` + script de descarga de modelo Supertonic.
-- [ ] Desplegar el Space real, configurar `HF_TOKEN`/`NEXO_API_KEY` y probar un clon real de Pocket con un WAV limpio.
-- [ ] Probar un clon real de Supertonic en CPU del Space y ajustar iteraciones/tiempos.
+### Fase 1 — Documentación y retirada de servicios
+- [x] Plan local definido (este documento).
+- [x] `servidor_voces/` retirado del repo y toda referencia a backend/API/servicios eliminada de los planes y pruebas.
 
 ### Fase 2 — Nexo Android: motor Pocket MediaPipe
-- [ ] Añadir `com.google.mediapipe:tasks-audio:1.2.0` a `Android/src/app/build.gradle.kts` (y versión en catálogo si aplica).
-- [ ] Nuevo `TtsModelType.MEDIAPIPE_POCKET` y `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, commit `00c866f...` o el fijado) + importación de carpeta.
-- [ ] `MediaPipePocketEngine`: hilo dedicado, crear `TextToSpeech`, `synthesizeStream`, `cancel()`, `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; `listVoices()` no basta → lista de voces propia.
-- [ ] Integrar en `TtsManager`/`TtsVoiceRef`/`TtsSettingsStore`/`TtsModelDownloadDialog`/UI de modelos (crédito Kyutai visible).
-- [ ] Probar en Motorola/Xiaomi: `lola` + `voices/clon.bin` lateral, latencia/RTF y memoria.
+- [ ] Añadir `com.google.mediapipe:tasks-audio:1.2.0` a `Android/src/app/build.gradle.kts`.
+- [ ] Nuevo `TtsModelType.MEDIAPIPE_POCKET` y soporte en `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, commit fijado) + importación de carpeta; `looksLike`/`missing` propios.
+- [ ] `MediaPipePocketEngine`: hilo dedicado, crear `TextToSpeech`, `synthesizeStream`, `cancel()`, `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; lista de voces propia (no depender de `listVoices()`).
+- [ ] Integrar en `TtsManager`/`TtsVoiceRef`/`TtsSettingsStore`/`TtsModelDownloadDialog`/UI de modelos; crédito CC-BY-4.0 a Kyutai visible.
+- [ ] Probar en Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria.
 
 ### Fase 3 — Nexo Android: Supertonic con estilos propios
 - [ ] Extender `SherpaSupertonicEngine`/`SupertonicModelFiles` para aceptar `voiceStyle` propio por voz (`sid=0`) sin copiar los ~400 MB de ONNX.
-- [ ] Almacén de voces Supertonic clonadas en `files/tts/voices/supertonic/<id>.bin` + referencia en `TtsVoiceRef`/biblioteca.
-- [ ] Probar `style JSON → voice.bin` en el móvil.
+- [ ] Importar JSON de estilo → convertir a `voice.bin` (lógica pura, testeable) o importar `voice.bin` directo; guardar en `files/tts/voices/supertonic/<id>.bin`.
+- [ ] Ampliar `TtsVoiceRef`/`TtsManager` para referencias `supertonic_file:<id>` (o similar) manteniendo compatibilidad con `supertonic:N@lang`.
+- [ ] Probar una voz importada en la mini app y en un personaje.
 
 ### Fase 4 — Nexo Android: pantalla «Crear voz» + biblioteca + «Probar»
-- [ ] Selector de motor destino y origen (grabar / importar WAV / voces integradas); mantener Pocket Sherpa como hoy.
-- [ ] Cliente HTTP del backend (subida multipart, polling, timeout/cold start, reintento), consentimiento/privacidad y estados de progreso.
-- [ ] Guardar resultado en el destino correcto (`voices/*.bin` Pocket; estilo Supertonic) y registrar en la biblioteca de voces (nombre, etiqueta motor, duración, borrar, Probar).
-- [ ] Asignación a personaje y voz predeterminada; funcionamiento offline.
-- [ ] Catálogo de voces españolas preconvertidas (Pocket) como importación instantánea sin servidor.
+- [ ] Selector de motor destino y origen local (Pocket Sherpa = flujo actual; MediaPipe = importar `.bin`/catálogo; Supertonic = importar JSON/voice.bin).
+- [ ] Guardar en el destino correcto (`voices/*.bin` Pocket; estilo Supertonic) y registrar en la biblioteca de voces (nombre, etiqueta motor, duración, borrar, Probar).
+- [ ] Asignación a personaje y voz predeterminada; funcionamiento 100 % offline.
+- [ ] Catálogo de voces públicas españolas preconvertidas (Pocket `PKTV`) como archivos empaquetados/importables sin red (decidir si van como assets pequeños o se dejan para importar desde almacenamiento).
 
 ### Fase 5 — Pruebas y cierre
-- [ ] Pruebas de UI en dispositivo Motorola (Android 11) y Xiaomi: crear voz desde WAV, importar integrada, probar, asignar a personaje, llamada.
-- [ ] Pruebas de fallo: sin red, servidor dormido, WAV inválido/demasiado largo, sin consentimiento, job caducado.
+- [ ] Pruebas en dispositivo Motorola (Android 11) y Xiaomi: importar/crear voz, probar, asignar a personaje, llamada.
+- [ ] Pruebas de fallo: archivo inválido, voz duplicada/nombre repetido, `.bin` corrupto, JSON de v2 rechazado, borrar voz en uso, sin espacio.
 - [ ] Actualizar `CAMBIOS.md` y `PLAN_PRUEBAS.md` con resultados reales al cerrar cada fase.
 
 ---
 
-## 5. Notas para retomar sin perder el hilo
+## 4. Notas para retomar sin perder el hilo
 
 - **No tocar** `analisis/PRUEBAS.md` ni submódulos.
-- El flujo de **Pocket Sherpa** actual no se modifica; el nuevo selector solo añade Pocket MediaPipe y Supertonic.
+- **Sin servicios externos** en esta etapa: nada de backend, API, tokens, Oracle, HF Spaces, Colab ni Cloudflare en el código de la app.
+- El flujo de **Pocket Sherpa** actual no se modifica; el selector solo añade Pocket MediaPipe y Supertonic.
 - El **`.litertlm` de Pocket MediaPipe es read-only**; las voces son archivos laterales `voices/<id>.bin` (`PKTV`).
-- El **encoder de Supertonic** corre en el servidor en CPU (Rust); si tarda demasiado, ajustar `SUPERTONIC_CLONE_ARGS` (p. ej. `--iters 60 --voice-quality 5`) o pasar a GPU/ZeroGPU más adelante.
+- Los convertidores de formato (`safetensors → PKTV` y `JSON → voice.bin`) ya no están en el repo: si se necesitan para preparar voces fuera de la app, se pueden recrear; dentro de la app solo hace falta la conversión JSON → `voice.bin` y la importación de `.bin`.
 - Mantener todo en **español** (código nuevo, comentarios, docs y commits).
 - Registrar cada cambio de código/docs arriba en [`CAMBIOS.md`](CAMBIOS.md) con fechas y rutas exactas.

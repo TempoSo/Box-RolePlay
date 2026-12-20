@@ -25,20 +25,20 @@ APK release arm64 `543.428.181 B` (MD5 `c4c75d029e2504938a953c570a4cd253`, sin `
 
 ---
 
-## 🚧 Pendiente — Creación de voces con servidor (PocketTTS MediaPipe + Supertonic 3)
+## 🚧 Pendiente — Creación de voces 100 % local (PocketTTS MediaPipe + Supertonic 3)
 
-> Plan y contrato completos en [`PLAN_VOCES_CLONADAS.md`](PLAN_VOCES_CLONADAS.md). Código del backend en `servidor_voces/`.
+> Plan completo en [`PLAN_VOCES_CLONADAS.md`](PLAN_VOCES_CLONADAS.md). **Sin servidor ni conexiones externas** en esta etapa.
 
-- [ ] **Backend desplegado**: Space Docker (HF) arranca, `GET /health` responde con `pocket` y `supertonic` disponibles, y acepta `POST /v1/voices` con `X-API-Key`.
-- [ ] **Pocket real (servidor)**: subir un WAV limpio en español → `done` → descargar `PKTV`; colocarlo en `voices/<id>.bin` junto a `pocket_tts_es_int8.litertlm` y sintetizar con `voiceId=<id>` en MediaPipe (sin tocar el `.litertlm`). Comparar voiceId lateral con `lola`.
-- [ ] **Pocket importación integrada**: copiar una voz pública española preconvertida (p. ej. `anna`, `azelma`, `mary`) a `voices/<id>.bin` y que aparezca en la biblioteca de Nexo, se pueda «Probar» y asignar a un personaje.
-- [ ] **Supertonic real (servidor)**: clonar una muestra en español con frase guía; medir tiempo con `--iters 60 --voice-quality 5`; descargar `voice.bin` (51.760 B) y comprobar dims `(1,50,256,1,8,16)`.
-- [ ] **Supertonic en Nexo**: el estilo propio se carga con `sid=0` sin duplicar los ONNX; probar voz clonada en la mini app y en un personaje, cambiar entre preset y clonada.
-- [ ] **Selector «Crear voz»**: Pocket Sherpa conserva el flujo actual (WAV local); Pocket MediaPipe y Supertonic muestran grabar/importar WAV/importar voz integrada, consentimiento y estados de progreso; nada de abrir navegador ni Colab.
-- [ ] **Biblioteca y «Probar»**: la voz creada queda guardada con nombre editable, motor, duración; se puede reproducir una frase de prueba, borrar con confirmación y asignar como voz de personaje/predeterminada; funciona sin conexión tras descargarla.
-- [ ] **Voces integradas sin servidor**: catálogo de voces públicas (Pocket `PKTV` españolas; Supertonic JSON/voice.bin) importable al instante.
-- [ ] **Fallos y privacidad**: servidor dormido/cold start (mensaje y reintento), sin red, WAV inválido o >30 s, sin consentimiento (no se envía), job caducado (404), error del motor; el WAV no queda guardado en el servidor y el aviso de privacidad es visible antes de subir.
-- [ ] **Motor Pocket MediaPipe estable**: llamada/lectura con `lola` y con una voz lateral clonada; medir RTF y memoria en Motorola (Android 11) y Xiaomi; comprobar crédito CC-BY-4.0 a Kyutai visible.
+- [ ] **Pocket Sherpa intacto**: en Voice Studio, grabar/importar WAV y clonar como hasta ahora; sigue siendo el clonado local desde WAV.
+- [ ] **Pocket MediaPipe · importar voz**: copiar un `PKTV .bin` válido a `.../pocket_tts_es_int8.litertlm/voices/<id>.bin` desde el selector de Nexo; aparece en la biblioteca de voces y se puede «Probar».
+- [ ] **Pocket MediaPipe · voz integrada**: elegir una voz del catálogo empaquetado/importado y usarla junto a `lola`; comprobar que el `.litertlm` base no cambia.
+- [ ] **Pocket MediaPipe · asignación**: asignar la voz lateral a un personaje y a la voz predeterminada; llamada y lectura con `voiceId=<id>` y `locale=es-ES`.
+- [ ] **Pocket MediaPipe · errores**: `.bin` corrupto, nombre repetido, archivo que no es `PKTV`, borrar voz en uso; mensajes claros sin crash.
+- [ ] **Supertonic · importar estilo**: importar un JSON de estilo v3 (`style_ttl` [1,50,256] + `style_dp` [1,8,16]) o un `voice.bin` de una voz; se convierte/guarda como estilo propio (51.760 B si es JSON) sin duplicar los ONNX.
+- [ ] **Supertonic · usar estilo propio**: el motor carga `voiceStyle` propio con `sid=0`; probar en la mini app y en un personaje, y alternar con un preset sin recargar mal el motor.
+- [ ] **Supertonic · rechazo v2**: un JSON de Supertonic 2 (otras dimensiones/espacio) se rechaza con aviso, no se guarda como voz válida.
+- [ ] **Biblioteca y «Probar»**: cada voz (Pocket Sherpa/MediaPipe/Supertonic) muestra nombre editable, etiqueta de motor y botón «Probar» con frase de prueba; borrar con confirmación; persistencia tras reiniciar la app y funcionamiento sin conexión.
+- [ ] **Motor Pocket MediaPipe estable**: llamada/lectura con `lola` y con una voz lateral; medir RTF y memoria en Motorola (Android 11) y Xiaomi; crédito CC-BY-4.0 a Kyutai visible.
 
 ---
 
