@@ -300,7 +300,8 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     VoiceOptionList(
                         options =
                             options.map {
-                                it.id to (it.label + if (it.lateral) " · lateral" else " · integrada")
+                                TtsVoiceRef.mediapipe(it.id) to
+                                    (it.label + if (it.lateral) " · lateral" else " · integrada")
                             },
                         selected = TtsVoiceRef.mediapipe(selectedId),
                         onSelect = { ref ->
@@ -398,7 +399,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (!isKokoro && !isSupertonic) {
+                if (!isKokoro && !isSupertonic && !isMediaPipe) {
                     Text("Pasos de Pocket: $steps", style = MaterialTheme.typography.bodyMedium)
                     Slider(
                         value = steps.toFloat(),
@@ -488,7 +489,10 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         TtsManager.currentCharacterId = ""
                         TtsManager.speak(context, "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"")
                     },
-                    enabled = libOk && active?.complete == true && (isKokoro || isSupertonic || voices.isNotEmpty()),
+                    enabled =
+                        (if (isMediaPipe) MediaPipePocketEngine.isLibraryAvailable() else libOk) &&
+                            active?.complete == true &&
+                            (isKokoro || isSupertonic || isMediaPipe || voices.isNotEmpty()),
                 ) { Text("Probar voz") }
             }
 }
@@ -739,7 +743,11 @@ fun CharacterVoiceRow(characterId: String) {
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         VoiceOptionList(
-                            options = options.map { it.id to (it.label + if (it.lateral) " · lateral" else " · integrada") },
+                            options =
+                                options.map {
+                                    TtsVoiceRef.mediapipe(it.id) to
+                                        (it.label + if (it.lateral) " · lateral" else " · integrada")
+                                },
                             selected = current?.takeIf { TtsVoiceRef.isMediaPipe(it) },
                             onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
                             onPreview = { ref ->

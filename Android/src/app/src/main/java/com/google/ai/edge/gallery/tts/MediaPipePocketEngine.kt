@@ -7,27 +7,36 @@ import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech
 import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeechOptions
 import com.google.mediapipe.tasks.core.BaseOptions
 import java.io.File
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Motor de voz PocketTTS sobre MediaPipe Tasks Audio + LiteRT (`pocket_tts_es_int8.litertlm`).
  *
  * A diferencia de Pocket Sherpa, no recibe un WAV de referencia: sintetiza con una voz incluida
  * en el `.litertlm` (`lola`, `alba`) o con una voz lateral `voices/<id>.bin` (PKTV) situada junto
- * al modelo. La selección de voz/locale va en [SynthesisOptions]; el motor se crea una sola vez
- * en el hilo dedicado de TtsManager (MediaPipe no es reentrante).
+ * al modelo. La selección de voz/locale va en [SynthesisOptions].
+ *
+ * Se usa `synthesize()` (una pasada por trozo) en vez de `synthesizeStream()`: con la versión
+ * 1.2.0 del AAR, `synthesizeStream()` entraba en un bucle nativo que recargaba el modelo en cada
+ * lectura y hacía crecer la memoria hasta provocar LOW_MEMORY. Cada trozo ya es una frase completa
+ * del `SpeechStreamer`.
  */
 class MediaPipePocketEngine(
   private val context: Context,
   private val modelPath: File,
   private val defaultVoiceId: String = "lola",
   private val defaultLocale: String = "es-ES",
+  private val speakingRate: Float = 1f,
   private val threads: Int = 2,
 ) {
   private var tts: TextToSpeech? = null
   var sampleRate: Int = 24_000
     private set
+
+  /** Un hilo auxiliar por síntesis para poder cortar con `cancel()` si el nativo se atasca. */
+  private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-mediapipe-tts").apply { isDaemon = true } }
 
   companion object {
     fun isLibraryAvailable(): Boolean =
@@ -35,6 +44,9 @@ class MediaPipePocketEngine(
         Class.forName("com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech")
         true
       }.getOrDefault(false)
+
+    /** Tope de una frase: si el motor no responde, se cancela y se libera en vez de colgar la app. */
+    private const val SYNTH_TIMEOUT_MS = 45_000L
   }
 
   @Synchronized
@@ -51,7 +63,7 @@ class MediaPipePocketEngine(
         baseOptions = base,
         defaultVoiceId = defaultVoiceId,
         defaultLocale = defaultLocale,
-        speakingRate = 1f,
+        speakingRate = speakingRate.coerceIn(0.5f, 2f),
         targetBucket = 0,
         cacheDirectory = cache.absolutePath,
       )
@@ -60,12 +72,15 @@ class MediaPipePocketEngine(
     val rate =
       runCatching { engine.listVoices().firstOrNull { it.sampleRateHz > 0 }?.sampleRateHz }.getOrNull()
     if (rate != null && rate > 0) sampleRate = rate
-    Log.i("AGLTts", "Pocket MediaPipe cargado: sr=$sampleRate, voz=$defaultVoiceId, locale=$defaultLocale")
+    Log.i(
+      "AGLTts",
+      "Pocket MediaPipe cargado: sr=$sampleRate, voz=$defaultVoiceId, locale=$defaultLocale, ritmo=$speakingRate",
+    )
   }
 
   /**
-   * Sintetiza [text] con [voiceId] y [locale]. [onSamples] recibe muestras PCM float y devuelve
-   * false para cancelar. Bloquea hasta terminar.
+   * Sintetiza [text] con [voiceId] y [locale]. [onSamples] recibe las muestras PCM float y devuelve
+   * false para descartar el resto. Bloquea hasta terminar o hasta el timeout de seguridad.
    */
   fun generate(
     text: String,
@@ -75,20 +90,32 @@ class MediaPipePocketEngine(
     onSamples: (FloatArray) -> Boolean,
   ) {
     val engine = tts ?: error("El motor de voz no está cargado")
-    val options = SynthesisOptions(voiceId = voiceId.ifBlank { defaultVoiceId }, locale = locale.ifBlank { defaultLocale })
-    runCatching {
-      runBlocking {
-        engine.synthesizeStream(text, options).collect { chunk ->
-          val samples = chunk.samples
-          if (chunk.sampleRateHz > 0) sampleRate = chunk.sampleRateHz
-          if (samples.isNotEmpty() && !onSamples(samples)) {
-            throw CancellationException("Lectura cancelada")
-          }
+    val options =
+      SynthesisOptions(
+        voiceId = voiceId.ifBlank { defaultVoiceId },
+        locale = locale.ifBlank { defaultLocale },
+      )
+    val future =
+      worker.submit<Pair<FloatArray, Int>> {
+        try {
+          val result = engine.synthesize(text, options)
+          result.samples to result.sampleRateHz
+        } catch (e: Throwable) {
+          // Si el motor nativo quedó en mal estado, se marca para recargarlo en el próximo turno.
+          error("Pocket MediaPipe falló al sintetizar: ${e.message ?: e.javaClass.simpleName}")
         }
       }
-    }.onFailure { e ->
-      if (e !is CancellationException) throw e
-    }
+    val result =
+      try {
+        future.get(SYNTH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      } catch (e: TimeoutException) {
+        runCatching { future.cancel(true) }
+        runCatching { engine.cancel() }
+        error("Pocket MediaPipe tardó demasiado en sintetizar y se canceló.")
+      }
+    val (samples, rate) = result
+    if (rate > 0) sampleRate = rate
+    if (samples.isNotEmpty()) onSamples(samples)
   }
 
   @Synchronized
@@ -97,5 +124,6 @@ class MediaPipePocketEngine(
     tts = null
     runCatching { engine.cancel() }
     runCatching { engine.close() }
+    worker.shutdownNow()
   }
 }

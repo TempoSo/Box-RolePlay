@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Pocket MediaPipe: corregida selección de voz y síntesis con `synthesize()` (sin fuga de memoria)
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el Xiaomi, al elegir Pocket MediaPipe y pulsar «Probar voz», la app no reproducía nada y la memoria nativa crecía hasta ~8,5 GB (`LOW_MEMORY`). El log `box-log-20261220-210923.txt` muestra que `TextToSpeech.synthesizeStream()` de MediaPipe 1.2.0 entraba en un bucle nativo que recargaba el `.litertlm` en cada lectura («Section not found: GenericBinaryData» repetido), y el hilo de TTS quedaba bloqueado, encolando las siguientes pruebas. Además las opciones de voz MediaPipe se pasaban como id suelto (`lola`) en vez de `mediapipe:<id>`, así que el radio nunca coincidía y `mediapipeId()` devolvía null → siempre lola.
+- **Qué**:
+  - **Síntesis** (`MediaPipePocketEngine.kt`, `TtsManager.kt`): se usa `TextToSpeech.synthesize()` por trozo (ya son frases completas) en un hilo auxiliar con timeout de 45 s y `cancel()` en caso de atasco; `speakingRate` se pasa en `TextToSpeechOptions` y la clave de motor incluye la velocidad para recargar al cambiarla.
+  - **Selección de voces** (`TtsSettingsDialog.kt`): las opciones MediaPipe usan referencias `TtsVoiceRef.mediapipe(id)` (antes `lola`), tanto en ajustes como en la voz del personaje; «Probar voz» se habilita para MediaPipe aunque no haya voces WAV guardadas y el slider de pasos se oculta en MediaPipe.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketEngine.kt`, `.../tts/TtsManager.kt`, `.../ui/roleplay/TtsSettingsDialog.kt`, `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: evitar el bucle/fuga de memoria de `synthesizeStream()` en Android y que la voz elegida y el botón «Probar voz» funcionen como en los demás motores.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 549 pruebas, 0 fallos**) y APK release arm64 generado. Pendiente confirmar la síntesis real de MediaPipe en el Xiaomi con el modelo descargado.
+
 ### 2026-12-20 — Voces locales: motor Pocket MediaPipe y clonador/importador de estilos Supertonic en Voice Studio
 
 - **Rama**: `desarrollo`.

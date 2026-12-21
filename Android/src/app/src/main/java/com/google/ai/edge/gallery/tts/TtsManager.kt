@@ -523,7 +523,7 @@ object TtsManager {
       Ready(eng.sampleRate) { chunk, _, cb -> eng.generate(chunk, sid, speed, cb) }
     } else if (inputs.type == TtsModelType.MEDIAPIPE) {
       val model = inputs.mediaPipeModel!!
-      val key = "mediapipe|${model.absolutePath}|t$engineThreads"
+      val key = "mediapipe|${model.absolutePath}|$speed|t$engineThreads"
       val existing = mediaPipeEngine
       val eng: MediaPipePocketEngine =
         if (existing != null && engineKey == key) existing
@@ -533,7 +533,7 @@ object TtsManager {
           kokoroEngine?.release(); kokoroEngine = null
           supertonicEngine?.release(); supertonicEngine = null
           existing?.release()
-          MediaPipePocketEngine(app, model, threads = engineThreads).also {
+          MediaPipePocketEngine(app, model, speakingRate = speed, threads = engineThreads).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Pocket MediaPipe cargado en ${System.currentTimeMillis() - t0} ms")
