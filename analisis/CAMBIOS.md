@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Pocket MediaPipe: MediaPipe 1.5.0 y voces integradas según el idioma del `.litertlm`
+
+- **Rama**: `desarrollo`.
+- **Contexto**: `tasks-audio:1.2.0` seguía entrando en bucle al sintetizar (recargando el modelo y fugando memoria hasta `LOW_MEMORY`, incluso con `synthesize()`), y la lista de voces estaba fija a `lola`/`alba` aunque el `.litertlm` fuera de otro idioma. La documentación oficial de `litert-community/pocket-tts` pide `tasks-audio:latest.release` (1.5.0) y publica la tabla de voces por bundle.
+- **Qué**:
+  - **Dependencia** (`build.gradle.kts`): `com.google.mediapipe:tasks-audio` 1.2.0 → **1.5.0** (solo .so arm64 de 8,4 MB; API compatible).
+  - **Voces por idioma** (`MediaPipePocketModelFiles.kt`): `languageOf()` detecta `pocket_tts_<lang>_int8.litertlm`; tabla oficial: inglés (alba, marius, javert, jean, fantine, cosette, eponine, azelma), español (lola, alba), francés (estelle, alba), alemán (juergen, alba), portugués (rafael, alba), italiano (giovanni, alba), neerlandés (daan, alba); `pocket_tts_int8.litertlm` (multilingüe) muestra las 14 voces. `defaultVoice()` elige la voz por defecto del idioma y las voces laterales heredan el locale del modelo.
+  - **Resolución** (`TtsManager.kt`): si la voz pedida no existe en el bundle activo (p. ej. `lola` en el de inglés) se usa la voz por defecto de ese modelo con su locale real; ya no se fuerza `es-ES`.
+  - **UI** (`TtsSettingsDialog.kt`, `TtsAppScreen.kt`): listas de MediaPipe muestran solo las voces del modelo activo, selección con la voz por defecto correcta y frases de prueba en el idioma del bundle (inglés/francés/portugués/alemán/italiano/neerlandés/español).
+  - **Pruebas** (`VoiceImportTest`): bundles de inglés, multilingüe y francés, voz por defecto y locale de voces laterales.
+- **Archivos**: `Android/src/app/build.gradle.kts`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketModelFiles.kt`, `.../tts/TtsManager.kt`, `.../ui/roleplay/TtsSettingsDialog.kt`, `.../ui/apps/TtsAppScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceImportTest.kt`, `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: cada `.litertlm` trae sus propias voces y el bundle de 1.5.0 es el recomendado por el modelo; se elimina el bucle/heat de memoria de 1.2.0 y la lista de voces deja de ser siempre la española.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 550 pruebas, 0 fallos**) y APK release arm64 generado. Pendiente confirmar en el Xiaomi la síntesis con 1.5.0.
+
 ### 2026-12-20 — Pocket MediaPipe: corregida selección de voz y síntesis con `synthesize()` (sin fuga de memoria)
 
 - **Rama**: `desarrollo`.

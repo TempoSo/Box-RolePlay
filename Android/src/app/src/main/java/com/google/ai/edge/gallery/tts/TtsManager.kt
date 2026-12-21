@@ -246,18 +246,23 @@ object TtsManager {
           toast(app, "El modelo Pocket MediaPipe está incompleto (falta el .litertlm).")
           return null
         }
-        val id =
+        val requested =
           candidates.firstOrNull { TtsVoiceRef.isMediaPipe(it) }?.let { TtsVoiceRef.mediapipeId(it) }
             ?: settings.mediaPipeVoice()
-        val ref = TtsVoiceRef.mediapipe(id)
+        // Un mismo id puede no existir en todos los bundles (p. ej. lola no está en el de inglés):
+        // si no está en este modelo se usa la voz por defecto de su idioma.
+        val voice =
+          MediaPipePocketModelFiles.find(active.dir, requested)
+            ?: MediaPipePocketModelFiles.defaultVoice(active.dir)
+        val ref = TtsVoiceRef.mediapipe(voice.id)
         return Inputs(
           TtsModelType.MEDIAPIPE,
           ref,
           null,
           null,
           mediaPipeModel = model,
-          mediaPipeVoice = id,
-          mediaPipeLocale = "es-ES",
+          mediaPipeVoice = voice.id,
+          mediaPipeLocale = voice.locale,
         )
       }
       else -> {

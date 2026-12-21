@@ -295,17 +295,27 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                 } else if (isMediaPipe && active != null) {
                     Text("Voz", style = MaterialTheme.typography.titleSmall)
                     val options = MediaPipePocketModelFiles.voices(active.dir)
+                    val defaultVoice = MediaPipePocketModelFiles.defaultVoice(active.dir)
                     val currentRef = store.defaultVoicePath()?.takeIf { TtsVoiceRef.isMediaPipe(it) }
-                    val selectedId = TtsVoiceRef.mediapipeId(currentRef) ?: mediaPipeVoice
+                    val requestedId = TtsVoiceRef.mediapipeId(currentRef) ?: mediaPipeVoice
+                    val selectedId =
+                        options.firstOrNull { it.id.equals(requestedId, ignoreCase = true) }?.id
+                            ?: defaultVoice.id
+                    val sample =
+                        when {
+                            defaultVoice.locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
+                            defaultVoice.locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
+                            defaultVoice.locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
+                            defaultVoice.locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
+                            defaultVoice.locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
+                            defaultVoice.locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
+                            else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+                        }
                     VoiceOptionList(
-                        options =
-                            options.map {
-                                TtsVoiceRef.mediapipe(it.id) to
-                                    (it.label + if (it.lateral) " · lateral" else " · integrada")
-                            },
+                        options = options.map { TtsVoiceRef.mediapipe(it.id) to it.label },
                         selected = TtsVoiceRef.mediapipe(selectedId),
                         onSelect = { ref ->
-                            val id = TtsVoiceRef.mediapipeId(ref) ?: MediaPipePocketModelFiles.DEFAULT_VOICE
+                            val id = TtsVoiceRef.mediapipeId(ref) ?: defaultVoice.id
                             store.setMediaPipeVoice(id)
                             mediaPipeVoice = id
                             store.setDefaultVoicePath(ref)
@@ -313,11 +323,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         },
                         onPreview = { ref ->
                             TtsManager.currentCharacterId = ""
-                            TtsManager.speakAs(
-                                context,
-                                "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"",
-                                ref,
-                            )
+                            TtsManager.speakAs(context, sample, ref)
                         },
                     )
                     Text(
@@ -737,26 +743,29 @@ fun CharacterVoiceRow(characterId: String) {
             )
         } else if (activeModel?.type == TtsModelType.MEDIAPIPE) {
             val options = MediaPipePocketModelFiles.voices(activeModel.dir)
+            val defaultVoice = MediaPipePocketModelFiles.defaultVoice(activeModel.dir)
+            val sample =
+                when {
+                    defaultVoice.locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
+                    defaultVoice.locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
+                    defaultVoice.locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
+                    defaultVoice.locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
+                    defaultVoice.locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
+                    defaultVoice.locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
+                    else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+                }
             AlertDialog(
                 onDismissRequest = { showVoices = false; refresh++ },
                 title = { Text("Voz del personaje") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         VoiceOptionList(
-                            options =
-                                options.map {
-                                    TtsVoiceRef.mediapipe(it.id) to
-                                        (it.label + if (it.lateral) " · lateral" else " · integrada")
-                                },
+                            options = options.map { TtsVoiceRef.mediapipe(it.id) to it.label },
                             selected = current?.takeIf { TtsVoiceRef.isMediaPipe(it) },
                             onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
                             onPreview = { ref ->
                                 TtsManager.currentCharacterId = ""
-                                TtsManager.speakAs(
-                                    context,
-                                    "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"",
-                                    ref,
-                                )
+                                TtsManager.speakAs(context, sample, ref)
                             },
                         )
                     }

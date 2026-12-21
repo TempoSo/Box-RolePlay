@@ -107,8 +107,9 @@ dependencies {
   // Voice Studio: reducción de ruido opcional para muestras de Pocket TTS. Es una librería nativa
   // pequeña (frames de 10 ms a 48 kHz) y solo se usa al preparar una voz, no en la generación.
   implementation("cn.enaium.rnnoise:rnnoise-kmp:1.0.2-fixed.0.2.0")
-  // PocketTTS vía MediaPipe + LiteRT (voces laterales PKTV). El AAR trae el .so arm64 (~20 MB).
-  implementation("com.google.mediapipe:tasks-audio:1.2.0")
+  // PocketTTS vía MediaPipe + LiteRT (voces laterales PKTV). 1.5.0 corrige el bucle/memoria de
+  // versiones anteriores y trae solo el .so arm64 (8,4 MB).
+  implementation("com.google.mediapipe:tasks-audio:1.5.0")
   implementation(libs.commonmark)
   implementation(libs.richtext)
   implementation(libs.tflite)

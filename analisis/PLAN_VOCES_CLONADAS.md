@@ -71,7 +71,7 @@ No hay subida de audio, ni API, ni tokens, ni esperas de servidor.
 - [x] `servidor_voces/` retirado del repo y toda referencia a backend/API/servicios eliminada de los planes y pruebas.
 
 ### Fase 2 — Nexo Android: motor Pocket MediaPipe
-- [x] Añadir `com.google.mediapipe:tasks-audio:1.2.0` a `Android/src/app/build.gradle.kts`.
+- [x] Añadir `com.google.mediapipe:tasks-audio:1.5.0` a `Android/src/app/build.gradle.kts` (1.2.0 entraba en bucle al sintetizar y fugaba memoria).
 - [x] Nuevo `TtsModelType.MEDIAPIPE` y soporte en `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, preset «Pocket MediaPipe») + importación de carpeta `.litertlm`; `MediaPipePocketModelFiles` con `looksLike`/`missing` propios.
 - [x] `MediaPipePocketEngine`: `TextToSpeech`, `synthesize()` por trozo en hilo auxiliar con timeout/cancelación (se descartó `synthesizeStream()`: en el AAR 1.2.0 recargaba el modelo en bucle y fugaba memoria), `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; lista propia (`MediaPipePocketModelFiles.voices`) sin depender de `listVoices()`.
 - [x] Integrar en `TtsManager`/`TtsVoiceRef` (`mediapipe:<id>`)/`TtsSettingsStore` (`mediaPipeVoice`)/`TtsModelDownloadDialog`/UI de modelos y voces; crédito CC-BY-4.0 a Kyutai visible en ajustes.

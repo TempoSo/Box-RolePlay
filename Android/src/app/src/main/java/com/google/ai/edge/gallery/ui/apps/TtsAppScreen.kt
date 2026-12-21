@@ -148,9 +148,17 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                         custom ?: "Voz ${store.supertonicDefaultSid()} · $langName"
                                     }
                                     TtsModelType.MEDIAPIPE -> {
+                                        val modelDir = active?.dir
+                                        val voiceDirVoices =
+                                            modelDir?.let { MediaPipePocketModelFiles.voices(it) }.orEmpty()
+                                        val defaultId =
+                                            modelDir?.let { MediaPipePocketModelFiles.defaultVoice(it).id } ?: "lola"
                                         val def = store.defaultVoicePath()
-                                        val id = TtsVoiceRef.mediapipeId(def) ?: store.mediaPipeVoice()
-                                        MediaPipePocketModelFiles.builtIn().firstOrNull { it.id == id }?.label
+                                        val requested = TtsVoiceRef.mediapipeId(def) ?: store.mediaPipeVoice()
+                                        val id =
+                                            voiceDirVoices.firstOrNull { it.id.equals(requested, ignoreCase = true) }?.id
+                                                ?: defaultId
+                                        voiceDirVoices.firstOrNull { it.id == id }?.label
                                             ?: voiceStore.all().firstOrNull { it.ref == TtsVoiceRef.mediapipe(id) }?.name
                                             ?: id
                                     }

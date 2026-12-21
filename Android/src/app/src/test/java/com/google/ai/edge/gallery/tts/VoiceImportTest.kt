@@ -43,6 +43,37 @@ class VoiceImportTest {
         }
     }
 
+    @Test fun cadaIdiomaMuestraSusVocesYNoSoloLasDeEspanol() {
+        val dir = File.createTempFile("nexo_mp_lang", "").let { f -> f.delete(); File(f.parentFile, "mp_${System.nanoTime()}").apply { mkdirs() } }
+        try {
+            File(dir, "pocket_tts_en_int8.litertlm").writeBytes(ByteArray(4))
+            val en = MediaPipePocketModelFiles.voices(dir)
+            assertEquals("alba", MediaPipePocketModelFiles.defaultVoice(dir).id)
+            assertTrue(en.any { it.id == "marius" && it.locale == "en-US" })
+            assertTrue(en.any { it.id == "alba" && it.locale == "en-US" })
+            assertFalse(en.any { it.id == "lola" })
+            assertEquals(8, en.count { it.builtIn })
+
+            dir.listFiles()!!.forEach { it.delete() }
+            File(dir, "pocket_tts_int8.litertlm").writeBytes(ByteArray(4))
+            val multi = MediaPipePocketModelFiles.voices(dir)
+            assertTrue(multi.any { it.id == "lola" && it.locale == "es-ES" })
+            assertTrue(multi.any { it.id == "estelle" && it.locale == "fr-FR" })
+            assertTrue(multi.any { it.id == "marius" })
+
+            dir.listFiles()!!.forEach { it.delete() }
+            File(dir, "pocket_tts_fr_int8.litertlm").writeBytes(ByteArray(4))
+            val fr = MediaPipePocketModelFiles.voices(dir)
+            assertEquals("estelle", MediaPipePocketModelFiles.defaultVoice(dir).id)
+            assertTrue(fr.any { it.id == "alba" && it.locale == "fr-FR" })
+            // Una voz lateral hereda el idioma del modelo (no siempre es-ES).
+            val id = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "ma_voz")
+            assertEquals("fr-FR", MediaPipePocketModelFiles.find(dir, id)?.locale)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun referenciaMediaPipeRoundTrip() {
         val ref = TtsVoiceRef.mediapipe("mi_voz")
         assertEquals("mi_voz", TtsVoiceRef.mediapipeId(ref))
