@@ -134,6 +134,16 @@ object LlmChatModelHelper : LlmModelHelper {
       Thread(r, "litert-cleanup").apply { isDaemon = true }
     }
 
+  /**
+   * Cancelación nativa fuera del hilo principal y en serie: `cancelProcess()` puede bloquear
+   * mientras el motor recrea o cierra una conversación; en modo llamada se invoca desde el
+   * barge-in (hilo principal) y bloqueaba la interfaz hasta producir un ANR.
+   */
+  private val cancelExecutor =
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+      Thread(r, "litert-cancel").apply { isDaemon = true }
+    }
+
   private fun gateFor(name: String): Any = modelGates.getOrPut(name) { Any() }
 
   /**
@@ -554,8 +564,20 @@ object LlmChatModelHelper : LlmModelHelper {
     // I-6: la conversación que se cancela queda inservible; el siguiente envío debe recrearla.
     cancelledTurns.add(model.name)
     Log.i(TAG, "Cancelación manual de '${model.name}': se recreará la conversación al reenviar")
-    val instance = model.instance as? LlmModelInstance ?: return
-    instance.conversation.cancelProcess()
+    if (model.instance !is LlmModelInstance) return
+    val target = pendingGenerations[model.name] ?: return
+    cancelExecutor.execute {
+      // Solo se cancela si sigue siendo exactamente el mismo turno: si ya terminó o se reemplazó
+      // por un envío nuevo, una cancelación tardía no debe cortar la respuesta nueva.
+      if (pendingGenerations[model.name] === target) {
+        synchronized(gateFor(model.name)) {
+          if (pendingGenerations[model.name] === target) {
+            val instance = model.instance as? LlmModelInstance
+            if (instance != null) runCatching { instance.conversation.cancelProcess() }
+          }
+        }
+      }
+    }
   }
 
   /**

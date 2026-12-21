@@ -61,6 +61,8 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
     onAmplitude: (Int) -> Unit = {},
+    /** Aviso temprano de voz detectada: (AEC activa, nivel 0..1). Para barge-in inmediato. */
+    onSpeechStarted: (aecActive: Boolean, level: Float) -> Unit = { _, _ -> },
     continuo: Boolean = false,
   ): Boolean {
     if (!disponible()) return false
@@ -95,6 +97,10 @@ class AsrDictationViewModel @Inject constructor(@ApplicationContext private val 
 
         override fun onStatus(message: String) {
           main.post { onStatus(message) }
+        }
+
+        override fun onSpeechStarted(aecActive: Boolean, level: Float) {
+          main.post { onSpeechStarted(aecActive, level) }
         }
       }
     motor.continuo = continuo

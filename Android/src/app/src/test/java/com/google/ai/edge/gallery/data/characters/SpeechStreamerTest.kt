@@ -251,6 +251,19 @@ class SpeechStreamerTest {
         assertEquals(1, s.push(a + b).size)
     }
 
+    @Test fun supertonicEnVivoEsperaAlPuntoYNoCortaPorComa() {
+        // Misma configuración que TtsManager para Supertonic: frase completa hasta el punto.
+        val s = SpeechStreamer(SpeechScope.ALL, maxLiveChars = 220, sentenceOnly = true, holdTinyFirst = true)
+        val frase =
+            "Los planetas rocosos son Mercurio, Venus, la Tierra y Marte, y los gaseosos son " +
+                "Júpiter, Saturno, Urano y Neptuno. Luego vienen los detalles."
+        assertTrue("no debe cortar en la primera coma", s.push(frase.substring(0, 60)).isEmpty())
+        assertEquals(
+            listOf("Los planetas rocosos son Mercurio, Venus, la Tierra y Marte, y los gaseosos son Júpiter, Saturno, Urano y Neptuno."),
+            s.push(frase.substring(0, 128)),
+        )
+    }
+
     @Test fun laVentanaCortaDePocketCortaAntesQueLaDeSupertonic() {
         // Ventana general (Supertonic/Kokoro): 70 corta antes de una coma lejana y 150 la espera.
         val texto = "Hola, un gusto, esta frase es muy larga sin ninguna pausa hasta que por fin aparece " +

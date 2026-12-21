@@ -1366,6 +1366,18 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         val delta = if (persistInput && engineInput.isNotBlank()) 2 else 1
         applySystemPromptIfNeeded(model, engineInput, contextTail.size, delta, callMode)
 
+        // El usuario interrumpió mientras se preparaba el turno (p. ej. en pleno reset de la
+        // conversación): no lanzar la inferencia. Sin esto, la cancelación no tenía nada nativo
+        // que cortar y la respuesta vieja arrancaba igualmente.
+        if (cancelledByUser.contains(model.name)) {
+          Log.i(TAG, "Turno cancelado antes de inferir '${model.name}'; no se envía")
+          callFinished.set(true)
+          setInProgress(false)
+          setPreparing(false)
+          if (getLastMessage(model = model) is ChatMessageLoading) removeLastMessage(model = model)
+          return@launch
+        }
+
         callLastActivity.set(System.currentTimeMillis())
         if (callMode) {
           viewModelScope.launch {

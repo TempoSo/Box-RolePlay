@@ -25,13 +25,13 @@ class SpeechStreamer(
     private val scope: SpeechScope,
     /**
      * Ventana en vivo: cuántos caracteres se espera antes de cortar por cláusula o espacio. Depende
-     * del motor (TtsManager.liveWindowFor): Supertonic 150, Kokoro 80, Pocket 220 (frases completas).
+     * del motor (TtsManager.liveWindowFor): Kokoro 80; Pocket y Supertonic 220 (frases completas).
      */
     private val maxLiveChars: Int = 150,
     /**
-     * true para Pocket: solo corta en final de frase (o al llegar a [MAX_CHARS], como la mini app),
-     * nunca en una coma ni por espacio a mitad de cláusula. Los trozos de 20-60 caracteres cortados
-     * a mitad de frase hacían que el modelo se saltara palabras y sonaran a frases sin terminar.
+     * true para Pocket y Supertonic: solo corta en final de frase (o al llegar a [MAX_CHARS]),
+     * nunca en una coma ni por espacio a mitad de cláusula. Así la voz espera al punto y lee la
+     * frase entera en vez de trozos de 5-10 palabras con entonación de frase terminada.
      */
     private val sentenceOnly: Boolean = false,
     /**

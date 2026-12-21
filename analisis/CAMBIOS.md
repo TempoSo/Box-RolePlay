@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Llamada: sin ANR al interrumpir, micrófono continuo en barge-in, pausas más largas y frases completas en Supertonic
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el Xiaomi con LiteRT (`gemma-4-E4B-it.litertlm`) y ASR local en streaming, al hablar largo e interrumpir se produjo un **ANR**: el hilo principal se quedó bloqueado en `Conversation.cancelProcess()` (nativo de LiteRT) llamado desde `stopResponse` al llegar una transcripción, mientras otro hilo recreaba la conversación (`SIZE_MISMATCH`/`CANCELLED`). Además la pausa de 0,9 s partía una frase larga en varios mensajes y cada corte reiniciaba el micrófono, perdiendo las primeras palabras de la interrupción. Se pidió también que el TTS espere al punto y lea frases completas en vez de trozos de 5-10 palabras.
+- **Qué**:
+  - **ANR de cancelación** (`LlmChatModelHelper.kt`, `LlmChatViewModel.kt`): `stopResponse` de LiteRT ya no llama a `cancelProcess()` en el hilo llamante; se ejecuta en un `cancelExecutor` de un hilo en segundo plano, serializado con el candado del modelo y solo si sigue siendo el mismo turno pendiente (una cancelación tardía no corta una respuesta nueva). En `generateResponse` se comprueba `cancelledByUser` antes de lanzar la inferencia para no arrancar un turno que el usuario ya interrumpió durante la preparación.
+  - **Micrófono continuo en modo llamada** (`HandsFreeButton.kt`, `AsrDictationViewModel.kt`, `SherpaStreamingDictation.kt`): con ASR local en streaming en modo llamada se activa `continuo = true`: al cerrar un turno el motor no suelta el micrófono y sigue escuchando, de modo que las palabras iniciales de una interrupción y las frases siguientes no se pierden. `start()` actualiza los callbacks si el motor ya está escuchando y el bucle lee el listener vivo. En dictado normal (no llamada) se mantiene el cierre del micrófono.
+  - **Barge-in temprano también en streaming** (`SherpaStreamingDictation.kt`, `AsrDictationViewModel.kt`): tras ~400 ms de voz sostenida (VAD o nivel) se avisa `onSpeechStarted(aecActiva, nivel)` para cortar al personaje sin esperar al silencio de cola; el micrófono sigue capturando la frase completa.
+  - **Pausas más largas** (`SherpaStreamingDictation.kt`, `UtteranceTracker.kt`, `SpeechGate.kt`): silencio de cola 0,8/0,9 s → 1,4 s (regla de endpoint y tracker), y máximo de frase 20 s → 30 s, para no partir monólogos del usuario en varios mensajes.
+  - **Frases completas en Supertonic** (`TtsManager.kt`, `SpeechStreamer.kt`): en vivo Supertonic usa `sentenceOnly = true` (como Pocket) con ventana 220: espera al punto/cierre de frase y lee la frase entera en lugar de cortar por comas o a las 5-10 palabras. Pruebas nuevas en `SpeechStreamerTest` y `UtteranceTrackerTest`.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `.../asr/SherpaStreamingDictation.kt`, `.../asr/AsrDictationViewModel.kt`, `.../asr/UtteranceTracker.kt`, `.../asr/SpeechGate.kt`, `.../ui/common/chat/HandsFreeButton.kt`, `.../tts/TtsManager.kt`, `.../data/characters/SpeechStreamer.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/UtteranceTrackerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/SpeechStreamerTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: evitar el ANR al interrumpir, no perder palabras al hablar encima del personaje, dar tiempo a pensar frases largas sin partirlas y hacer que la voz lea oraciones completas hasta el punto.
+- **Verificación**: `:app:testDebugUnitTest` en verde (78 suites, 546 pruebas, 0 fallos) y APK release arm64 generado e instalado en el dispositivo.
+
 ### 2026-12-20 — Modo llamada: visualizador fiel a la voz, barge-in temprano, respuestas completas, tema del sistema y sin imágenes sin visión
 
 - **Rama**: `desarrollo`.

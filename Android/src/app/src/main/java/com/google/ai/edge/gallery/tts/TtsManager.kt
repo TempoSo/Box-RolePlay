@@ -350,7 +350,11 @@ object TtsManager {
         SpeechStreamer(
           settings.scope(),
           liveWindowFor(inputs.type),
-          sentenceOnly = inputs.type == TtsModelType.POCKET,
+          // Pocket y Supertonic: el motor recibe frases enteras (hasta el punto) en vez de trozos
+          // de 5-10 palabras cortados por coma o espacio. Suena más natural y evita entonaciones
+          // de frase terminada a mitad de idea; el colchón de arranque absorbe la espera.
+          sentenceOnly =
+            inputs.type == TtsModelType.POCKET || inputs.type == TtsModelType.SUPERTONIC,
           // Pocket y Supertonic pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si el primer
           // trozo es minúsculo se espera a la frase siguiente y se leen juntos (en Pocket el
           // pre-roll ya esperaba al segundo trozo, así que ahora se ahorra además su síntesis).
@@ -429,16 +433,16 @@ object TtsManager {
     settings.ttsThreads().let { if (it > 0) it else autoTtsThreads(SmolLM.performanceCoreCount()) }
 
   /**
-   * Ventana de trozo en vivo según el motor. Supertonic va a 0,4-0,6× aunque compita con el LLM y
-   * se beneficia de frases largas; Kokoro entrega un solo bloque al final y con RTF ~1,2-1,5 usa
-   * trozos cortos. Pocket usa frases completas (hasta 220, igual que la mini app) porque los
-   * fragmentos pequeños a mitad de frase hacían que se saltara palabras.
+   * Ventana de trozo en vivo según el motor. Pocket y Supertonic usan frases completas
+   * (`sentenceOnly`, hasta 220, como la mini app): el usuario prefiere esperar al punto antes que
+   * oír trozos de 5-10 palabras. Kokoro entrega un solo bloque al final y con RTF ~1,2-1,5 usa
+   * trozos cortos.
    */
   private fun liveWindowFor(type: TtsModelType): Int =
     when (type) {
       TtsModelType.POCKET -> 220
       TtsModelType.KOKORO -> 80
-      TtsModelType.SUPERTONIC -> 150
+      TtsModelType.SUPERTONIC -> 220
     }
 
   /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro no tiene pasos. */

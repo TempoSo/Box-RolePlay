@@ -225,20 +225,27 @@ fun HandsFreeButton(
     dictadoLocal.iniciar(
       onPartial = { texto -> onPartialRef.value(texto) },
       onUtterance = { texto ->
-        // El micrófono se cierra mientras el personaje piensa y habla: si no, se oiría a sí mismo.
-        dictadoLocal.pausar()
+        // En modo llamada (barge-in) el micrófono sigue abierto y continuo: no se pierden las
+        // primeras palabras de una interrupción ni las frases siguientes del usuario.
+        if (!autoSend || !bargeIn) dictadoLocal.pausar()
         entregar(texto)
       },
       onError = { mensaje ->
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        riesgoEco = false
         onActiveRef.value(false)
         dictadoLocal.detener()
         onPartialRef.value("")
       },
       onStatus = { mensaje -> avisarStatus(mensaje) },
       onAmplitude = { level -> onAmplitudeRef.value(level / 65_535f) },
+      onSpeechStarted = { aec, level ->
+        riesgoEco = TtsManager.speaking.value
+        onSpeechStartedRef.value(aec, level)
+      },
+      continuo = autoSend && bargeIn,
     )
 
   fun iniciarSistema() {

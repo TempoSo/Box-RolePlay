@@ -71,6 +71,23 @@ class UtteranceTrackerTest {
   }
 
   @Test
+  fun `por defecto la pausa corta de 12 segundos no cierra el turno`() {
+    val t = UtteranceTracker()
+    repeat(3) { t.onChunk(chunkMs = 100, speech = true, text = "buenas", recognizerEndpoint = false) }
+    var finalText: String? = null
+    repeat(12) {
+      val d = t.onChunk(chunkMs = 100, speech = false, text = "buenas", recognizerEndpoint = false)
+      if (d.finalText != null) finalText = d.finalText
+    }
+    assertNull("una pausa de 1,2 s no debe cortar la frase", finalText)
+    repeat(3) {
+      val d = t.onChunk(chunkMs = 100, speech = false, text = "buenas", recognizerEndpoint = false)
+      if (d.finalText != null) finalText = d.finalText
+    }
+    assertEquals("buenas", finalText)
+  }
+
+  @Test
   fun `los parciales se recortan`() {
     val t = UtteranceTracker()
     val d = t.onChunk(chunkMs = 100, speech = true, text = "  hola  ", recognizerEndpoint = false)

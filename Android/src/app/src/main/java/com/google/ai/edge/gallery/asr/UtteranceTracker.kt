@@ -17,7 +17,11 @@ data class UtteranceDecision(
  */
 class UtteranceTracker(
   private val minSpeechMs: Int = 250,
-  private val trailingSilenceMs: Int = 900,
+  /**
+   * Pausa de silencio que cierra el turno. 1,4 s: deja respirar pausas cortas a mitad de una
+   * frase sin partirla en dos mensajes (antes 0,9 s, se cerraba en cada respiración).
+   */
+  private val trailingSilenceMs: Int = 1400,
 ) {
   private var speechMs = 0
   private var silenceMs = 0

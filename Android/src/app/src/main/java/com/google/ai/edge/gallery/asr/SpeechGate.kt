@@ -10,7 +10,8 @@ package com.google.ai.edge.gallery.asr
 class SpeechGate(
   private val speechRms: Float = 0.010f,
   private val minSpeechMs: Int = 250,
-  private val trailingSilenceMs: Int = 900,
+  /** Silencio de cola para cerrar el turno; 1,4 s evita cortar en pausas cortas del usuario. */
+  private val trailingSilenceMs: Int = 1400,
   private val maxWaitMs: Int = 8_000,
   private val maxSpeechMs: Int = 30_000,
 ) {

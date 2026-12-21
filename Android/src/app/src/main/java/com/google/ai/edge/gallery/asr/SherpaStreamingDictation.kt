@@ -40,6 +40,12 @@ class SherpaStreamingDictation(
 
     /** Aviso breve para la interfaz (por ejemplo, mientras se carga el modelo). */
     fun onStatus(message: String) {}
+
+    /**
+     * Voz sostenida detectada antes de cerrar el turno (barge-in temprano en modo llamada).
+     * Recibe si la cancelación de eco está activa y el nivel normalizado (0..1).
+     */
+    fun onSpeechStarted(aecActive: Boolean, level: Float) {}
   }
 
   companion object {
@@ -49,6 +55,8 @@ class SherpaStreamingDictation(
     private const val CHUNK_SAMPLES = 1_600 // 100 ms
     private const val MAX_CHUNKS_PER_DECODE = 50
     private const val VAD_WINDOW = 512
+    /** Voz sostenida necesaria para avisar del barge-in antes de cerrar el turno. */
+    private const val SPEECH_NOTIFY_MS = 400
 
     /** true si el AAR de sherpa-onnx con reconocimiento en streaming está dentro de la app. */
     private val libraryAvailable: Boolean by lazy {
@@ -95,9 +103,9 @@ class SherpaStreamingDictation(
     get() = running
 
   /**
-   * Si es true, al cerrar un turno el motor sigue escuchando sin soltar el micrófono. Es el modo de
-   * la app «Voz a texto», donde no hay TTS que capturar y no queremos perder palabras entre turnos.
-   * En el chat se deja en false para no grabar la respuesta del personaje.
+   * Si es true, al cerrar un turno el motor sigue escuchando sin soltar el micrófono. Se usa en la
+   * app «Voz a texto» y en el modo llamada: así no se pierden las primeras palabras de una
+   * interrupción mientras el personaje se está deteniendo ni entre frases seguidas del usuario.
    */
   @Volatile var continuo: Boolean = false
 
@@ -126,11 +134,11 @@ class SherpaStreamingDictation(
     return true
   }
 
-  /** Empieza a escuchar. Si ya estaba activo no hace nada. */
+  /** Empieza a escuchar. Si ya estaba activo solo actualiza los callbacks. */
   fun start(newListener: Listener) {
     synchronized(lock) {
-      if (running) return
       listener = newListener
+      if (running) return
       running = true
       generation++
       val myGen = generation
@@ -183,7 +191,7 @@ class SherpaStreamingDictation(
 
   @SuppressLint("MissingPermission")
   private fun escuchar(myGen: Int) {
-    val aviso = listener ?: return
+    var aviso = listener ?: return
     if (!tienePermiso()) {
       aviso.onError("Falta el permiso de micrófono para el dictado local.")
       if (myGen == generation) running = false
@@ -227,12 +235,17 @@ class SherpaStreamingDictation(
     val shorts = ShortArray(CHUNK_SAMPLES)
     val tracker = UtteranceTracker()
     var ultimoParcial = ""
+    var speechMs = 0
+    var speechNotified = false
     val aec = AudioEcho.enable(record)
+    val aecActivo = aec != null
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
       record.startRecording()
       while (running && myGen == generation) {
+        // Si otro turno actualizó los callbacks mientras el motor seguía escuchando, usarlos ya.
+        listener?.let { aviso = it }
         val n = record.read(shorts, 0, shorts.size)
         if (n < 0) {
           aviso.onError("No se pudo leer del micrófono (código $n).")
@@ -241,9 +254,17 @@ class SherpaStreamingDictation(
         if (n == 0) continue
 
         val samples = FloatArray(n) { shorts[it] / 32_768f }
-        aviso.onAmplitude(nivel(samples))
+        val nivelInt = nivel(samples)
+        val nivelNorm = nivelInt / 65_535f
+        aviso.onAmplitude(nivelInt)
 
-        val habla = if (vad != null) vadHabla(samples) else true
+        val habla = if (vad != null) vadHabla(samples) else nivelNorm >= 0.08f
+        val chunkMs = n * 1_000 / SAMPLE_RATE
+        if (habla) speechMs += chunkMs else speechMs = 0
+        if (!speechNotified && speechMs >= SPEECH_NOTIFY_MS) {
+          speechNotified = true
+          aviso.onSpeechStarted(aecActivo, nivelNorm)
+        }
 
         invocar("acceptWaveform", stream!!, samples, SAMPLE_RATE)
         var guard = 0
@@ -256,7 +277,7 @@ class SherpaStreamingDictation(
 
         val decision =
           tracker.onChunk(
-            chunkMs = n * 1_000 / SAMPLE_RATE,
+            chunkMs = chunkMs,
             speech = habla,
             text = texto,
             recognizerEndpoint = endpoint,
@@ -268,6 +289,8 @@ class SherpaStreamingDictation(
         }
         if (decision.finalText != null) {
           ultimoParcial = ""
+          speechMs = 0
+          speechNotified = false
           aviso.onPartial("")
           aviso.onUtterance(decision.finalText)
           // Se cierra el turno. En modo continuo se sigue escuchando con el micrófono abierto;
@@ -283,6 +306,8 @@ class SherpaStreamingDictation(
           if (vad != null) invocar("reset", vad!!)
           vadFill = 0
           tracker.reset()
+          speechMs = 0
+          speechNotified = false
         }
       }
     } catch (e: Throwable) {
@@ -357,10 +382,11 @@ class SherpaStreamingDictation(
         // abre dos veces para detectarlo (con 148 MB, la primera carga tarda bastante más).
         listOf(transducer, paraformer, zipCtc, nemo, tone, tokens.path, threads, false, "cpu", "zipformer2", "", ""),
       )
-    // Silencio de cola de 0,8 s para enviar sin esperar de más; máximo de frase, 20 s.
+    // Silencio de cola de 1,4 s: deja respirar pausas cortas a mitad de una frase larga sin partir
+    // el turno en varios mensajes (antes 0,8 s). Máximo de frase, 30 s para monólogos del usuario.
     val rule1 = newInstance("EndpointRule", listOf(bool, float, float), listOf(false, 2.4f, 0f))
-    val rule2 = newInstance("EndpointRule", listOf(bool, float, float), listOf(true, 0.8f, 0f))
-    val rule3 = newInstance("EndpointRule", listOf(bool, float, float), listOf(false, 0f, 20f))
+    val rule2 = newInstance("EndpointRule", listOf(bool, float, float), listOf(true, 1.4f, 0f))
+    val rule3 = newInstance("EndpointRule", listOf(bool, float, float), listOf(false, 0f, 30f))
     val endpoint = newInstance("EndpointConfig", listOf(ruleCls, ruleCls, ruleCls), listOf(rule1, rule2, rule3))
     val lm = newInstance("OnlineLMConfig", listOf(text, float), listOf("", 0f))
     val ctc = newInstance("OnlineCtcFstDecoderConfig", listOf(text, int), listOf("", 0))
