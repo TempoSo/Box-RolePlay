@@ -265,10 +265,12 @@ object TtsManager {
   /**
    * Supertonic no streamea dentro de un trozo (`bloques=1`): si el primer trozo dura menos que
    * este colchón (p. ej. «¡Claro que sí!», 1,2 s), se espera al siguiente para no arrancar y
-   * quedarse en silencio mientras se sintetiza la frase siguiente. Un primer trozo normal (≥1,5 s)
-   * no paga espera.
+   * quedarse en silencio mientras se sintetiza la frase siguiente. Subido a 2,4 s tras ver en
+   * dispositivo un primer trozo de 2,0 s seguido de uno de 4,1 s de síntesis: el audio se quedaba
+   * sin colchón y el reproductor pausaba a mitad. Es preferible empezar un poco más tarde y
+   * encadenar las frases sin huecos.
    */
-  private const val SUPERTONIC_PRE_ROLL_MS = 1500
+  private const val SUPERTONIC_PRE_ROLL_MS = 2400
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -276,8 +278,12 @@ object TtsManager {
   /** Al pausar por colchón bajo se deja margen para que la pausa llegue antes del underrun. */
   private const val PAUSE_BUFFER_MS = 400
 
-  /** Al reanudar tras una pausa por falta de datos, espera a tener algo de colchón. */
-  private const val RESUME_BUFFER_MS = 600
+  /**
+   * Al reanudar tras una pausa por falta de datos, espera a tener colchón suficiente para no
+   * volver a quedarse sin audio a los pocos milisegundos (antes 600 ms: con frases largas el
+   * motor necesita más ventaja).
+   */
+  private const val RESUME_BUFFER_MS = 1000
 
   /** Lee [message] con la voz del personaje actual (o la predeterminada). */
   fun speak(context: Context, message: String) {

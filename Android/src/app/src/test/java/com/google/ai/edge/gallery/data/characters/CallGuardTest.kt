@@ -10,14 +10,17 @@ import org.junit.Test
 class CallGuardTest {
     @Test fun promptDeLlamadaEsBreveYConReglasConcretas() {
         val palabras = CallMode.SYSTEM_PROMPT.trim().split(Regex("\\s+")).size
-        assertTrue("el prompt debe ser corto para un 4B: $palabras palabras", palabras in 60..120)
+        assertTrue("el prompt debe ser corto para un 4B: $palabras palabras", palabras in 60..125)
         val p = CallMode.SYSTEM_PROMPT
-        assertTrue(p.contains("una o dos frases"))
+        assertTrue(p.contains("dos a cuatro frases"))
+        assertTrue(p.contains("termina la última frase"))
         assertTrue(p.contains("sin listas"))
         assertTrue(p.contains("sin markdown"))
         assertTrue(p.contains("español"))
         assertTrue(p.contains("solo el primero"))
         assertTrue(p.contains("pregunta"))
+        assertTrue("las respuestas deben caber en algo más que un saludo", CallMode.MAX_RESPONSE_TOKENS >= 140)
+        assertTrue(CallGuard.MAX_RESPONSE_CHARS >= 480)
     }
 
     @Test fun appendToNoTocaElChatNormalYAñadeAlFinalEnLlamada() {
@@ -41,6 +44,10 @@ class CallGuardTest {
         assertFalse(CallGuard.isNoiseTranscript("No"))
         assertFalse(CallGuard.isNoiseTranscript("ok"))
         assertFalse(CallGuard.isNoiseTranscript("Hola, ¿qué tal?"))
+        // Alucinaciones típicas de Whisper con silencio o ruido de fondo.
+        assertTrue(CallGuard.isNoiseTranscript("Subtítulos realizados por la comunidad de Amara.org"))
+        assertTrue(CallGuard.isNoiseTranscript("¡Gracias por ver el vídeo!"))
+        assertFalse(CallGuard.isNoiseTranscript("Cuéntame más sobre las estrellas"))
     }
 
     @Test fun detectaEcoDelTtsPeroNoUnaPreguntaNueva() {
@@ -89,5 +96,21 @@ class CallGuardTest {
         val normal = "Hola, ¿qué tal?"
         assertEquals(normal, CallGuard.trimToLimit(normal))
         assertFalse(CallGuard.exceedsLimit(normal))
+    }
+
+    @Test fun noCortaLaUltimaFraseQueCruceElTope() {
+        val frase = "Esta explicación de los planetas termina aquí."
+        val texto = "Primero va Marte y Júpiter. " + frase
+        val tope = 45
+        // Aún no termina la frase que cruza el tope: no se corta todavía si cabe en el margen.
+        val parcial = "Primero va Marte y Júpiter. Esta explicación de los"
+        assertTrue(parcial.length > tope)
+        assertFalse(CallGuard.shouldCutForLimit(parcial, maxChars = tope))
+        // Cuando la frase termina dentro del margen, se corta tras ella sin perderla.
+        assertTrue(CallGuard.shouldCutForLimit(texto, maxChars = tope))
+        assertEquals(texto, CallGuard.trimToLimit(texto, maxChars = tope))
+        // Pasado el margen, se corta aunque siga a medias para que no se convierta en un monólogo.
+        val infinito = "Primera frase. " + "palabra ".repeat(80)
+        assertTrue(CallGuard.shouldCutForLimit(infinito, maxChars = tope, graceChars = 30))
     }
 }

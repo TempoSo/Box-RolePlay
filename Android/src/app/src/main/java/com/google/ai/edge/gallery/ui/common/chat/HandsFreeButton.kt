@@ -75,13 +75,21 @@ fun HandsFreeButton(
   /** Amplitud de la voz (0..1) para el orbe/visualizador. */
   onAmplitude: (Float) -> Unit = {},
   /**
+   * Voz detectada en el micrófono antes de transcribir (aecActiva, nivel 0..1). El modo llamada
+   * lo usa para barge-in inmediato mientras el personaje piensa o habla.
+   */
+  onSpeechStarted: (aecActive: Boolean, level: Float) -> Unit = { _, _ -> },
+  /**
    * Interrupción oral (modo llamada): el micrófono sigue escuchando mientras el modelo piensa o el
    * TTS habla, para cortar la respuesta con una pregunta nueva. En el chat normal se mantiene
    * pausado durante la respuesta para no capturarla.
    */
   bargeIn: Boolean = false,
-  /** Devuelve false para descartar la transcripción (p. ej. eco de la propia voz del TTS). */
-  acceptTranscript: (String) -> Boolean = { true },
+  /**
+   * Devuelve false para descartar la transcripción (p. ej. eco de la propia voz del TTS). El
+   * segundo parámetro avisa de que la voz se captó mientras el TTS estaba hablando.
+   */
+  acceptTranscript: (String, Boolean) -> Boolean = { _, _ -> true },
   /** Botón e icono configurables para el dock grande del modo llamada. */
   buttonSize: Dp = 48.dp,
   iconSize: Dp = 24.dp,
@@ -96,6 +104,8 @@ fun HandsFreeButton(
   var activo by remember { mutableStateOf(false) }
   var esperando by remember { mutableStateOf(false) }
   var reiniciando by remember { mutableStateOf(false) }
+  /** La voz de este turno se captó mientras el TTS hablaba: hay que filtrar eco por texto. */
+  var riesgoEco by remember { mutableStateOf(false) }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
   // Refs: los callbacks que se registran en los motores ASR pueden dispararse composiciones
   // después; deben leer siempre la versión más reciente (eco, envío, estado…).
@@ -105,6 +115,7 @@ fun HandsFreeButton(
   val onStatusRef = rememberUpdatedState(onStatus)
   val onActiveRef = rememberUpdatedState(onActiveChanged)
   val onAmplitudeRef = rememberUpdatedState(onAmplitude)
+  val onSpeechStartedRef = rememberUpdatedState(onSpeechStarted)
   val onDictationRef = rememberUpdatedState(onDictation)
   val autoSendRef = rememberUpdatedState(autoSend)
 
@@ -128,6 +139,8 @@ fun HandsFreeButton(
 
   fun entregar(texto: String) {
     if (autoSend) {
+      val capturadoMientrasHabla = riesgoEco
+      riesgoEco = false
       if (com.google.ai.edge.gallery.data.characters.CallGuard.isNoiseTranscript(texto)) {
         // «mm», «eh» o silencio transcrito como muletilla: no es un turno. Se relanza el micro
         // sin enviar nada al modelo (si no, se dispara una respuesta a un ruido).
@@ -137,7 +150,7 @@ fun HandsFreeButton(
         esperando = true
         return
       }
-      if (!acceptRef.value(texto)) {
+      if (!acceptRef.value(texto, capturadoMientrasHabla)) {
         // Eco de la propia voz del personaje mientras el TTS sigue hablando: se descarta y se
         // vuelve a escuchar sin cortar la respuesta.
         Log.i("AGHandsFree", "Se ignora un posible eco del TTS: «${texto.take(40)}»")
@@ -153,6 +166,7 @@ fun HandsFreeButton(
       VoiceLatency.enviado()
     } else {
       // Dictado: el texto se queda en el campo para editar o enviar; no se manda solo.
+      riesgoEco = false
       VoiceLatency.descartar()
       activo = false
       esperando = false
@@ -195,11 +209,16 @@ fun HandsFreeButton(
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        riesgoEco = false
         onActiveRef.value(false)
         dictadoWhisper.detener()
       },
       onStatus = { mensaje -> avisarStatus(mensaje) },
       onAmplitude = { level -> onAmplitudeRef.value(level / 65_535f) },
+      onSpeechStarted = { aec, level ->
+        riesgoEco = TtsManager.speaking.value
+        onSpeechStartedRef.value(aec, level)
+      },
     )
 
   fun iniciarLocal(): Boolean =
@@ -243,6 +262,7 @@ fun HandsFreeButton(
 
   fun iniciar() {
     esperando = false
+    riesgoEco = false
     // Al dictar, si el personaje estaba hablando, se corta para no capturar su voz.
     if (!autoSend) TtsManager.stop()
     if (usaWhisper() && iniciarWhisper()) {
@@ -280,6 +300,7 @@ fun HandsFreeButton(
   fun parar() {
     activo = false
     esperando = false
+    riesgoEco = false
     onActiveRef.value(false)
     dictadoLocal.detener()
     dictadoWhisper.detener()

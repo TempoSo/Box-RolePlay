@@ -814,7 +814,13 @@ fun ChatPanel(
         onPickedAudioClipsChanged = { pickedAudioClipsCount = it.size },
         showPromptTemplatesInMenu = false,
         showSkillsPicker = task.id === BuiltInTaskId.LLM_AGENT_CHAT,
-        showImagePicker = selectedModel.llmSupportImage && showImagePicker,
+        showImagePicker =
+          selectedModel.llmSupportImage &&
+            showImagePicker &&
+            com.google.ai.edge.gallery.runtime.visionAvailable(
+              androidx.compose.ui.platform.LocalContext.current,
+              selectedModel,
+            ),
         showAudioPicker = selectedModel.llmSupportAudio && showAudioPicker,
         showDocumentPicker = task.id == BuiltInTaskId.LLM_CHAT,
         allowEmptySend = allowEmptySend,

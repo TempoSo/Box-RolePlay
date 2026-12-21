@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +64,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -84,11 +86,13 @@ import com.google.ai.edge.gallery.tts.TtsManager
 /**
  * Modo conversación/llamada (pro): pantalla completa de voz sobre el mismo chat.
  *
- * Empieza en **Minimal** (orbe y última frase; sin campo de texto). Tocar el orbe o deslizar hacia
- * abajo despliega el modo **Texto** con la conversación en burbujas y el campo para escribir/enviar
- * (como Grok); deslizar hacia arriba o tocar de nuevo el orbe vuelve a Minimal. El micrófono
- * reutiliza [HandsFreeButton] con barge-in: si el usuario habla mientras el personaje piensa o
- * habla, se corta la respuesta anterior y se envía la nueva pregunta.
+ * Empieza en **Minimal** (solo el visualizador, el estado de la llamada y las indicaciones
+ * básicas; ningún texto del personaje). Tocar el visualizador o deslizar hacia abajo despliega el
+ * modo **Texto** con la conversación en burbujas y el campo para escribir/enviar (como Grok);
+ * deslizar hacia arriba o tocar de nuevo vuelve a Minimal. El micrófono reutiliza
+ * [HandsFreeButton] con barge-in: si el usuario habla mientras el personaje piensa o habla, se
+ * corta la respuesta anterior y se envía la nueva pregunta. Los colores salen de [MaterialTheme],
+ * así que la llamada sigue el tema claro/oscuro del sistema (y los colores dinámicos en Android 12+).
  */
 @Composable
 fun VoiceProOverlay(
@@ -106,6 +110,8 @@ fun VoiceProOverlay(
 ) {
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
+  val palette = callPalette()
+  val scheme = MaterialTheme.colorScheme
   val speaking by TtsManager.speaking.collectAsState()
   val ttsLevel by TtsManager.level.collectAsState()
   var active by remember { mutableStateOf(false) }
@@ -142,10 +148,10 @@ fun VoiceProOverlay(
   val loading = status.isNotBlank()
   val stateColor =
     when {
-      speaking -> Color(0xFF34D399)
-      inProgress || loading -> Color(0xFFFBBF24)
-      !voiceOn -> Color(0xFF94A3B8)
-      else -> Color(0xFF60A5FA)
+      speaking -> palette.speaking
+      inProgress || loading -> palette.thinking
+      !voiceOn -> palette.idle
+      else -> palette.listening
     }
   val animatedColor by animateColorAsState(stateColor, tween(450), label = "callStateColor")
   val stateText =
@@ -192,14 +198,9 @@ fun VoiceProOverlay(
     }
   val assistantTexts =
     remember(transcript) { transcript.filter { !it.user }.map { it.text }.takeLast(3) }
-  val lastLine = transcript.lastOrNull()
-  val subtitle =
-    when {
-      partial.isNotBlank() -> "Tú: ${partial.trim()}"
-      lastLine == null -> "Toca el orbe o desliza para ver la conversación"
-      lastLine.user -> "Tú: ${lastLine.text}"
-      else -> lastLine.text
-    }
+  // En Minimal no se muestra texto del LLM: solo la indicación básica adaptada al estilo cuando
+  // todavía no hay conversación. En modo Texto se ve la transcripción completa en burbujas.
+  val minimalHint = if (transcript.isEmpty()) visualizerStyle.touchHint else ""
 
   fun toggleExpanded(value: Boolean) {
     if (expanded == value) return
@@ -209,6 +210,22 @@ fun VoiceProOverlay(
 
   fun interruptIfNeeded() {
     if (inProgress || speaking) onInterrupt()
+  }
+
+  // Barge-in temprano: el ASR avisa de que oye voz sostenida antes de transcribir. Si el personaje
+  // está pensando, se corta de inmediato. Si está hablando, solo se corta cuando la voz es del
+  // usuario (AEC activa o nivel claramente por encima del eco del TTS); si es eco, la respuesta
+  // sigue hasta el final.
+  val onSpeechStarted: (Boolean, Float) -> Unit = { aecActive, level ->
+    if (inProgress || speaking) {
+      val cortar =
+        if (!speaking) true
+        else if (aecActive) level > 0.10f
+        else level > maxOf(0.18f, ttsLevel * 0.95f)
+      if (cortar) {
+        interruptIfNeeded()
+      }
+    }
   }
 
   fun sendReady(text: String) {
@@ -225,20 +242,29 @@ fun VoiceProOverlay(
     draft = ""
   }
 
-  val acceptTranscript: (String) -> Boolean = { text ->
+  val acceptTranscript: (String, Boolean) -> Boolean = { text, riesgoEco ->
     val recentlySpoken =
       speaking || (lastSpokeAt > 0 && System.currentTimeMillis() - lastSpokeAt < 1_800L)
-    !recentlySpoken || !CallGuard.isEchoTranscript(text, assistantTexts)
+    if (!riesgoEco && !recentlySpoken) true
+    else !CallGuard.isEchoTranscript(text, assistantTexts)
   }
 
-  Box(modifier.fillMaxSize().background(Color(0xFF07080D))) {
-    // Fondo con atmósfera: gradiente vertical + halo radial suave del color del estado.
+  Box(
+    modifier
+      .fillMaxSize()
+      .background(scheme.background)
+  ) {
+    // Fondo con atmósfera del tema: degradado horizontal/vertical + halo radial del estado.
     Box(
       Modifier
         .matchParentSize()
         .background(
           Brush.verticalGradient(
-            listOf(Color(0xFF0B1020), Color(0xFF07080D), Color(0xFF04050A))
+            listOf(
+              scheme.surfaceContainerLow,
+              scheme.background,
+              scheme.surfaceContainerLowest,
+            )
           )
         )
         .drawBehind {
@@ -247,7 +273,11 @@ fun VoiceProOverlay(
           drawCircle(
             brush =
               Brush.radialGradient(
-                colors = listOf(animatedColor.copy(alpha = 0.18f), Color.Transparent),
+                colors =
+                  listOf(
+                    animatedColor.copy(alpha = if (palette.dark) 0.18f else 0.14f),
+                    Color.Transparent,
+                  ),
                 center = center,
                 radius = radius,
               ),
@@ -273,21 +303,21 @@ fun VoiceProOverlay(
           Icon(
             Icons.Rounded.Close,
             contentDescription = "Cerrar modo conversación",
-            tint = Color.White.copy(alpha = 0.9f),
+            tint = palette.textPrimary.copy(alpha = 0.9f),
           )
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             if (sceneMode) currentSpeaker else "Llamada",
             style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.94f),
+            color = palette.textPrimary.copy(alpha = 0.94f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
             currentSpeaker,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.5f),
+            color = palette.textSecondary.copy(alpha = 0.8f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -295,7 +325,7 @@ fun VoiceProOverlay(
         TextButton(onClick = { toggleExpanded(!expanded) }) {
           Text(
             if (expanded) "Minimal" else "Texto",
-            color = Color.White.copy(alpha = 0.8f),
+            color = palette.textSecondary,
           )
         }
       }
@@ -306,7 +336,6 @@ fun VoiceProOverlay(
             ExpandedCallContent(
               transcript = transcript,
               partial = partial,
-              speaker = currentSpeaker,
               accent = animatedColor,
               stateText = stateText,
               speaking = speaking,
@@ -322,7 +351,7 @@ fun VoiceProOverlay(
               style = visualizerStyle,
               accent = animatedColor,
               stateText = stateText,
-              subtitle = subtitle,
+              hint = minimalHint,
               speaking = speaking,
               active = active,
               loading = loading,
@@ -365,10 +394,56 @@ fun VoiceProOverlay(
         onActiveChanged = { active = it },
         onStatus = { status = it },
         onAmplitude = { micAmplitude = it },
+        onSpeechStarted = onSpeechStarted,
         acceptTranscript = acceptTranscript,
       )
       Spacer(Modifier.height(8.dp))
     }
+  }
+}
+
+@Immutable
+private data class CallPalette(
+  val dark: Boolean,
+  val textPrimary: Color,
+  val textSecondary: Color,
+  val panel: Color,
+  val panelBorder: Color,
+  val speaking: Color,
+  val thinking: Color,
+  val idle: Color,
+  val listening: Color,
+  val onAccent: Color,
+  val userBubble: Color,
+  val userBubbleBorder: Color,
+  val userText: Color,
+  val agentBubble: Color,
+  val agentBubbleBorder: Color,
+)
+
+/** Paleta de la pantalla de llamada derivada del tema activo (claro/oscuro y colores dinámicos). */
+@Composable
+private fun callPalette(): CallPalette {
+  val cs = MaterialTheme.colorScheme
+  val dark = cs.background.luminance() < 0.5f
+  return remember(cs, dark) {
+    CallPalette(
+      dark = dark,
+      textPrimary = cs.onSurface,
+      textSecondary = cs.onSurfaceVariant,
+      panel = cs.surfaceContainerHigh.copy(alpha = if (dark) 0.72f else 0.88f),
+      panelBorder = cs.outlineVariant.copy(alpha = if (dark) 0.35f else 0.55f),
+      speaking = if (dark) Color(0xFF34D399) else Color(0xFF059669),
+      thinking = if (dark) Color(0xFFFBBF24) else Color(0xFFD97706),
+      idle = if (dark) Color(0xFF94A3B8) else Color(0xFF64748B),
+      listening = if (dark) Color(0xFF60A5FA) else Color(0xFF2563EB),
+      onAccent = if (dark) Color(0xFF071018) else Color.White,
+      userBubble = cs.primaryContainer.copy(alpha = if (dark) 0.55f else 0.88f),
+      userBubbleBorder = cs.primary.copy(alpha = 0.35f),
+      userText = cs.onPrimaryContainer,
+      agentBubble = cs.surfaceContainerHigh.copy(alpha = if (dark) 0.70f else 0.92f),
+      agentBubbleBorder = cs.outlineVariant.copy(alpha = 0.38f),
+    )
   }
 }
 
@@ -377,7 +452,7 @@ private fun MinimalCallContent(
   style: VoiceVisualizerStyle,
   accent: Color,
   stateText: String,
-  subtitle: String,
+  hint: String,
   speaking: Boolean,
   active: Boolean,
   loading: Boolean,
@@ -385,6 +460,7 @@ private fun MinimalCallContent(
   level: Float,
   onToggleExpanded: (Boolean) -> Unit,
 ) {
+  val palette = callPalette()
   Column(
     Modifier
       .fillMaxSize()
@@ -406,14 +482,14 @@ private fun MinimalCallContent(
     }
     Spacer(Modifier.height(14.dp))
     StatePill(text = stateText, color = accent)
-    if (subtitle.isNotBlank()) {
+    if (hint.isNotBlank()) {
       Spacer(Modifier.height(12.dp))
       Text(
-        subtitle,
-        style = MaterialTheme.typography.bodyLarge,
-        color = Color.White.copy(alpha = 0.86f),
+        hint,
+        style = MaterialTheme.typography.bodyMedium,
+        color = palette.textSecondary.copy(alpha = 0.9f),
         textAlign = TextAlign.Center,
-        maxLines = 3,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(horizontal = 20.dp),
       )
@@ -423,7 +499,7 @@ private fun MinimalCallContent(
       Text(
         "Voz apagada · pulsa el altavoz para activarla",
         style = MaterialTheme.typography.labelSmall,
-        color = Color(0xFFFBBF24).copy(alpha = 0.9f),
+        color = palette.thinking.copy(alpha = 0.95f),
       )
     }
     Spacer(Modifier.height(18.dp))
@@ -432,19 +508,19 @@ private fun MinimalCallContent(
         .width(44.dp)
         .height(4.dp)
         .clip(RoundedCornerShape(2.dp))
-        .background(Color.White.copy(alpha = 0.18f))
+        .background(palette.textSecondary.copy(alpha = 0.22f))
     )
     Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
         "Desliza hacia abajo para ver el texto",
         style = MaterialTheme.typography.labelSmall,
-        color = Color.White.copy(alpha = 0.42f),
+        color = palette.textSecondary.copy(alpha = 0.75f),
       )
       Icon(
         Icons.Rounded.ExpandMore,
         contentDescription = null,
-        tint = Color.White.copy(alpha = 0.42f),
+        tint = palette.textSecondary.copy(alpha = 0.75f),
         modifier = Modifier.size(16.dp),
       )
     }
@@ -455,7 +531,6 @@ private fun MinimalCallContent(
 private fun ExpandedCallContent(
   transcript: List<VoiceLine>,
   partial: String,
-  speaker: String,
   accent: Color,
   stateText: String,
   speaking: Boolean,
@@ -466,6 +541,7 @@ private fun ExpandedCallContent(
   style: VoiceVisualizerStyle,
   onToggleExpanded: (Boolean) -> Unit,
 ) {
+  val palette = callPalette()
   val listState = rememberLazyListState()
   val count = transcript.size + if (partial.isNotBlank()) 1 else 0
   LaunchedEffect(transcript.size, transcript.lastOrNull()?.text, partial) {
@@ -479,7 +555,7 @@ private fun ExpandedCallContent(
         Text(
           "Aún no hay mensajes. Habla o escribe abajo para empezar.",
           style = MaterialTheme.typography.bodyMedium,
-          color = Color.White.copy(alpha = 0.45f),
+          color = palette.textSecondary.copy(alpha = 0.8f),
           textAlign = TextAlign.Center,
           modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
         )
@@ -504,7 +580,7 @@ private fun ExpandedCallContent(
       }
     }
     Spacer(Modifier.height(6.dp))
-    // Orbe compacto encima del dock; tocar o deslizar hacia arriba vuelve a Minimal.
+    // Visualizador compacto encima del dock; tocar o deslizar hacia arriba vuelve a Minimal.
     Row(
       Modifier
         .fillMaxWidth()
@@ -531,7 +607,7 @@ private fun ExpandedCallContent(
           Text(
             "Voz apagada",
             style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFFFBBF24).copy(alpha = 0.9f),
+            color = palette.thinking.copy(alpha = 0.95f),
           )
         }
       }
@@ -539,7 +615,7 @@ private fun ExpandedCallContent(
         Icon(
           Icons.Rounded.ExpandLess,
           contentDescription = "Volver a Minimal",
-          tint = Color.White.copy(alpha = 0.65f),
+          tint = palette.textSecondary,
         )
       }
     }
@@ -553,13 +629,15 @@ private fun CallInputRow(
   accent: Color,
   onSend: () -> Unit,
 ) {
+  val palette = callPalette()
+  val scheme = MaterialTheme.colorScheme
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     OutlinedTextField(
       value = draft,
       onValueChange = onDraftChange,
       modifier = Modifier.weight(1f),
-      placeholder = { Text("Escribe un mensaje…", color = Color.White.copy(alpha = 0.42f)) },
-      textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+      placeholder = { Text("Escribe un mensaje…", color = palette.textSecondary.copy(alpha = 0.75f)) },
+      textStyle = TextStyle(color = palette.textPrimary, fontSize = 16.sp),
       singleLine = true,
       shape = RoundedCornerShape(26.dp),
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -567,10 +645,10 @@ private fun CallInputRow(
       colors =
         OutlinedTextFieldDefaults.colors(
           focusedBorderColor = accent.copy(alpha = 0.75f),
-          unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
+          unfocusedBorderColor = scheme.outline.copy(alpha = 0.5f),
           cursorColor = accent,
-          focusedContainerColor = Color.White.copy(alpha = 0.06f),
-          unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+          focusedContainerColor = scheme.surfaceContainerHigh.copy(alpha = 0.7f),
+          unfocusedContainerColor = scheme.surfaceContainerHigh.copy(alpha = 0.5f),
         ),
     )
     Spacer(Modifier.width(8.dp))
@@ -580,8 +658,10 @@ private fun CallInputRow(
       modifier = Modifier.size(52.dp),
       colors =
         IconButtonDefaults.iconButtonColors(
-          containerColor = if (draft.isNotBlank()) accent.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.08f),
-          contentColor = if (draft.isNotBlank()) Color(0xFF071018) else Color.White.copy(alpha = 0.32f),
+          containerColor =
+            if (draft.isNotBlank()) accent.copy(alpha = 0.88f)
+            else scheme.surfaceContainerHigh.copy(alpha = 0.7f),
+          contentColor = if (draft.isNotBlank()) palette.onAccent else palette.textSecondary.copy(alpha = 0.5f),
         ),
     ) {
       Icon(
@@ -609,15 +689,18 @@ private fun CallDock(
   onActiveChanged: (Boolean) -> Unit,
   onStatus: (String) -> Unit,
   onAmplitude: (Float) -> Unit,
-  acceptTranscript: (String) -> Boolean,
+  onSpeechStarted: (Boolean, Float) -> Unit,
+  acceptTranscript: (String, Boolean) -> Boolean,
 ) {
+  val palette = callPalette()
+  val scheme = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(34.dp)
   Row(
     Modifier
       .fillMaxWidth()
       .clip(shape)
-      .background(Color.White.copy(alpha = 0.055f))
-      .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+      .background(palette.panel)
+      .border(1.dp, palette.panelBorder, shape)
       .padding(horizontal = 12.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
@@ -627,14 +710,14 @@ private fun CallDock(
         Icon(
           if (voiceOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
           contentDescription = if (voiceOn) "Silenciar la voz" else "Activar la voz",
-          tint = if (voiceOn) Color.White.copy(alpha = 0.86f) else Color(0xFFFBBF24),
+          tint = if (voiceOn) palette.textSecondary else palette.thinking,
           modifier = Modifier.size(24.dp),
         )
       }
       Text(
         if (voiceOn) "Voz" else "Silencio",
         style = MaterialTheme.typography.labelSmall,
-        color = if (voiceOn) Color.White.copy(alpha = 0.55f) else Color(0xFFFBBF24).copy(alpha = 0.9f),
+        color = if (voiceOn) palette.textSecondary else palette.thinking,
       )
     }
 
@@ -664,12 +747,13 @@ private fun CallDock(
         onActiveChanged = onActiveChanged,
         onStatus = onStatus,
         onAmplitude = onAmplitude,
+        onSpeechStarted = onSpeechStarted,
         bargeIn = true,
         acceptTranscript = acceptTranscript,
         buttonSize = 68.dp,
         iconSize = 30.dp,
-        containerColor = if (active) accent.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.10f),
-        contentColor = if (active) Color(0xFF071018) else Color.White,
+        containerColor = if (active) accent.copy(alpha = 0.94f) else scheme.surfaceContainerHighest.copy(alpha = 0.75f),
+        contentColor = if (active) palette.onAccent else palette.textPrimary,
       )
     }
 
@@ -678,14 +762,14 @@ private fun CallDock(
         Icon(
           Icons.Outlined.KeyboardAlt,
           contentDescription = if (expanded) "Volver a Minimal" else "Abrir conversación de texto",
-          tint = Color.White.copy(alpha = 0.86f),
+          tint = palette.textSecondary,
           modifier = Modifier.size(24.dp),
         )
       }
       Text(
         if (expanded) "Minimal" else "Texto",
         style = MaterialTheme.typography.labelSmall,
-        color = Color.White.copy(alpha = 0.55f),
+        color = palette.textSecondary,
       )
     }
   }
@@ -693,12 +777,13 @@ private fun CallDock(
 
 @Composable
 private fun StatePill(text: String, color: Color) {
+  val palette = callPalette()
   val shape = RoundedCornerShape(50)
   Row(
     Modifier
       .clip(shape)
-      .background(Color.White.copy(alpha = 0.065f))
-      .border(1.dp, Color.White.copy(alpha = 0.08f), shape)
+      .background(palette.panel)
+      .border(1.dp, palette.panelBorder, shape)
       .padding(horizontal = 14.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -707,7 +792,7 @@ private fun StatePill(text: String, color: Color) {
     Text(
       text,
       style = MaterialTheme.typography.labelMedium,
-      color = Color.White.copy(alpha = 0.92f),
+      color = palette.textPrimary.copy(alpha = 0.92f),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
@@ -716,6 +801,7 @@ private fun StatePill(text: String, color: Color) {
 
 @Composable
 private fun CallBubble(line: VoiceLine, accent: Color, ghost: Boolean = false) {
+  val palette = callPalette()
   val shape =
     RoundedCornerShape(
       topStart = 18.dp,
@@ -732,12 +818,12 @@ private fun CallBubble(line: VoiceLine, accent: Color, ghost: Boolean = false) {
         .widthIn(max = 320.dp)
         .clip(shape)
         .background(
-          if (line.user) Color(0xFF2563EB).copy(alpha = if (ghost) 0.18f else 0.32f)
-          else Color.White.copy(alpha = 0.07f)
+          if (line.user) palette.userBubble.copy(alpha = if (ghost) 0.45f else 1f)
+          else palette.agentBubble
         )
         .border(
           1.dp,
-          if (line.user) Color(0xFF93C5FD).copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f),
+          if (line.user) palette.userBubbleBorder else palette.agentBubbleBorder,
           shape,
         )
         .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -745,7 +831,7 @@ private fun CallBubble(line: VoiceLine, accent: Color, ghost: Boolean = false) {
       Text(
         if (line.user) "Tú" else line.speaker,
         style = MaterialTheme.typography.labelSmall,
-        color = if (line.user) Color(0xFFBFDBFE) else accent.copy(alpha = 0.9f),
+        color = if (line.user) palette.userText.copy(alpha = 0.85f) else accent.copy(alpha = 0.9f),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -753,7 +839,9 @@ private fun CallBubble(line: VoiceLine, accent: Color, ghost: Boolean = false) {
       Text(
         line.text,
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = if (ghost) 0.56f else 0.90f),
+        color =
+          if (line.user) palette.userText.copy(alpha = if (ghost) 0.62f else 0.95f)
+          else palette.textPrimary.copy(alpha = if (ghost) 0.62f else 0.92f),
       )
     }
   }

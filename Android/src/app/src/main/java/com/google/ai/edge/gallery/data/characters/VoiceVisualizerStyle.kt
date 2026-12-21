@@ -7,6 +7,18 @@ enum class VoiceVisualizerStyle(val id: String, val label: String, val descripti
     ONDA("wave", "Onda", "Picos y ondas orgánicas en el centro."),
     ANILLO("ring", "Anillo", "Barras y picos alrededor del orbe.");
 
+    /** Indicación que menciona el estilo elegido (orbe, barras, onda o anillo). */
+    val touchHint: String
+        get() = "Toca ${articleAndNoun()} o desliza para ver la conversación"
+
+    private fun articleAndNoun(): String =
+        when (this) {
+            ORBE -> "el orbe"
+            BARRAS -> "las barras"
+            ONDA -> "la onda"
+            ANILLO -> "el anillo"
+        }
+
     companion object {
         fun fromId(id: String?): VoiceVisualizerStyle =
             entries.firstOrNull { it.id == id } ?: ORBE

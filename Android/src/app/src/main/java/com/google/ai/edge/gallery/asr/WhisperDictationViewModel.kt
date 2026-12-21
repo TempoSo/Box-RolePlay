@@ -41,32 +41,38 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
     onAmplitude: (Int) -> Unit = {},
+    /** Aviso temprano de voz detectada: (AEC activa, nivel 0..1). Para barge-in inmediato. */
+    onSpeechStarted: (aecActive: Boolean, level: Float) -> Unit = { _, _ -> },
   ): Boolean {
     if (!disponible()) return false
     val model = SttModels.activeWhisper(context) ?: return false
+    // Se crea un objeto por turno (es ligero; el modelo pesado vive en [transcriber]) para que los
+    // callbacks de esta escucha sean siempre los actuales y no queden capturados de un turno viejo.
     val motor =
-      dictation
-        ?: WhisperTurnDictation(
-            context = context,
-            transcriber = transcriber,
-            // Ya no se cambia «Transcribiendo…» por un «Cargando el modelo…» permanente: el
-            // modelo se precarga al abrir el chat y el estado se limpia al terminar cada turno.
-            onStatus = { mensaje -> main.post { onStatus(mensaje) } },
-            onResult = { resultado ->
-              main.post {
-                onStatus("")
-                resultado
-                  .onSuccess { texto ->
-                    if (texto.isNotBlank()) onUtterance(texto)
-                  }
-                  .onFailure { e ->
-                    onError(e.message ?: "No se pudo transcribir el turno.")
-                  }
-              }
-            },
-            onAmplitude = { level -> main.post { onAmplitude(level) } },
-          )
-          .also { dictation = it }
+      WhisperTurnDictation(
+          context = context,
+          transcriber = transcriber,
+          // Ya no se cambia «Transcribiendo…» por un «Cargando el modelo…» permanente: el
+          // modelo se precarga al abrir el chat y el estado se limpia al terminar cada turno.
+          onStatus = { mensaje -> main.post { onStatus(mensaje) } },
+          onResult = { resultado ->
+            main.post {
+              onStatus("")
+              resultado
+                .onSuccess { texto ->
+                  // También se avisa del texto vacío: el botón manos libres lo trata como ruido
+                  // y vuelve a escuchar en vez de quedarse parado sin micrófono abierto.
+                  onUtterance(texto)
+                }
+                .onFailure { e ->
+                  onError(e.message ?: "No se pudo transcribir el turno.")
+                }
+            }
+          },
+          onAmplitude = { level -> main.post { onAmplitude(level) } },
+          onSpeechStarted = { aec, level -> main.post { onSpeechStarted(aec, level) } },
+        )
+        .also { dictation = it }
     motor.start(model, SttModels.language(context))
     return true
   }

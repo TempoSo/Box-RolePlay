@@ -60,6 +60,7 @@ import com.google.ai.edge.gallery.security.PassphraseHolder
 import com.google.ai.edge.gallery.security.SecurityAuditLog
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.GalleryTheme
+import com.google.ai.edge.gallery.ui.theme.ThemeSettings
 import com.google.ai.edge.gallery.GalleryApp
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
@@ -143,6 +144,12 @@ class MainActivity : FragmentActivity() {
     }
 
     modelManagerViewModel.loadModelAllowlist()
+
+    // Tema guardado: el valor por defecto es «automático» (sigue al sistema). Se carga en
+    // segundo plano para que, si el usuario eligió claro u oscuro, se respete desde el arranque.
+    lifecycleScope.launch {
+      ThemeSettings.themeOverride.value = modelManagerViewModel.readThemeOverride()
+    }
 
     // Disable the system splash screen's custom exit animation and just show content.
     val splashScreen = installSplashScreen()

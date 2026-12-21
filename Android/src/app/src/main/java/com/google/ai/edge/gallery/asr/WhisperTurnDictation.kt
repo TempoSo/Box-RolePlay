@@ -25,6 +25,13 @@ class WhisperTurnDictation(
   private val onStatus: (String) -> Unit,
   private val onResult: (Result<String>) -> Unit,
   private val onAmplitude: (Int) -> Unit = {},
+  /**
+   * Aviso temprano (antes de transcribir) de que el micrófono lleva oyendo voz suficiente. El modo
+   * llamada lo usa para cortar al personaje en cuanto el usuario empieza a hablar (barge-in) sin
+   * esperar a que Whisper termine. Recibe si la cancelación de eco del sistema está activa y el
+   * nivel normalizado (0..1) de la voz detectada.
+   */
+  private val onSpeechStarted: (aecActive: Boolean, level: Float) -> Unit = { _, _ -> },
 ) {
   private val appContext = context.applicationContext
   private val lock = Any()
@@ -98,6 +105,10 @@ class WhisperTurnDictation(
     var gate = SpeechGate()
     var listo = false
     val aec = AudioEcho.enable(record)
+    val aecActivo = aec != null
+    /** Se avisa una sola vez por turno, cuando ya hay voz sostenida (no un golpe ni una tos). */
+    var speechNotified = false
+    var lastLevel = 0f
 
     try {
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
@@ -117,8 +128,16 @@ class WhisperTurnDictation(
           if (fill < buffer.size) buffer[fill++] = v
         }
         val rms = sqrt(suma / n).toFloat()
-        onAmplitude(((rms * 8f).coerceIn(0f, 1f) * 65_535f).toInt())
-        when (gate.onChunk(chunkMs = n * 1_000 / SAMPLE_RATE, rms = rms)) {
+        lastLevel = (rms * 8f).coerceIn(0f, 1f)
+        onAmplitude((lastLevel * 65_535f).toInt())
+        val decision = gate.onChunk(chunkMs = n * 1_000 / SAMPLE_RATE, rms = rms)
+        // Se avisa con ~400 ms de voz sostenida (no con el mínimo de 250 ms): así una tos o un
+        // golpe no cortan al personaje, pero una frase real lo interrumpe casi al empezar.
+        if (!speechNotified && gate.voicedMs >= SPEECH_NOTIFY_MS && gate.hasEnoughSpeech()) {
+          speechNotified = true
+          onSpeechStarted(aecActivo, lastLevel)
+        }
+        when (decision) {
           SpeechGate.Decision.END_TURN ->
             if (gate.hasEnoughSpeech()) {
               listo = true
@@ -128,12 +147,14 @@ class WhisperTurnDictation(
               onStatus("Se oyó muy poco; sigo escuchando…")
               fill = 0
               gate = SpeechGate()
+              speechNotified = false
             }
           SpeechGate.Decision.NO_SPEECH -> {
             // Silencio largo: antes se cerraba el dictado; ahora se reintenta el turno.
             onStatus("No se oyó nada; sigo escuchando…")
             fill = 0
             gate = SpeechGate()
+            speechNotified = false
           }
           SpeechGate.Decision.LISTENING -> Unit
         }
@@ -183,5 +204,6 @@ class WhisperTurnDictation(
     const val TAG = "AGNexoAsr"
     const val SAMPLE_RATE = 16_000
     const val CHUNK_SAMPLES = 1_600 // 100 ms
+    const val SPEECH_NOTIFY_MS = 400
   }
 }

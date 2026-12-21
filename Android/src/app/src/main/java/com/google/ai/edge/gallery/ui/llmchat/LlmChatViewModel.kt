@@ -1045,8 +1045,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                         )
                       else callText.toString()
                     val loop = com.google.ai.edge.gallery.data.characters.CallGuard.firstLoop(speakFull)
+                    // Se espera a que termine la frase en curso antes de cortar por longitud; así
+                    // la última frase no queda partida a medias.
                     val overLimit =
-                      com.google.ai.edge.gallery.data.characters.CallGuard.exceedsLimit(speakFull)
+                      com.google.ai.edge.gallery.data.characters.CallGuard.shouldCutForLimit(speakFull)
                     if (loop != null || overLimit) {
                       callStopped = true
                       callTrimPending = true

@@ -561,6 +561,19 @@ fun ChatViewWrapper(
             ) ChatMessageText(content = speakerPrefix + m.content, side = m.side)
             else m
           }
+      // Sin visión activada (p. ej. GGUF sin mmproj) no se envía la imagen al chat: el modelo se
+      // quedaría sin responder. Se quita el adjunto y se avisa; el texto del mensaje sí se envía.
+      val visionOk = com.google.ai.edge.gallery.runtime.visionAvailable(context, model)
+      val droppedImages = !visionOk && messages.any { it is ChatMessageImage }
+      val outboundMessages =
+        if (visionOk) messages else messages.filter { it !is ChatMessageImage }
+      if (droppedImages) {
+        android.widget.Toast.makeText(
+          context,
+          "Este modelo no tiene visión activada: la imagen no se envía.",
+          android.widget.Toast.LENGTH_LONG,
+        ).show()
+      }
       // BUG-033: en una escena lo que escribes es contexto: se guarda y se ve, pero el modelo no
       // responde (habla quien tú elijas con «Aleatorio» o enviando vacío). El texto llega al motor
       // dentro del siguiente turno. OOC es la excepción: pregunta fuera de personaje y sí responde.
@@ -578,7 +591,7 @@ fun ChatViewWrapper(
           sceneNames.isNotEmpty() &&
           (!sceneReplies || noResponder) &&
           !ooc &&
-          messages.all { it is ChatMessageText }
+          outboundMessages.all { it is ChatMessageText }
       ) {
         if (noResponder) {
           android.widget.Toast.makeText(
@@ -587,7 +600,7 @@ fun ChatViewWrapper(
             android.widget.Toast.LENGTH_LONG,
           ).show()
         }
-        for (message in messages) {
+        for (message in outboundMessages) {
           viewModel.addMessage(model = model, message = message)
           if (message is ChatMessageText && message.content.isNotBlank()) viewModel.saveContextMessage(model, message.content)
         }
@@ -598,14 +611,14 @@ fun ChatViewWrapper(
         lastRandomSpeaker = naturalSpeaker.name
         sceneSpoken = sceneSpoken + naturalSpeaker.name
       }
-      for (message in messages) {
+      for (message in outboundMessages) {
         viewModel.addMessage(model = model, message = message)
       }
 
       var text = ""
       val images: MutableList<Bitmap> = mutableListOf()
       val audioMessages: MutableList<ChatMessageAudioClip> = mutableListOf()
-      for (message in messages) {
+      for (message in outboundMessages) {
         if (message is ChatMessageText) {
           text = message.content
         } else if (message is ChatMessageImage) {

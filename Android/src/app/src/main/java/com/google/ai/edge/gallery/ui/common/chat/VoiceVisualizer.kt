@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.VoiceVisualizerStyle
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -30,8 +31,13 @@ import kotlin.math.sqrt
 
 /**
  * Visualizador de la pantalla de llamada. Dibuja en un Canvas con el nivel real de voz (micrófono
- * o TTS) y una fase animada; no hace recomposición por frame ni usa blur (API 31+) para que vaya
- * fluido también en móviles modestos. El nivel llega ya suavizado con ataque rápido y caída lenta.
+ * o TTS) y no hace recomposición por frame ni usa blur (API 31+) para que vaya fluido también en
+ * móviles modestos.
+ *
+ * El nivel llega ya suavizado con ataque rápido y caída más lenta, pero aquí se vuelve a filtrar
+ * para evitar saltos bruscos entre frames. **Toda** modulación (pulso, onda, barras, rotación) va
+ * multiplicada por la energía real: en silencio el visualizador queda quieto y solo se mueve
+ * cuando el micrófono o la voz del personaje suenan de verdad.
  */
 @Composable
 fun VoiceVisualizer(
@@ -56,9 +62,11 @@ fun VoiceVisualizer(
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0.004f, 0.05f)
                 last = now
                 val target = if (latestActive) latestLevel else 0f
-                val tau = if (target > smooth) 0.05f else 0.24f
+                // Ataque algo más lento que antes para que un pico no dispare el dibujo y caída
+                // suave; por debajo del umbral se considera silencio real y se apaga del todo.
+                val tau = if (target > smooth) 0.06f else 0.22f
                 smooth += (target - smooth) * (1f - exp(-dt / tau))
-                if (smooth < 0.001f) smooth = 0f
+                if (smooth < 0.004f) smooth = 0f
                 phase += dt
             }
         }
@@ -68,7 +76,7 @@ fun VoiceVisualizer(
         val energy = smooth
         val dim = if (loading) 0.62f else 1f
         when (style) {
-            VoiceVisualizerStyle.ORBE -> drawOrbStyle(color, energy, phase, active, dim)
+            VoiceVisualizerStyle.ORBE -> drawOrbStyle(color, energy, phase, dim)
             VoiceVisualizerStyle.BARRAS -> drawBarsStyle(color, energy, phase, dim)
             VoiceVisualizerStyle.ONDA -> drawWaveStyle(color, energy, phase, dim)
             VoiceVisualizerStyle.ANILLO -> drawRingStyle(color, energy, phase, dim)
@@ -76,18 +84,20 @@ fun VoiceVisualizer(
     }
 }
 
-private fun DrawScope.drawOrbStyle(color: Color, energy: Float, phase: Float, active: Boolean, dim: Float) {
+private fun DrawScope.drawOrbStyle(color: Color, energy: Float, phase: Float, dim: Float) {
+    val e = energy.coerceIn(0f, 1f)
     val center = Offset(size.width / 2f, size.height / 2f)
     val minSide = minOf(size.width, size.height)
-    val pulse = if (active) 1f + 0.035f * sin(phase * 2.4f) else 0.96f + 0.02f * sin(phase * 1.2f)
-    val haloRadius = minSide * (0.44f + 0.09f * energy) * pulse
+    // El «latido» solo existe cuando hay voz: en silencio el orbe queda completamente quieto.
+    val breath = 1f + 0.022f * sin(phase * 2.2f) * e
+    val haloRadius = minSide * (0.36f + 0.10f * e) * breath
     drawCircle(
         brush =
             Brush.radialGradient(
                 colors =
                     listOf(
-                        color.copy(alpha = 0.72f * dim),
-                        color.copy(alpha = 0.30f * dim),
+                        color.copy(alpha = (0.38f + 0.34f * e) * dim),
+                        color.copy(alpha = (0.16f + 0.16f * e) * dim),
                         Color.Transparent,
                     ),
                 center = center,
@@ -96,14 +106,14 @@ private fun DrawScope.drawOrbStyle(color: Color, energy: Float, phase: Float, ac
         radius = haloRadius,
         center = center,
     )
-    // Aro exterior fino que respira con la voz.
+    // Aro exterior fino que crece con la voz.
     drawCircle(
-        color = color.copy(alpha = (0.18f + 0.25f * energy) * dim),
-        radius = minSide * (0.34f + 0.05f * energy) * pulse,
+        color = color.copy(alpha = (0.16f + 0.34f * e) * dim),
+        radius = minSide * (0.30f + 0.07f * e) * breath,
         center = center,
-        style = Stroke(width = (1.6f).dpToPx(this)),
+        style = Stroke(width = (1.4f + 1.0f * e).dp.toPx()),
     )
-    val coreRadius = minSide * (0.20f + 0.035f * energy) * pulse
+    val coreRadius = minSide * (0.17f + 0.05f * e) * breath
     drawCircle(
         brush =
             Brush.radialGradient(
@@ -121,37 +131,37 @@ private fun DrawScope.drawOrbStyle(color: Color, energy: Float, phase: Float, ac
     )
     drawCircle(
         color = Color.White.copy(alpha = 0.35f * dim),
-        radius = coreRadius * 0.28f,
+        radius = coreRadius * 0.26f,
         center = Offset(center.x - coreRadius * 0.30f, center.y - coreRadius * 0.34f),
     )
 }
 
 private fun DrawScope.drawBarsStyle(color: Color, energy: Float, phase: Float, dim: Float) {
+    val e = energy.coerceIn(0f, 1f)
     val count = 27
     val usableWidth = size.width * 0.82f
     val gap = usableWidth / (count - 1)
     val barWidth = (gap * 0.46f).coerceAtLeast(2.2.dp.toPx())
-    val maxHalf = size.height * 0.36f
+    val maxHalf = size.height * 0.34f
+    val minHalf = 1.6.dp.toPx()
     val centerY = size.height / 2f
     val left = size.width / 2f - usableWidth / 2f
-    val idle = 0.055f
     for (i in 0 until count) {
         val t = (i - (count - 1) / 2f) / ((count - 1) / 2f) // -1..1
-        val envelope = (1f - t * t).coerceAtLeast(0f).let { sqrt(it) }
-        val speed = 4.4f
-        val modulation =
-            0.62f + 0.26f * sin(phase * 1.9f + i * 0.62f) +
-                0.12f * sin(phase * 3.7f - i * 0.45f)
-        val amplitude = (idle + energy * 0.94f) * envelope * modulation.coerceAtLeast(0.18f)
-        val half = maxHalf * amplitude
+        val envelope = sqrt((1f - t * t).coerceAtLeast(0f))
+        // Patrón fijo por barra: da forma de ecualizador sin que las barras «bailen» solas.
+        val shape = 0.62f + 0.38f * abs(sin(i * 1.37f + 0.6f))
+        val wave = 0.10f * e * sin(phase * 3.2f + i * 0.63f)
+        val amplitude = (e * envelope * shape + wave).coerceIn(0f, 1f)
+        val half = minHalf + maxHalf * amplitude
         val x = left + i * gap - barWidth / 2f
         drawRoundRect(
             brush =
                 Brush.verticalGradient(
                     colors =
                         listOf(
-                            color.copy(alpha = 0.95f * dim),
-                            color.copy(alpha = 0.42f * dim),
+                            color.copy(alpha = (0.94f * dim) * (0.35f + 0.65f * e)),
+                            color.copy(alpha = (0.44f * dim) * (0.35f + 0.65f * e)),
                         ),
                     startY = centerY - half,
                     endY = centerY + half,
@@ -164,24 +174,26 @@ private fun DrawScope.drawBarsStyle(color: Color, energy: Float, phase: Float, d
 }
 
 private fun DrawScope.drawWaveStyle(color: Color, energy: Float, phase: Float, dim: Float) {
+    val e = energy.coerceIn(0f, 1f)
     val pi = PI.toFloat()
     val centerY = size.height / 2f
     val samples = 64
-    val baseAmp = size.height * (0.055f + energy * 0.27f)
+    // Sin voz la onda es una línea plana; toda la altura sale de la energía real.
+    val baseAmp = size.height * 0.29f * e
     for (layer in 0..2) {
         val path = Path()
         val layerAmp = baseAmp * (1f - layer * 0.20f)
-        val layerAlpha = (0.34f + layer * 0.20f) * dim
+        val layerAlpha = (0.34f + layer * 0.20f) * dim * (0.45f + 0.55f * e)
         for (i in 0..samples) {
             val t = i / samples.toFloat()
             val x = t * size.width
-            val env = sin(pi * t).coerceAtLeast(0f).let { sqrt(it) }
+            val env = sqrt(sin(pi * t).coerceAtLeast(0f))
             val a = t * pi * 2.4f + phase * (1.8f + layer * 0.35f) + layer * 1.2f
             val b = t * pi * 5.2f - phase * (1.2f + layer * 0.22f) + layer
             val y =
                 centerY +
                     env * layerAmp *
-                        (sin(a) * 0.78f + sin(b) * 0.26f + 0.18f * sin(phase * 2.1f + t * 4f))
+                        (sin(a) * 0.78f + sin(b) * 0.26f + 0.12f * e * sin(phase * 2.1f + t * 4f))
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(
@@ -189,7 +201,7 @@ private fun DrawScope.drawWaveStyle(color: Color, energy: Float, phase: Float, d
             color = color.copy(alpha = layerAlpha),
             style =
                 Stroke(
-                    width = (2.2f + (2 - layer) * 0.9f).dp.toPx(),
+                    width = (1.8f + (2 - layer) * 0.8f).dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
@@ -198,17 +210,18 @@ private fun DrawScope.drawWaveStyle(color: Color, energy: Float, phase: Float, d
 }
 
 private fun DrawScope.drawRingStyle(color: Color, energy: Float, phase: Float, dim: Float) {
+    val e = energy.coerceIn(0f, 1f)
     val center = Offset(size.width / 2f, size.height / 2f)
     val minSide = minOf(size.width, size.height)
-    val pulse = 1f + 0.035f * sin(phase * 2.2f)
-    val haloRadius = minSide * (0.35f + 0.07f * energy) * pulse
+    val breath = 1f + 0.022f * sin(phase * 2.1f) * e
+    val haloRadius = minSide * (0.31f + 0.08f * e) * breath
     drawCircle(
         brush =
             Brush.radialGradient(
                 colors =
                     listOf(
-                        color.copy(alpha = 0.62f * dim),
-                        color.copy(alpha = 0.20f * dim),
+                        color.copy(alpha = (0.34f + 0.30f * e) * dim),
+                        color.copy(alpha = (0.12f + 0.10f * e) * dim),
                         Color.Transparent,
                     ),
                 center = center,
@@ -218,28 +231,29 @@ private fun DrawScope.drawRingStyle(color: Color, energy: Float, phase: Float, d
         center = center,
     )
     val bars = 40
-    val inner = minSide * (0.20f + 0.012f * energy) * pulse
-    val maxLen = minSide * (0.055f + 0.18f * energy)
-    val rotation = phase * 0.12f
+    val inner = minSide * (0.20f + 0.015f * e) * breath
+    val maxLen = minSide * 0.19f * e
+    val rotation = phase * 0.10f * e
     for (i in 0 until bars) {
         val angle = (i / bars.toFloat()) * (2f * PI.toFloat()) + rotation
-        val harmonic =
-            0.58f + 0.27f * sin(phase * 4.0f + i * 0.72f) +
-                0.15f * sin(phase * 2.3f - i * 0.38f)
-        val len = maxLen * harmonic.coerceAtLeast(0.16f) + 1.8.dp.toPx()
+        // Patrón fijo + leve movimiento proporcional a la voz: nunca palpita en silencio.
+        val shape = 0.55f + 0.45f * abs(sin(i * 1.9f + 0.4f))
+        val moving = 0.12f * e * sin(phase * 3.6f + i * 0.72f)
+        val harmonic = (e * shape + moving).coerceIn(0f, 1f)
+        val len = maxLen * harmonic + 1.2.dp.toPx()
         val c = cos(angle)
         val s = sin(angle)
         val start = Offset(center.x + c * inner, center.y + s * inner)
         val end = Offset(center.x + c * (inner + len), center.y + s * (inner + len))
         drawLine(
-            color = color.copy(alpha = (0.48f + 0.42f * harmonic.coerceIn(0f, 1f)) * dim),
+            color = color.copy(alpha = (0.40f + 0.50f * harmonic) * dim),
             start = start,
             end = end,
-            strokeWidth = 2.6.dp.toPx(),
+            strokeWidth = (2.2f + 0.5f * e).dp.toPx(),
             cap = StrokeCap.Round,
         )
     }
-    val coreRadius = minSide * (0.135f + 0.025f * energy) * pulse
+    val coreRadius = minSide * (0.135f + 0.03f * e) * breath
     drawCircle(
         brush =
             Brush.radialGradient(
@@ -256,10 +270,10 @@ private fun DrawScope.drawRingStyle(color: Color, energy: Float, phase: Float, d
         center = center,
     )
     drawCircle(
-        color = color.copy(alpha = (0.22f + 0.22f * energy) * dim),
+        color = color.copy(alpha = (0.18f + 0.28f * e) * dim),
         radius = minSide * 0.285f,
         center = center,
-        style = Stroke(width = 1.4.dp.toPx()),
+        style = Stroke(width = 1.4f.dp.toPx()),
     )
 }
 

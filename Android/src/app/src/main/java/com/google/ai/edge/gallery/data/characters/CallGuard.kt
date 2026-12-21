@@ -5,13 +5,17 @@ package com.google.ai.edge.gallery.data.characters
  *  - [isNoiseTranscript]: ignora muletillas/ruido que el ASR entrega como si fueran un turno.
  *  - [firstLoop]/[trimLoop]: detecta repeticiones de frases o secuencias dentro de la respuesta
  *    en streaming para cortar el bucle antes de que se convierta en un monólogo.
- *  - [exceedsLimit]/[trimToLimit]: tope duro de caracteres para motores que ignoran el tope de
- *    tokens (LiteRT) y para respuestas que se alargan.
+ *  - [exceedsLimit]/[trimToLimit]/[shouldCutForLimit]: tope duro de caracteres para motores que
+ *    ignoran el tope de tokens (LiteRT) y para respuestas que se alargan, sin cortar la última
+ *    frase a medias cuando el modelo está terminándola.
  *
  * Todo es lógica pura y determinista (sin Android) para poder probarla sin motor ni UI.
  */
 object CallGuard {
-    const val MAX_RESPONSE_CHARS = 360
+    const val MAX_RESPONSE_CHARS = 520
+
+    /** Margen extra para que el modelo termine la frase que cruza el tope antes de cortar. */
+    const val LIMIT_GRACE_CHARS = 120
 
     /** Una repetición debe cubrir al menos esta fracción de la oración repetida. */
     const val LOOP_SIMILARITY = 0.7
@@ -33,18 +37,61 @@ object CallGuard {
     private data class Sentence(val words: List<String>, val start: Int)
 
     /**
-     * Transcripción que no aporta nada (vacía, «mm», «mm-hmm», «eh», «ajá»…). «Sí» y «no» no se
-     * filtran: son respuestas válidas.
+     * Frases que Whisper inventa cuando graba silencio o ruido de fondo (créditos de subtítulos,
+     * cierres de vídeo…). Se comparan en letras minúsculas sin acentos ni signos.
+     */
+    private val HALLUCINATIONS =
+        listOf(
+            "amaraorg",
+            "subtitulosrealizados",
+            "subtituloscreados",
+            "subtitulospor",
+            "graciasporverelvideo",
+            "suscribetealcanal",
+        )
+
+    /**
+     * Transcripción que no aporta nada (vacía, «mm», «mm-hmm», «eh», «ajá»…) o que es una
+     * alucinación típica del ASR con silencio. «Sí» y «no» no se filtran: son respuestas válidas.
      */
     fun isNoiseTranscript(text: String): Boolean {
-        val compact = text.lowercase().filter { it.isLetter() }
+        val compact =
+            java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+                .filter { it.isLetter() }
         if (compact.isEmpty()) return true
-        return NOISE.matches(compact)
+        if (NOISE.matches(compact)) return true
+        return HALLUCINATIONS.any { compact.contains(it) }
     }
 
     /** ¿La respuesta ya supera el tope de caracteres del modo llamada? */
     fun exceedsLimit(text: String, maxChars: Int = MAX_RESPONSE_CHARS): Boolean =
         text.length > maxChars
+
+    /** ¿El texto termina en final de frase (ignora comillas o paréntesis de cierre)? */
+    fun endsSentence(text: String): Boolean {
+        if (text.isBlank()) return false
+        val closing = "\"»”)]}'’"
+        var end = text.length
+        while (end > 0 && (text[end - 1].isWhitespace() || text[end - 1] in closing)) end--
+        if (end <= 0) return false
+        return text[end - 1] in ".!?…"
+    }
+
+    /**
+     * Decide si ya toca cortar la generación por longitud. Al pasar el tope se espera a que la
+     * frase en curso termine (hasta [LIMIT_GRACE_CHARS]); si no termina, se corta igualmente para
+     * que la respuesta no se convierta en un monólogo. Así no se trunca la última frase a medias.
+     */
+    fun shouldCutForLimit(
+        text: String,
+        maxChars: Int = MAX_RESPONSE_CHARS,
+        graceChars: Int = LIMIT_GRACE_CHARS,
+    ): Boolean {
+        if (!exceedsLimit(text, maxChars)) return false
+        if (text.length > maxChars + graceChars) return true
+        return endsSentence(text)
+    }
 
     /**
      * Heurística de eco para el barge-in: mientras el TTS habla, el micrófono también lo oye. Si
@@ -130,23 +177,46 @@ object CallGuard {
     }
 
     /**
-     * Recorta a [maxChars] intentando cerrar en el último final de frase; si no hay, corta por
-     * espacio y añade puntos suspensivos. El texto nunca sirve para alargar la llamada.
+     * Recorta a [maxChars] intentando conservar la frase entera que cruza el tope (si termina dentro
+     * de [graceChars]); si no, cierra en el último final de frase anterior. Solo como último recurso
+     * corta por espacio y añade puntos suspensivos.
      */
-    fun trimToLimit(text: String, maxChars: Int = MAX_RESPONSE_CHARS): String {
+    fun trimToLimit(
+        text: String,
+        maxChars: Int = MAX_RESPONSE_CHARS,
+        graceChars: Int = LIMIT_GRACE_CHARS,
+    ): String {
         if (text.length <= maxChars) return text
         val limit = maxChars.coerceAtLeast(20)
-        var sentenceEnd = -1
-        for (i in 0 until minOf(limit, text.length)) {
-            val c = text[i]
-            if (c != '.' && c != '!' && c != '?' && c != '…') continue
-            if (c == '.' && i + 1 < text.length && (text[i + 1].isDigit() || text[i + 1] == '.')) continue
-            sentenceEnd = i + 1
-        }
+        val after = firstSentenceEnd(text, limit, minOf(text.length, limit + graceChars))
+        if (after > 0) return text.substring(0, after).trim()
+        val sentenceEnd = lastSentenceEnd(text, limit)
         if (sentenceEnd > 0 && sentenceEnd >= limit / 3) return text.substring(0, sentenceEnd).trim()
         val space = text.lastIndexOf(' ', limit)
         return if (space > limit / 2) text.substring(0, space).trimEnd() + "…"
         else text.substring(0, limit).trimEnd()
+    }
+
+    private fun isSentenceEnd(text: String, i: Int): Boolean {
+        val c = text[i]
+        if (c != '.' && c != '!' && c != '?' && c != '…') return false
+        // Un punto decimal («3.5») o de elipsis seguida no cierra frase.
+        if (c == '.' && i + 1 < text.length && (text[i + 1].isDigit() || text[i + 1] == '.')) return false
+        return true
+    }
+
+    private fun firstSentenceEnd(text: String, from: Int, to: Int): Int {
+        for (i in from.coerceAtLeast(0) until to.coerceAtMost(text.length)) {
+            if (isSentenceEnd(text, i)) return i + 1
+        }
+        return -1
+    }
+
+    private fun lastSentenceEnd(text: String, to: Int): Int {
+        for (i in to.coerceAtMost(text.length) - 1 downTo 0) {
+            if (isSentenceEnd(text, i)) return i + 1
+        }
+        return -1
     }
 
     private fun words(text: String): List<Word> =
