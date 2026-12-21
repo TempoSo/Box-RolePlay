@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Voces locales: motor Pocket MediaPipe y clonador/importador de estilos Supertonic en Voice Studio
+
+- **Rama**: `desarrollo`.
+- **Contexto**: dentro del plan 100 % local (`PLAN_VOCES_CLONADAS.md`), faltaba el motor PocketTTS vía MediaPipe + LiteRT con voces laterales PKTV y la parte de UI/biblioteca para importar estilos de Supertonic 3 (JSON/voice.bin) y voces laterales de MediaPipe. El micrófono continuo solo existe en el ASR en streaming de sherpa; Whisper y Parakeet son por turnos (deben parar para transcribir).
+- **Qué**:
+  - **MediaPipe** (`build.gradle.kts`, `MediaPipePocketEngine.kt`, `MediaPipePocketModelFiles.kt`, `PocketPktv.kt`, `TtsModels.kt`, `TtsManager.kt`, `TtsVoiceRef.kt`, `TtsSettingsStore.kt`, `TtsFiles.kt`): dependencia `com.google.mediapipe:tasks-audio:1.2.0`; nuevo `TtsModelType.MEDIAPIPE`; `MediaPipePocketEngine` sobre `TextToSpeech` + `synthesizeStream` con voces `lola`/`alba` y laterales `voices/<id>.bin`; validación PKTV (cabecera, frames, tamaño); referencias `mediapipe:<id>`; integración en `TtsManager` (carga, precarga, liberación, pre-roll, frases completas) y ajustes (`mediaPipeVoice`).
+  - **Descarga/importación** (`TtsModelDownloadDialog.kt`, `TtsSettingsDialog.kt`): preset «Pocket MediaPipe» que baja `pocket_tts_es_int8.litertlm` de `litert-community/pocket-tts`; importación de carpeta `.litertlm`; lista de voces integradas y laterales en ajustes; crédito CC-BY-4.0 a Kyutai.
+  - **Supertonic y biblioteca** (`VoiceLibrary.kt`, `VoiceStore.kt`, `VoiceStudioScreen.kt`, `TtsSettingsDialog.kt`, `TtsAppScreen.kt`): `Voice` admite `engine`/`ref`; estilos Supertonic guardados en `files/tts/voices/supertonic/<id>.bin` (`addSupertonicStyle`) y voces laterales MediaPipe en `<modelo>/voices/<id>.bin` (`addMediaPipeVoice`); pestaña «Importar» en Voice Studio para JSON/voice.bin de Supertonic (convierte JSON con `SupertonicVoiceStyle`) y `.bin` PKTV de MediaPipe, con nombre/etiquetas/notas y opción de predeterminar; biblioteca con etiqueta de motor, «Probar» vía TTS para voces no WAV y borrado correcto; selectores de Supertonic importado y MediaPipe en ajustes, mini app y voz de personaje.
+  - **Pruebas** (`VoiceImportTest`): validación PKTV, detección/importación de laterales MediaPipe y referencia `mediapipe:`.
+- **Archivos**: `Android/src/app/build.gradle.kts`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketEngine.kt` (nuevo), `.../tts/MediaPipePocketModelFiles.kt` (nuevo), `.../tts/PocketPktv.kt` (nuevo), `.../tts/TtsModels.kt`, `.../tts/TtsManager.kt`, `.../tts/TtsVoiceRef.kt`, `.../tts/TtsFiles.kt`, `.../tts/VoiceLibrary.kt`, `.../tts/VoiceStore.kt`, `.../data/characters/TtsSettingsStore.kt`, `.../ui/roleplay/TtsModelDownloadDialog.kt`, `.../ui/roleplay/TtsSettingsDialog.kt`, `.../ui/roleplay/VoiceLibraryDialog.kt`, `.../ui/apps/TtsAppScreen.kt`, `.../ui/apps/VoiceStudioScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceImportTest.kt` (nuevo), `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: completar la creación/importación 100 % local de voces: Pocket MediaPipe como motor estable alternativo con voces laterales sin modificar el `.litertlm`, y Supertonic 3 con estilos propios importables desde el móvil en la biblioteca y asignables a personajes.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 549 pruebas, 0 fallos**) y APK release arm64 compilado. Falta probar la síntesis real de MediaPipe y una voz importada en dispositivo con modelo descargado.
+
 ### 2026-12-20 — Llamada: sin ANR al interrumpir, micrófono continuo en barge-in, pausas más largas y frases completas en Supertonic
 
 - **Rama**: `desarrollo`.

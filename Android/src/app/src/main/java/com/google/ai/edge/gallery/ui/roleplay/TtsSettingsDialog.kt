@@ -55,6 +55,8 @@ import com.google.ai.edge.gallery.data.characters.VoiceVisualizerStyle
 import com.google.ai.edge.gallery.data.characters.autoTtsThreads
 import com.jegly.offlineLLM.smollm.SmolLM
 import com.google.ai.edge.gallery.tts.KokoroModelFiles
+import com.google.ai.edge.gallery.tts.MediaPipePocketEngine
+import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
 import com.google.ai.edge.gallery.tts.KokoroVoice
 import com.google.ai.edge.gallery.tts.KokoroVoices
 import com.google.ai.edge.gallery.tts.PocketModelFiles
@@ -113,12 +115,15 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     context,
                     // BUG-014: el error lista los archivos esperados (y avisa si la carpeta es del formato v2).
                     if (copied.isEmpty()) PocketModelFiles.noPartsMessage(listFolderNames(context, uri)) +
-                        " También vale Supertonic: ${SupertonicModelFiles.EXPECTED_NAMES.joinToString(", ")}."
+                        " También vale Supertonic: ${SupertonicModelFiles.EXPECTED_NAMES.joinToString(", ")}" +
+                        " o un modelo MediaPipe (${MediaPipePocketModelFiles.MODEL_FILE})."
                     else {
                         val faltan =
-                            if (TtsModels.typeOf(model.dir) == TtsModelType.SUPERTONIC)
-                                SupertonicModelFiles.missing(model.dir)
-                            else PocketModelFiles.missing(model.dir)
+                            when (TtsModels.typeOf(model.dir)) {
+                                TtsModelType.SUPERTONIC -> SupertonicModelFiles.missing(model.dir)
+                                TtsModelType.MEDIAPIPE -> MediaPipePocketModelFiles.missing(model.dir)
+                                else -> PocketModelFiles.missing(model.dir)
+                            }
                         if (faltan.isNotEmpty()) "Copiados ${copied.size} archivos, pero faltan: ${faltan.joinToString(", ")}"
                         else "Modelo importado (${copied.size} archivos)."
                     },
@@ -152,9 +157,11 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
     val active = models.firstOrNull { it.id == activeId }
     val isKokoro = active?.type == TtsModelType.KOKORO
     val isSupertonic = active?.type == TtsModelType.SUPERTONIC
+    val isMediaPipe = active?.type == TtsModelType.MEDIAPIPE
     var kokoroSid by remember(refresh) { mutableStateOf(store.kokoroDefaultSid()) }
     var supertonicSid by remember(refresh) { mutableStateOf(store.supertonicDefaultSid()) }
     var supertonicLang by remember(refresh) { mutableStateOf(store.supertonicLang()) }
+    var mediaPipeVoice by remember(refresh) { mutableStateOf(store.mediaPipeVoice()) }
     var voiceFilter by remember { mutableStateOf("") }
     var showFormatsHelp by remember { mutableStateOf(false) }
 
@@ -165,9 +172,9 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     text = {
                         Text(
                             "Importar vale para Pocket TTS (lm_flow, lm_main, encoder, decoder, text_conditioner, " +
-                                "vocab.json y token_scores.json) y Supertonic (cuatro .onnx, tts.json, " +
-                                "unicode_indexer.bin y voice.bin). Kokoro se descarga con el botón de búsqueda; " +
-                                "sus voces vienen dentro de voices.bin.",
+                                "vocab.json y token_scores.json), Supertonic (cuatro .onnx, tts.json, " +
+                                "unicode_indexer.bin y voice.bin) y Pocket MediaPipe (*.litertlm). Kokoro se descarga " +
+                                "con el botón de búsqueda; sus voces vienen dentro de voices.bin.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     },
@@ -211,8 +218,9 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                 Text(
                     when (active?.type) {
                         TtsModelType.POCKET -> "Pocket TTS: clona una muestra de voz; usa pasos y voz propia."
+                        TtsModelType.MEDIAPIPE -> "Pocket MediaPipe: voces integradas y laterales PKTV; voces completas y sin pasos."
                         TtsModelType.KOKORO -> "Kokoro: voces incluidas; sin pasos ni clonación de voz."
-                        TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas, 31 idiomas y pasos de difusión; sin clonación."
+                        TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas, 31 idiomas y estilos propios importables (JSON/voice.bin)."
                         else -> "Instala un modelo para ver sus funciones."
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -248,20 +256,78 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                             )
                         }
                     }
+                    val imported = voices.filter { it.engine == Voice.ENGINE_SUPERTONIC }
+                    val currentDefault = store.defaultVoicePath()
                     SupertonicVoiceList(
                         count = SupertonicVoices.COUNT,
-                        selectedSid = supertonicSid,
-                        onSelect = { store.setSupertonicDefaultSid(it); supertonicSid = it },
+                        selectedSid =
+                            if (TtsVoiceRef.isSupertonicFile(currentDefault)) -1 else supertonicSid,
+                        onSelect = {
+                            store.setSupertonicDefaultSid(it)
+                            supertonicSid = it
+                            if (TtsVoiceRef.isSupertonicFile(store.defaultVoicePath())) {
+                                store.setDefaultVoicePath(null)
+                            }
+                            refresh++
+                        },
                         onPreview = { sid ->
                             TtsManager.currentCharacterId = ""
                             val lang = supertonicLang
                             TtsManager.speakAs(context, "\"" + SupertonicVoices.sample(lang) + "\"", TtsVoiceRef.supertonic(sid, lang))
                         },
                     )
+                    if (imported.isNotEmpty()) {
+                        Text("Estilos importados", style = MaterialTheme.typography.titleSmall)
+                        VoiceOptionList(
+                            options = imported.map { it.ref to (it.name + " · Supertonic") },
+                            selected = currentDefault.takeIf { TtsVoiceRef.isSupertonicFile(it) },
+                            onSelect = { ref ->
+                                store.setDefaultVoicePath(ref)
+                                refresh++
+                            },
+                            onPreview = { ref ->
+                                TtsManager.currentCharacterId = ""
+                                val lang = supertonicLang
+                                TtsManager.speakAs(context, "\"" + SupertonicVoices.sample(lang) + "\"", ref)
+                            },
+                        )
+                    }
+                } else if (isMediaPipe && active != null) {
+                    Text("Voz", style = MaterialTheme.typography.titleSmall)
+                    val options = MediaPipePocketModelFiles.voices(active.dir)
+                    val currentRef = store.defaultVoicePath()?.takeIf { TtsVoiceRef.isMediaPipe(it) }
+                    val selectedId = TtsVoiceRef.mediapipeId(currentRef) ?: mediaPipeVoice
+                    VoiceOptionList(
+                        options =
+                            options.map {
+                                it.id to (it.label + if (it.lateral) " · lateral" else " · integrada")
+                            },
+                        selected = TtsVoiceRef.mediapipe(selectedId),
+                        onSelect = { ref ->
+                            val id = TtsVoiceRef.mediapipeId(ref) ?: MediaPipePocketModelFiles.DEFAULT_VOICE
+                            store.setMediaPipeVoice(id)
+                            mediaPipeVoice = id
+                            store.setDefaultVoicePath(ref)
+                            refresh++
+                        },
+                        onPreview = { ref ->
+                            TtsManager.currentCharacterId = ""
+                            TtsManager.speakAs(
+                                context,
+                                "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"",
+                                ref,
+                            )
+                        },
+                    )
+                    Text(
+                        "Voces laterales: importa un archivo PKTV (.bin) en Voice Studio > Importar; se copia al modelo sin tocar el .litertlm. Licencia del modelo y voces base: CC-BY-4.0 (Kyutai).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
                     Text("Voz predeterminada", style = MaterialTheme.typography.titleSmall)
                     PocketVoiceList(
-                        voices = voices,
+                        voices = voices.filter { it.engine == Voice.ENGINE_POCKET },
                         currentPath = store.defaultVoicePath(),
                         onSelect = { _, path -> store.setDefaultVoicePath(path); refresh++ },
                         onDelete = { v ->
@@ -574,6 +640,37 @@ fun KokoroVoiceList(
     }
 }
 
+/** Lista genérica de voces por referencia (estilos Supertonic importados o laterales MediaPipe). */
+@Composable
+fun VoiceOptionList(
+  options: List<Pair<String, String>>,
+  selected: String?,
+  onSelect: (String) -> Unit,
+  onPreview: (String) -> Unit,
+) {
+  options.forEach { (ref, label) ->
+    val isSelected = selected == ref
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .clickable { onSelect(ref) }
+        .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f) else Color.Transparent)
+        .padding(horizontal = 4.dp, vertical = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      RadioButton(selected = isSelected, onClick = { onSelect(ref) })
+      Text(
+        label,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.weight(1f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      IconButton(onClick = { onPreview(ref) }) { Icon(Icons.Rounded.PlayArrow, "Escuchar $label") }
+    }
+  }
+}
+
 /** Lista sencilla de voces de Supertonic (sid + escucha rápida); el idioma se elige aparte. */
 @Composable
 fun SupertonicVoiceList(
@@ -634,7 +731,32 @@ fun CharacterVoiceRow(characterId: String) {
                 },
                 confirmButton = { TextButton(onClick = { showVoices = false; refresh++ }) { Text("Listo") } },
             )
+        } else if (activeModel?.type == TtsModelType.MEDIAPIPE) {
+            val options = MediaPipePocketModelFiles.voices(activeModel.dir)
+            AlertDialog(
+                onDismissRequest = { showVoices = false; refresh++ },
+                title = { Text("Voz del personaje") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        VoiceOptionList(
+                            options = options.map { it.id to (it.label + if (it.lateral) " · lateral" else " · integrada") },
+                            selected = current?.takeIf { TtsVoiceRef.isMediaPipe(it) },
+                            onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
+                            onPreview = { ref ->
+                                TtsManager.currentCharacterId = ""
+                                TtsManager.speakAs(
+                                    context,
+                                    "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"",
+                                    ref,
+                                )
+                            },
+                        )
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showVoices = false; refresh++ }) { Text("Listo") } },
+            )
         } else if (activeModel?.type == TtsModelType.SUPERTONIC) {
+            val imported = remember(refresh) { VoiceStore(context).all().filter { it.engine == Voice.ENGINE_SUPERTONIC } }
             AlertDialog(
                 onDismissRequest = { showVoices = false; refresh++ },
                 title = { Text("Voz del personaje") },
@@ -651,7 +773,7 @@ fun CharacterVoiceRow(characterId: String) {
                         }
                         SupertonicVoiceList(
                             count = SupertonicVoices.COUNT,
-                            selectedSid = TtsVoiceRef.supertonicSid(current) ?: -1,
+                            selectedSid = if (TtsVoiceRef.isSupertonicFile(current)) -1 else (TtsVoiceRef.supertonicSid(current) ?: -1),
                             onSelect = { store.setCharacterVoicePath(characterId, TtsVoiceRef.supertonic(it, supLang)); refresh++ },
                             onPreview = { sid ->
                                 TtsManager.currentCharacterId = ""
@@ -662,6 +784,18 @@ fun CharacterVoiceRow(characterId: String) {
                                 )
                             },
                         )
+                        if (imported.isNotEmpty()) {
+                            Text("Estilos importados", style = MaterialTheme.typography.titleSmall)
+                            VoiceOptionList(
+                                options = imported.map { it.ref to it.name },
+                                selected = current?.takeIf { TtsVoiceRef.isSupertonicFile(it) },
+                                onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
+                                onPreview = { ref ->
+                                    TtsManager.currentCharacterId = ""
+                                    TtsManager.speakAs(context, "\"" + SupertonicVoices.sample(supLang) + "\"", ref)
+                                },
+                            )
+                        }
                     }
                 },
                 confirmButton = { TextButton(onClick = { showVoices = false; refresh++ }) { Text("Listo") } },
@@ -686,10 +820,17 @@ fun CharacterVoiceRow(characterId: String) {
         }
         val kokoroSid = TtsVoiceRef.kokoroSid(current)
         val supertonicSid = TtsVoiceRef.supertonicSid(current)
+        val supertonicFile = TtsVoiceRef.supertonicFilePath(current)
+        val mediaPipeId = TtsVoiceRef.mediapipeId(current)
         Text(
             when {
+                supertonicFile != null ->
+                    "Voz propia: Supertonic · " +
+                        (VoiceStore(context).all().firstOrNull { it.ref == current }?.name
+                            ?: File(supertonicFile).name)
                 supertonicSid != null -> "Voz propia: Supertonic #$supertonicSid" +
                     (TtsVoiceRef.supertonicLang(current)?.let { " · $it" } ?: "")
+                mediaPipeId != null -> "Voz propia: Pocket MediaPipe · $mediaPipeId"
                 kokoroSid != null -> "Voz propia: " + (KokoroVoices.byIndex(kokoroSid)?.let { "${it.displayName} (${it.subtitle})" } ?: "Kokoro #$kokoroSid")
                 current != null -> "Voz propia: " + (VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == current }?.name ?: File(current).name)
                 else -> "Usa la voz predeterminada de Roleplay."

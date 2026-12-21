@@ -7,27 +7,52 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Biblioteca de voces propias (BUG-041): cada voz es `tts/voices/<id>.wav` y la lista, con nombre y
- * etiquetas, va en `tts/voices.json`. Los WAV de versiones anteriores (`default.wav`, `char_*.wav`)
- * se incorporan solos como voces con nombre la primera vez que se lee la lista.
+ * Biblioteca de voces propias: cada voz es un archivo en su formato de motor y la lista, con
+ * nombre y etiquetas, va en `tts/voices.json`.
+ *
+ * - Pocket Sherpa: `tts/voices/<id>.wav` (se clona la muestra).
+ * - Supertonic 3: `tts/voices/supertonic/<id>.bin` (estilo `voice.bin` de una voz, ref
+ *   `supertonic_file:…`).
+ * - Pocket MediaPipe: `<modelo>/voices/<voiceId>.bin` (PKTV lateral, ref `mediapipe:<voiceId>`).
+ *
+ * Los WAV de versiones anteriores (`default.wav`, `char_*.wav`) se incorporan solos como voces con
+ * nombre la primera vez que se lee la lista.
  */
 class VoiceStore(private val context: Context) {
     private val dir = TtsFiles.voicesDir(context)
+    private val supertonicDir = File(dir, "supertonic").apply { mkdirs() }
     private val file = File(dir.parentFile, "voices.json")
 
-    /** Avisos de la última limpieza (ruido, saturación, duración…). */
+    /** Avisos de la última limpieza/importación (ruido, saturación, duración…). */
     @Volatile var lastNotes: List<String> = emptyList()
         private set
 
     fun pathOf(id: String): String = File(dir, "$id.wav").absolutePath
 
+    fun supertonicPathOf(id: String): String = File(supertonicDir, "$id.bin").absolutePath
+
+    /** Archivo real de la voz (WAV, estilo Supertonic o lateral MediaPipe), o null si no existe. */
+    fun fileFor(v: Voice): File? =
+        when (v.engine) {
+            Voice.ENGINE_SUPERTONIC ->
+                TtsVoiceRef.supertonicFilePath(v.ref)?.let(::File)?.takeIf { it.isFile }
+            Voice.ENGINE_MEDIAPIPE -> {
+                val id = TtsVoiceRef.mediapipeId(v.ref) ?: return null
+                TtsModels.list(context)
+                    .filter { it.type == TtsModelType.MEDIAPIPE }
+                    .map { File(MediaPipePocketModelFiles.voicesDir(it.dir), "$id.bin") }
+                    .firstOrNull { it.isFile }
+            }
+            else -> File(pathOf(v.id)).takeIf { it.isFile }
+        }
+
     @Synchronized
     fun all(): List<Voice> {
         var list = if (file.exists()) VoiceLibrary.decode(file.readText()) else emptyList()
-        // Se descartan voces cuyo archivo ya no existe y se incorporan los WAV antiguos.
-        val alive = list.filter { File(pathOf(it.id)).exists() }
+        val alive = list.filter { fileFor(it) != null }
         var changed = alive.size != list.size
         list = alive
+        // Solo se incorporan WAV huérfanos de Pocket Sherpa (los archivos de otros motores no son WAV).
         val stems = dir.listFiles { f -> f.extension.equals("wav", true) }?.map { it.nameWithoutExtension }.orEmpty()
         VoiceLibrary.legacyVoices(list.map { it.id }.toSet(), stems).forEach { (id, name) ->
             val ms = runCatching { WavReader.parse(File(pathOf(id)).readBytes())?.seconds?.times(1000)?.toLong() }.getOrNull() ?: 0L
@@ -81,6 +106,84 @@ class VoiceStore(private val context: Context) {
         return voice
     }
 
+    /**
+     * Guarda un estilo Supertonic 3 (`voice.bin` de una sola voz, 51.760 B) en la biblioteca.
+     * Acepta el `voice.bin` ya preparado; la conversión JSON → `voice.bin` la hace la UI con
+     * [SupertonicVoiceStyle.desdeJson]. Devuelve null si el binario no es válido.
+     */
+    @Synchronized
+    fun addSupertonicStyle(
+        bytes: ByteArray,
+        name: String,
+        tags: Collection<String>,
+        notes: String = "",
+    ): Voice? {
+        if (!SupertonicVoiceStyle.esVoiceBinUnicoValido(bytes)) return null
+        val current = all()
+        val id = UUID.randomUUID().toString()
+        val dest = File(supertonicDir, "$id.bin")
+        dest.writeBytes(bytes)
+        val voice =
+            Voice(
+                id = id,
+                name = VoiceLibrary.uniqueName(current, name),
+                tags = VoiceLibrary.cleanTags(tags),
+                createdAt = System.currentTimeMillis(),
+                durationMs = 0L,
+                score = 0,
+                notes = notes.trim(),
+                engine = Voice.ENGINE_SUPERTONIC,
+                ref = TtsVoiceRef.supertonicFile(dest.absolutePath),
+            )
+        file.writeText(VoiceLibrary.encode(current + voice))
+        return voice
+    }
+
+    /**
+     * Importa una voz lateral PKTV en el modelo Pocket MediaPipe activo y la registra en la
+     * biblioteca. Devuelve null si no hay modelo MediaPipe activo o el archivo no es PKTV válido
+     * (el motivo queda en [lastNotes]).
+     */
+    @Synchronized
+    fun addMediaPipeVoice(
+        bytes: ByteArray,
+        name: String,
+        tags: Collection<String>,
+        notes: String = "",
+    ): Voice? {
+        lastNotes = emptyList()
+        val model =
+            TtsModels.active(context)?.takeIf { it.type == TtsModelType.MEDIAPIPE && it.complete }
+                ?: run {
+                    lastNotes = listOf("Activa un modelo Pocket MediaPipe antes de importar una voz lateral.")
+                    return null
+                }
+        PocketPktv.validate(bytes)?.let {
+            lastNotes = listOf(it)
+            return null
+        }
+        val current = all()
+        val id = UUID.randomUUID().toString()
+        val voiceId = runCatching { MediaPipePocketModelFiles.importLateral(model.dir, bytes, name) }.getOrElse {
+            lastNotes = listOf(it.message ?: "No se pudo copiar la voz lateral.")
+            return null
+        }
+        val voice =
+            Voice(
+                id = id,
+                name = VoiceLibrary.uniqueName(current, name),
+                tags = VoiceLibrary.cleanTags(tags),
+                createdAt = System.currentTimeMillis(),
+                durationMs = 0L,
+                score = 0,
+                notes = notes.trim(),
+                engine = Voice.ENGINE_MEDIAPIPE,
+                ref = TtsVoiceRef.mediapipe(voiceId),
+            )
+        file.writeText(VoiceLibrary.encode(current + voice))
+        return voice
+    }
+
     /** Cambia nombre, etiquetas o notas de una voz ya guardada. */
     @Synchronized
     fun update(id: String, name: String, tags: Collection<String>, notes: String) {
@@ -97,12 +200,33 @@ class VoiceStore(private val context: Context) {
 
     @Synchronized
     fun delete(id: String) {
-        val path = pathOf(id)
-        File(path).delete()
-        File(dir, "$id.src").delete()
-        file.writeText(VoiceLibrary.encode(VoiceLibrary.without(all(), id)))
-        // Si era la predeterminada, se limpia; las de personajes caen solas a la predeterminada (el archivo ya no existe).
+        val current = all()
+        val voice = current.firstOrNull { it.id == id }
+        if (voice != null) {
+            when (voice.engine) {
+                Voice.ENGINE_SUPERTONIC ->
+                    TtsVoiceRef.supertonicFilePath(voice.ref)?.let(::File)?.delete()
+                Voice.ENGINE_MEDIAPIPE ->
+                    TtsVoiceRef.mediapipeId(voice.ref)?.let { vId ->
+                        TtsModels.list(context)
+                            .filter { it.type == TtsModelType.MEDIAPIPE }
+                            .forEach { File(MediaPipePocketModelFiles.voicesDir(it.dir), "$vId.bin").delete() }
+                    }
+                else -> {
+                    File(pathOf(id)).delete()
+                    File(dir, "$id.src").delete()
+                }
+            }
+        } else {
+            File(pathOf(id)).delete()
+            File(dir, "$id.src").delete()
+        }
+        file.writeText(VoiceLibrary.encode(VoiceLibrary.without(current, id)))
+        // Si era la predeterminada, se limpia; las de personajes caen solas a la predeterminada.
         val settings = TtsSettingsStore(context)
-        if (settings.defaultVoicePath() == path) settings.setDefaultVoicePath(null)
+        val wasRef = voice?.ref?.takeIf { it.isNotBlank() } ?: pathOf(id)
+        if (settings.defaultVoicePath() == wasRef || settings.defaultVoicePath() == pathOf(id)) {
+            settings.setDefaultVoicePath(null)
+        }
     }
 }

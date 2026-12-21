@@ -3,9 +3,10 @@ package com.google.ai.edge.gallery.tts
 import android.content.Context
 import java.io.File
 
-/** Tipo de modelo de voz: Pocket (clona una muestra), Kokoro y Supertonic (voces incluidas). */
+/** Tipo de modelo de voz: Pocket (clona una muestra), Pocket MediaPipe, Kokoro y Supertonic. */
 enum class TtsModelType(val label: String) {
   POCKET("Pocket TTS"),
+  MEDIAPIPE("Pocket MediaPipe"),
   KOKORO("Kokoro"),
   SUPERTONIC("Supertonic TTS"),
 }
@@ -66,6 +67,7 @@ object TtsModels {
 
   fun typeOf(dir: File): TtsModelType =
     when {
+      MediaPipePocketModelFiles.looksLike(dir) -> TtsModelType.MEDIAPIPE
       SupertonicModelFiles.looksLike(dir) -> TtsModelType.SUPERTONIC
       KokoroModelFiles.looksLike(dir) -> TtsModelType.KOKORO
       else -> TtsModelType.POCKET
@@ -84,6 +86,7 @@ object TtsModels {
     val missing =
       when (type) {
         TtsModelType.SUPERTONIC -> SupertonicModelFiles.missing(dir)
+        TtsModelType.MEDIAPIPE -> MediaPipePocketModelFiles.missing(dir)
         TtsModelType.KOKORO -> KokoroModelFiles.missing(dir)
         else -> PocketModelFiles.missing(dir)
       }

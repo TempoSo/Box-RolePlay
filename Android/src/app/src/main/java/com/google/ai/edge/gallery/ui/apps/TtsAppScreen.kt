@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.TtsModelType
+import com.google.ai.edge.gallery.tts.TtsVoiceRef
 import com.google.ai.edge.gallery.tts.KokoroVoices
+import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
 import com.google.ai.edge.gallery.tts.SupertonicVoices
 import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.tts.VoiceStore
@@ -138,7 +140,19 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                     TtsModelType.SUPERTONIC -> {
                                         val lang = store.supertonicLang()
                                         val langName = SupertonicVoices.languages.firstOrNull { it.first == lang }?.second ?: lang
-                                        "Voz ${store.supertonicDefaultSid()} · $langName"
+                                        val def = store.defaultVoicePath()
+                                        val custom =
+                                            if (TtsVoiceRef.isSupertonicFile(def))
+                                                voiceStore.all().firstOrNull { it.ref == def }?.name ?: "Estilo propio"
+                                            else null
+                                        custom ?: "Voz ${store.supertonicDefaultSid()} · $langName"
+                                    }
+                                    TtsModelType.MEDIAPIPE -> {
+                                        val def = store.defaultVoicePath()
+                                        val id = TtsVoiceRef.mediapipeId(def) ?: store.mediaPipeVoice()
+                                        MediaPipePocketModelFiles.builtIn().firstOrNull { it.id == id }?.label
+                                            ?: voiceStore.all().firstOrNull { it.ref == TtsVoiceRef.mediapipe(id) }?.name
+                                            ?: id
                                     }
                                     else -> "Sin modelo"
                                 }

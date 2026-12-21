@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,6 +88,14 @@ import com.google.ai.edge.gallery.tts.VoiceRecorder
 import com.google.ai.edge.gallery.tts.VoiceScript
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.tts.WavWriter
+import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
+import com.google.ai.edge.gallery.tts.PocketPktv
+import com.google.ai.edge.gallery.tts.SupertonicVoiceStyle
+import com.google.ai.edge.gallery.tts.SupertonicVoices
+import com.google.ai.edge.gallery.tts.TtsManager
+import com.google.ai.edge.gallery.tts.TtsModelType
+import com.google.ai.edge.gallery.tts.TtsModels
+import com.google.ai.edge.gallery.tts.TtsVoiceRef
 import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import java.io.File
 import java.util.UUID
@@ -328,6 +337,12 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var editing by remember { mutableStateOf<Voice?>(null) }
   var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
   var showReport by remember { mutableStateOf(false) }
+  var importName by remember { mutableStateOf("") }
+  var importTags by remember { mutableStateOf("") }
+  var importNotes by remember { mutableStateOf("") }
+  var importUseDefault by remember { mutableStateOf(true) }
+  var importStatus by remember { mutableStateOf("") }
+  val ttsSpeaking by TtsManager.speaking.collectAsState()
   val takes = remember { mutableStateListOf<Take>() }
   val undo = remember { mutableStateListOf<StudioSample>() }
   val stopFlag = remember { AtomicBoolean(false) }
@@ -376,6 +391,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       stopFlag.set(true)
       player.stop()
     }
+  }
+
+  // La reproducción TTS de una voz importada no usa MediaPlayer: al callar se limpia el botón.
+  androidx.compose.runtime.LaunchedEffect(ttsSpeaking) {
+    if (!ttsSpeaking && playing?.endsWith(":tts") == true) playing = null
   }
 
   fun runAnalysis(sample: StudioSample, a: Float, b: Float, takeId: String? = null) {
@@ -552,6 +572,83 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     voices = store.all()
   }
 
+  val importSupertonic =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      scope.launch {
+        val display =
+          runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+              ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+          }.getOrNull()
+        val bytes =
+          withContext(Dispatchers.IO) {
+            val raw = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (raw == null) null
+            else if (raw.isNotEmpty() && raw[0].toInt().toChar() == '{') {
+              runCatching { SupertonicVoiceStyle.desdeJson(String(raw, Charsets.UTF_8)) }.getOrNull()
+            } else raw
+          }
+        if (bytes == null) {
+          Toast.makeText(context, "No se pudo convertir el estilo. Usa el JSON de Supertonic 3 o un voice.bin de una voz.", Toast.LENGTH_LONG).show()
+          return@launch
+        }
+        val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Estilo Supertonic") }
+        val saved =
+          withContext(Dispatchers.IO) {
+            store.addSupertonicStyle(bytes, name, parseTags(importTags), importNotes)
+          }
+        if (saved == null) {
+          Toast.makeText(context, "Ese archivo no es un voice.bin de Supertonic 3 válido (51.760 bytes, dims 1×50×256 + 1×8×16).", Toast.LENGTH_LONG).show()
+        } else {
+          if (importUseDefault) setDefault(saved.ref)
+          importName = ""
+          importTags = ""
+          importNotes = ""
+          importStatus = "Estilo Supertonic guardado: ${saved.name}"
+          refresh()
+          Toast.makeText(context, "Voz Supertonic importada a la biblioteca.", Toast.LENGTH_SHORT).show()
+        }
+      }
+    }
+
+  val importMediaPipe =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      scope.launch {
+        val display =
+          runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+              ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+          }.getOrNull()
+        val bytes =
+          withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+          }
+        if (bytes == null) {
+          Toast.makeText(context, "No se pudo leer el archivo.", Toast.LENGTH_LONG).show()
+        } else {
+          val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Voz PKTV") }
+          val saved =
+            withContext(Dispatchers.IO) {
+              store.addMediaPipeVoice(bytes, name, parseTags(importTags), importNotes)
+            }
+          if (saved == null) {
+            importStatus = store.lastNotes.joinToString(" ").ifBlank { "No se pudo importar la voz lateral PKTV." }
+            Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          } else {
+            if (importUseDefault) setDefault(saved.ref)
+            importName = ""
+            importTags = ""
+            importNotes = ""
+            importStatus = "Voz lateral PKTV guardada: ${saved.name} · ${saved.ref.removePrefix("mediapipe:")}"
+            refresh()
+            Toast.makeText(context, "Voz MediaPipe importada al modelo activo.", Toast.LENGTH_SHORT).show()
+          }
+        }
+      }
+    }
+
   fun saveVoice() {
     val result = analysis ?: return
     // Se guarda siempre la referencia, aunque la comparación esté viendo otra variante: es la que
@@ -598,7 +695,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Estudio") })
         Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tomas") })
         Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Biblioteca") })
-        Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("Guía") })
+        Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("Importar") })
+        Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text("Guía") })
       }
       Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -1100,6 +1198,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               Text("No hay voces que coincidan.", style = MaterialTheme.typography.bodyMedium)
             }
             shown.forEach { voice ->
+              val voiceRef = if (voice.isWav()) store.pathOf(voice.id) else voice.ref
               Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1107,7 +1206,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     if (voice.score > 0) Text("${voice.score}/100", style = MaterialTheme.typography.labelSmall)
                   }
                   Text(
-                    listOfNotNull(VoiceLibrary.formatDuration(voice.durationMs), voice.tags.joinToString(" · ").ifBlank { null }).joinToString(" · "),
+                    listOfNotNull(
+                      voice.engineLabel(),
+                      if (voice.durationMs > 0) VoiceLibrary.formatDuration(voice.durationMs) else null,
+                      voice.tags.joinToString(" · ").ifBlank { null },
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
@@ -1117,24 +1220,42 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                       onClick = {
-                        scope.launch {
-                          val bytes = withContext(Dispatchers.IO) { runCatching { File(store.pathOf(voice.id)).readBytes() }.getOrNull() }
-                          playBytes("voice:${voice.id}", bytes)
+                        if (voice.isWav()) {
+                          scope.launch {
+                            val bytes = withContext(Dispatchers.IO) { runCatching { File(store.pathOf(voice.id)).readBytes() }.getOrNull() }
+                            playBytes("voice:${voice.id}", bytes)
+                          }
+                        } else {
+                          val key = "voice:${voice.id}:tts"
+                          if (playing == key) {
+                            TtsManager.stop()
+                            playing = null
+                          } else {
+                            TtsManager.currentCharacterId = ""
+                            playing = key
+                            val sample =
+                              when (voice.engine) {
+                                Voice.ENGINE_SUPERTONIC -> SupertonicVoices.sample(defaultVoiceStore.supertonicLang())
+                                else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+                              }
+                            TtsManager.speakAs(context, sample, voiceRef)
+                          }
                         }
                       },
                       modifier = Modifier.weight(1f),
                       contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
-                      Icon(if (playing == "voice:${voice.id}") Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                      val key = if (voice.isWav()) "voice:${voice.id}" else "voice:${voice.id}:tts"
+                      Icon(if (playing == key) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
                       Text(
-                        if (playing == "voice:${voice.id}") "Detener" else "Probar voz",
+                        if (playing == key) "Detener" else "Probar voz",
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                       )
                     }
-                    if (defaultPath == store.pathOf(voice.id)) {
+                    if (defaultPath == voiceRef) {
                       // Sin check ni relleno ancho: en pantallas estrechas «Predeterminada» se partía en dos líneas.
                       Button(
                         onClick = {},
@@ -1152,7 +1273,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                       }
                     } else {
                       OutlinedButton(
-                        onClick = { setDefault(store.pathOf(voice.id)) },
+                        onClick = { setDefault(voiceRef) },
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                       ) {
@@ -1168,8 +1289,10 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   }
                   Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     IconButton(onClick = { editing = voice }) { Icon(Icons.Rounded.Edit, "Editar") }
-                    IconButton(onClick = { exporting = voice; exportWav.launch("${voice.name}.wav") }) {
-                      Icon(Icons.Rounded.Download, "Exportar")
+                    if (voice.isWav()) {
+                      IconButton(onClick = { exporting = voice; exportWav.launch("${voice.name}.wav") }) {
+                        Icon(Icons.Rounded.Download, "Exportar")
+                      }
                     }
                     IconButton(onClick = { deleting = voice }) { Icon(Icons.Rounded.Delete, "Borrar") }
                   }
@@ -1179,6 +1302,74 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           }
 
           3 -> {
+            Text("Importar voces para otros motores", style = MaterialTheme.typography.titleMedium)
+            Text(
+              "Pocket Sherpa se crea en «Estudio» grabando 5-12 s. Para los motores que no clonan un WAV, importa aquí voces ya preparadas (las voces solo se buscan con consentimiento y sin extraer recursos de pago).",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider()
+            Text("Datos comunes", style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(
+              value = importName,
+              onValueChange = { importName = it },
+              label = { Text("Nombre de la voz (opcional, por defecto el nombre del archivo)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+              value = importTags,
+              onValueChange = { importTags = it },
+              label = { Text("Etiquetas (separadas por comas)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+              value = importNotes,
+              onValueChange = { importNotes = it },
+              label = { Text("Notas / procedencia / consentimiento") },
+              modifier = Modifier.fillMaxWidth(),
+            )
+            SwitchRow("Usar como voz predeterminada al importar", "Se aplica a los personajes sin voz propia.", importUseDefault) { importUseDefault = it }
+            if (importStatus.isNotBlank()) {
+              Text(importStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            HorizontalDivider()
+            Text("Supertonic 3 · estilo propio", style = MaterialTheme.typography.titleSmall)
+            Text(
+              "Acepta un JSON de estilo de Supertonic 3 (style_ttl + style_dp) o un voice.bin de una sola voz. El JSON se convierte en el móvil a voice.bin (51.760 bytes) y se guarda en files/tts/voices/supertonic/; no duplica los ONNX. Para probarlo o asignarlo, activa un modelo Supertonic.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+              onClick = { importSupertonic.launch(arrayOf("*/*")) },
+              modifier = Modifier.fillMaxWidth(),
+            ) { Text("Elegir JSON o voice.bin de Supertonic") }
+            HorizontalDivider()
+            val activeMedia = TtsModels.active(context)
+            Text("Pocket MediaPipe · voz lateral PKTV", style = MaterialTheme.typography.titleSmall)
+            Text(
+              if (activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete)
+                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas lola y alba sin importar nada."
+              else
+                "Activa primero un modelo Pocket MediaPipe completo para poder importar voces laterales (.bin PKTV).",
+              style = MaterialTheme.typography.bodySmall,
+              color = if (activeMedia?.type == TtsModelType.MEDIAPIPE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            )
+            OutlinedButton(
+              onClick = { importMediaPipe.launch(arrayOf("*/*")) },
+              enabled = activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete,
+              modifier = Modifier.fillMaxWidth(),
+            ) { Text("Elegir voz lateral (.bin PKTV)") }
+            Text(
+              "Formato PKTV: cabecera «PKTV» + uint32 T + T frames de 24.576 bytes (bfloat16). Se valida antes de copiar.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { tab = 2 }) { Text("Ver biblioteca") }
+          }
+
+          4 -> {
             Text("Guía rápida del estudio", style = MaterialTheme.typography.titleMedium)
             Text(
               "Este es un estudio de voz, no un generador de texto. Para oír la voz hablando, abre «Texto a voz» y elige la muestra guardada aquí.",
@@ -1221,9 +1412,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       confirmButton = {
         TextButton(
           onClick = {
-            val path = store.pathOf(voice.id)
+            val ref = if (voice.isWav()) store.pathOf(voice.id) else voice.ref
             store.delete(voice.id)
-            if (defaultPath == path) setDefault(null)
+            if (defaultPath == ref) setDefault(null)
             if (playing == "voice:${voice.id}") {
               player.stop()
               playing = null

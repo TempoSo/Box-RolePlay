@@ -71,24 +71,24 @@ No hay subida de audio, ni API, ni tokens, ni esperas de servidor.
 - [x] `servidor_voces/` retirado del repo y toda referencia a backend/API/servicios eliminada de los planes y pruebas.
 
 ### Fase 2 — Nexo Android: motor Pocket MediaPipe
-- [ ] Añadir `com.google.mediapipe:tasks-audio:1.2.0` a `Android/src/app/build.gradle.kts`.
-- [ ] Nuevo `TtsModelType.MEDIAPIPE_POCKET` y soporte en `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, commit fijado) + importación de carpeta; `looksLike`/`missing` propios.
-- [ ] `MediaPipePocketEngine`: hilo dedicado, crear `TextToSpeech`, `synthesizeStream`, `cancel()`, `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; lista de voces propia (no depender de `listVoices()`).
-- [ ] Integrar en `TtsManager`/`TtsVoiceRef`/`TtsSettingsStore`/`TtsModelDownloadDialog`/UI de modelos; crédito CC-BY-4.0 a Kyutai visible.
-- [ ] Probar en Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria.
+- [x] Añadir `com.google.mediapipe:tasks-audio:1.2.0` a `Android/src/app/build.gradle.kts`.
+- [x] Nuevo `TtsModelType.MEDIAPIPE` y soporte en `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, preset «Pocket MediaPipe») + importación de carpeta `.litertlm`; `MediaPipePocketModelFiles` con `looksLike`/`missing` propios.
+- [x] `MediaPipePocketEngine`: `TextToSpeech`, `synthesizeStream` (collect en `runBlocking`), cancelación por `CancellationException`, `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; lista propia (`MediaPipePocketModelFiles.voices`) sin depender de `listVoices()`.
+- [x] Integrar en `TtsManager`/`TtsVoiceRef` (`mediapipe:<id>`)/`TtsSettingsStore` (`mediaPipeVoice`)/`TtsModelDownloadDialog`/UI de modelos y voces; crédito CC-BY-4.0 a Kyutai visible en ajustes.
+- [ ] Probar en dispositivo Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria (pendiente de descargar el `.litertlm` en el teléfono).
 
 ### Fase 3 — Nexo Android: Supertonic con estilos propios
 - [x] Extender `SherpaSupertonicEngine`/`SupertonicModelFiles` para aceptar `voiceStyle` propio por voz (`sid=0`) sin copiar los ~400 MB de ONNX (`SupertonicModelFiles.copy(voiceStyle=…)` + clave de caché con la ruta).
 - [x] Lógica pura de importación JSON → `voice.bin` (51.760 B) y validación de `voice.bin` de una voz (`SupertonicVoiceStyle`) con tests.
 - [x] Referencias `supertonic_file:<ruta>` en `TtsVoiceRef`/`TtsManager`.
-- [ ] Guardar los estilos importados en `files/tts/voices/supertonic/<id>.bin` y mostrarlos en la biblioteca/selector.
-- [ ] Pantalla de importación en Voice Studio (elegir JSON/voice.bin) y probar una voz importada en la mini app y en un personaje, alternando con un preset.
+- [x] Guardar los estilos importados en `files/tts/voices/supertonic/<id>.bin` (`VoiceStore.addSupertonicStyle`) y mostrarlos en la biblioteca/selector (ajustes, `TtsAppScreen`, voz de personaje).
+- [x] Pantalla de importación en Voice Studio pestaña «Importar» (JSON/voice.bin de Supertonic; valida/convierte, nombre/etiquetas/notas, predeterminar y probar).
 
 ### Fase 4 — Nexo Android: pantalla «Crear voz» + biblioteca + «Probar»
-- [ ] Selector de motor destino y origen local (Pocket Sherpa = flujo actual; MediaPipe = importar `.bin`/catálogo; Supertonic = importar JSON/voice.bin).
-- [ ] Guardar en el destino correcto (`voices/*.bin` Pocket; estilo Supertonic) y registrar en la biblioteca de voces (nombre, etiqueta motor, duración, borrar, Probar).
-- [ ] Asignación a personaje y voz predeterminada; funcionamiento 100 % offline.
-- [ ] Catálogo de voces públicas españolas preconvertidas (Pocket `PKTV`) como archivos empaquetados/importables sin red (decidir si van como assets pequeños o se dejan para importar desde almacenamiento).
+- [x] Selector de motor destino y origen local en Voice Studio > Importar (Pocket Sherpa = flujo actual en Estudio; MediaPipe = importar `.bin` PKTV en modelo activo; Supertonic = importar JSON/voice.bin).
+- [x] Guardar en el destino correcto (`voices/*.bin` MediaPipe; `files/tts/voices/supertonic/*.bin` Supertonic) y registrar en la biblioteca (`Voice.engine`/`ref`, nombre, etiqueta motor, borrar, Probar).
+- [x] Asignación a personaje y voz predeterminada; funcionamiento 100 % offline.
+- [ ] Catálogo de voces públicas españolas preconvertidas (Pocket `PKTV`) como archivos empaquetados/importables sin red (se deja para después: por ahora se importan `.bin` desde almacenamiento).
 
 ### Fase 5 — Pruebas y cierre
 - [ ] Pruebas en dispositivo Motorola (Android 11) y Xiaomi: importar/crear voz, probar, asignar a personaje, llamada.

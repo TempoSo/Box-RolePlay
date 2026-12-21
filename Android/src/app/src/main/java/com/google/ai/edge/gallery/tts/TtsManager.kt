@@ -102,6 +102,7 @@ object TtsManager {
   @Volatile private var engine: SherpaPocketEngine? = null
   @Volatile private var kokoroEngine: SherpaKokoroEngine? = null
   @Volatile private var supertonicEngine: SherpaSupertonicEngine? = null
+  @Volatile private var mediaPipeEngine: MediaPipePocketEngine? = null
   @Volatile private var engineKey: String = ""
   @Volatile private var track: AudioTrack? = null
 
@@ -164,6 +165,8 @@ object TtsManager {
       kokoroEngine = null
       supertonicEngine?.release()
       supertonicEngine = null
+      mediaPipeEngine?.release()
+      mediaPipeEngine = null
       engineKey = ""
     }
   }
@@ -176,12 +179,15 @@ object TtsManager {
 
   private class Inputs(
     val type: TtsModelType,
-    /** Muestra .wav (Pocket), «kokoro:N» o «supertonic:N»; null = voz automática del modelo. */
+    /** Muestra .wav (Pocket), «kokoro:N», «supertonic:N» o «mediapipe:<id>»; null = automática. */
     val voiceRef: String?,
     val pocketFiles: PocketModelFiles?,
     val kokoroFiles: KokoroModelFiles?,
     val supertonicFiles: SupertonicModelFiles? = null,
     val lang: String = "en",
+    val mediaPipeModel: File? = null,
+    val mediaPipeVoice: String = "lola",
+    val mediaPipeLocale: String = "es-ES",
   )
 
   /** Voz concreta para una prueba (biblioteca de voces); solo vale durante la llamada a [speakAs]. */
@@ -234,6 +240,26 @@ object TtsManager {
             ?: settings.kokoroDefaultSid().takeIf { it >= 0 }?.let { TtsVoiceRef.kokoro(it) }
         return Inputs(TtsModelType.KOKORO, ref, null, files)
       }
+      TtsModelType.MEDIAPIPE -> {
+        val model = MediaPipePocketModelFiles.modelFile(active.dir)
+        if (model == null) {
+          toast(app, "El modelo Pocket MediaPipe está incompleto (falta el .litertlm).")
+          return null
+        }
+        val id =
+          candidates.firstOrNull { TtsVoiceRef.isMediaPipe(it) }?.let { TtsVoiceRef.mediapipeId(it) }
+            ?: settings.mediaPipeVoice()
+        val ref = TtsVoiceRef.mediapipe(id)
+        return Inputs(
+          TtsModelType.MEDIAPIPE,
+          ref,
+          null,
+          null,
+          mediaPipeModel = model,
+          mediaPipeVoice = id,
+          mediaPipeLocale = "es-ES",
+        )
+      }
       else -> {
         val voicePath = candidates.firstOrNull { TtsVoiceRef.typeOf(it) == TtsModelType.POCKET }
         if (voicePath == null) {
@@ -271,6 +297,9 @@ object TtsManager {
    * encadenar las frases sin huecos.
    */
   private const val SUPERTONIC_PRE_ROLL_MS = 2400
+
+  /** Pocket MediaPipe entrega chunks al final; mismo colchón que Pocket Sherpa. */
+  private const val MEDIAPIPE_PRE_ROLL_MS = 1200
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -354,12 +383,15 @@ object TtsManager {
           // de 5-10 palabras cortados por coma o espacio. Suena más natural y evita entonaciones
           // de frase terminada a mitad de idea; el colchón de arranque absorbe la espera.
           sentenceOnly =
-            inputs.type == TtsModelType.POCKET || inputs.type == TtsModelType.SUPERTONIC,
-          // Pocket y Supertonic pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si el primer
-          // trozo es minúsculo se espera a la frase siguiente y se leen juntos (en Pocket el
-          // pre-roll ya esperaba al segundo trozo, así que ahora se ahorra además su síntesis).
+            inputs.type == TtsModelType.POCKET ||
+              inputs.type == TtsModelType.SUPERTONIC ||
+              inputs.type == TtsModelType.MEDIAPIPE,
+          // Pocket, Supertonic y MediaPipe pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si
+          // el primer trozo es minúsculo se espera a la frase siguiente y se leen juntos.
           holdTinyFirst =
-            inputs.type == TtsModelType.SUPERTONIC || inputs.type == TtsModelType.POCKET,
+            inputs.type == TtsModelType.SUPERTONIC ||
+              inputs.type == TtsModelType.POCKET ||
+              inputs.type == TtsModelType.MEDIAPIPE,
         ),
       )
     live = l
@@ -443,11 +475,16 @@ object TtsManager {
       TtsModelType.POCKET -> 220
       TtsModelType.KOKORO -> 80
       TtsModelType.SUPERTONIC -> 220
+      TtsModelType.MEDIAPIPE -> 220
     }
 
-  /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro no tiene pasos. */
+  /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro y MediaPipe no. */
   private fun stepsFor(settings: TtsSettingsStore, type: TtsModelType): Int =
-    if (type == TtsModelType.SUPERTONIC) settings.supertonicSteps() else settings.numSteps()
+    when (type) {
+      TtsModelType.SUPERTONIC -> settings.supertonicSteps()
+      TtsModelType.MEDIAPIPE -> 0
+      else -> settings.numSteps()
+    }
 
   /**
    * Prepara el motor del modelo activo. Reutiliza el que ya esté cargado con la misma clave y
@@ -472,6 +509,7 @@ object TtsManager {
         if (existing != null && engineKey == key) existing
         else {
           engine?.release(); engine = null
+          mediaPipeEngine?.release(); mediaPipeEngine = null
           supertonicEngine?.release(); supertonicEngine = null
           existing?.release()
           SherpaKokoroEngine(kf, engineThreads, lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
@@ -483,6 +521,29 @@ object TtsManager {
           }
         }
       Ready(eng.sampleRate) { chunk, _, cb -> eng.generate(chunk, sid, speed, cb) }
+    } else if (inputs.type == TtsModelType.MEDIAPIPE) {
+      val model = inputs.mediaPipeModel!!
+      val key = "mediapipe|${model.absolutePath}|t$engineThreads"
+      val existing = mediaPipeEngine
+      val eng: MediaPipePocketEngine =
+        if (existing != null && engineKey == key) existing
+        else {
+          // Solo un motor en memoria: cambiar de familia libera los otros.
+          engine?.release(); engine = null
+          kokoroEngine?.release(); kokoroEngine = null
+          supertonicEngine?.release(); supertonicEngine = null
+          existing?.release()
+          MediaPipePocketEngine(app, model, threads = engineThreads).also {
+            val t0 = System.currentTimeMillis()
+            it.load()
+            Log.i(TAG, "Pocket MediaPipe cargado en ${System.currentTimeMillis() - t0} ms")
+            mediaPipeEngine = it
+            engineKey = key
+          }
+        }
+      val voiceId = inputs.mediaPipeVoice
+      val locale = inputs.mediaPipeLocale
+      Ready(eng.sampleRate) { chunk, _, cb -> eng.generate(chunk, voiceId, locale, speed, cb) }
     } else if (inputs.type == TtsModelType.SUPERTONIC) {
       val sf = inputs.supertonicFiles!!
       val sid = TtsVoiceRef.supertonicSid(inputs.voiceRef) ?: 0
@@ -495,6 +556,7 @@ object TtsManager {
           // Solo un motor en memoria: cambiar de familia libera los otros dos.
           engine?.release(); engine = null
           kokoroEngine?.release(); kokoroEngine = null
+          mediaPipeEngine?.release(); mediaPipeEngine = null
           existing?.release()
           SherpaSupertonicEngine(sf, engineThreads).also {
             val t0 = System.currentTimeMillis()
@@ -516,6 +578,7 @@ object TtsManager {
         else {
           kokoroEngine?.release(); kokoroEngine = null
           supertonicEngine?.release(); supertonicEngine = null
+          mediaPipeEngine?.release(); mediaPipeEngine = null
           existing?.release()
           SherpaPocketEngine(pf, engineThreads).also {
             val t0 = System.currentTimeMillis()
@@ -575,13 +638,14 @@ object TtsManager {
     val speed = settings.speed()
     val steps = stepsFor(settings, inputs.type)
     val engineThreads = ttsEngineThreads(settings)
-    val stepsText = if (inputs.type == TtsModelType.KOKORO) "" else "pasos=$steps "
+    val sinPasos = inputs.type == TtsModelType.KOKORO || inputs.type == TtsModelType.MEDIAPIPE
+    val stepsText = if (sinPasos) "" else "pasos=$steps "
     val isPocket = inputs.type == TtsModelType.POCKET
     val stats = JobStats()
     Log.i(
       TAG,
       "Turno de voz: ${inputs.type.label}, " +
-        (if (inputs.type == TtsModelType.KOKORO) "sin pasos" else "pasos=$steps") +
+        (if (sinPasos) "sin pasos" else "pasos=$steps") +
         ", hilos=$engineThreads, velocidad=$speed" + if (live != null) ", en vivo" else "",
     )
     executor.execute {
@@ -609,6 +673,7 @@ object TtsManager {
           when (inputs.type) {
             TtsModelType.POCKET -> POCKET_PRE_ROLL_MS.toLong() * sr / 1000
             TtsModelType.SUPERTONIC -> SUPERTONIC_PRE_ROLL_MS.toLong() * sr / 1000
+            TtsModelType.MEDIAPIPE -> MEDIAPIPE_PRE_ROLL_MS.toLong() * sr / 1000
             else -> 0L
           }
         player.execute {

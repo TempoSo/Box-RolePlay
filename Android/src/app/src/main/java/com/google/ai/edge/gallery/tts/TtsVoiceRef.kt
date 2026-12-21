@@ -11,6 +11,7 @@ object TtsVoiceRef {
   private const val KOKORO = "kokoro:"
   private const val SUPERTONIC = "supertonic:"
   private const val SUPERTONIC_FILE = "supertonic_file:"
+  private const val MEDIAPIPE = "mediapipe:"
 
   fun kokoro(sid: Int): String = "$KOKORO$sid"
 
@@ -47,6 +48,14 @@ object TtsVoiceRef {
 
   fun isSupertonicFile(ref: String?): Boolean = supertonicFilePath(ref) != null
 
+  /** Voz de Pocket MediaPipe: id integrado (`lola`, `alba`) o lateral `voices/<id>.bin`. */
+  fun mediapipe(voiceId: String): String = "$MEDIAPIPE${voiceId.trim()}"
+
+  fun mediapipeId(ref: String?): String? =
+    ref?.takeIf { it.startsWith(MEDIAPIPE) }?.removePrefix(MEDIAPIPE)?.trim()?.takeIf { it.isNotEmpty() }
+
+  fun isMediaPipe(ref: String?): Boolean = mediapipeId(ref) != null
+
   /** Motor al que pertenece la referencia; null si no es utilizable. */
   fun typeOf(ref: String?): TtsModelType? =
     when {
@@ -54,6 +63,7 @@ object TtsVoiceRef {
       isSupertonic(ref) -> TtsModelType.SUPERTONIC
       isSupertonicFile(ref) ->
         supertonicFilePath(ref)?.let(::File)?.takeIf { it.exists() }?.let { TtsModelType.SUPERTONIC }
+      isMediaPipe(ref) -> TtsModelType.MEDIAPIPE
       ref != null && File(ref).exists() -> TtsModelType.POCKET
       else -> null
     }

@@ -73,6 +73,13 @@ class TtsSettingsStore(context: Context) {
 
   fun setSupertonicDefaultSid(sid: Int) = prefs.edit().putInt("supertonic_sid", sid.coerceAtLeast(0)).apply()
 
+  /** Voz de Pocket MediaPipe por defecto (id integrado o lateral `voices/<id>.bin`). */
+  fun mediaPipeVoice(): String =
+    prefs.getString("mediapipe_voice", null)?.takeIf { it.isNotBlank() } ?: "lola"
+
+  fun setMediaPipeVoice(voiceId: String) =
+    prefs.edit().putString("mediapipe_voice", voiceId.trim().ifEmpty { "lola" }).apply()
+
   /** Idioma de Supertonic. Se toma del dispositivo si es uno de los que trae el modelo. */
   fun supertonicLang(): String {
     val saved = prefs.getString("supertonic_lang", null)?.lowercase().orEmpty()

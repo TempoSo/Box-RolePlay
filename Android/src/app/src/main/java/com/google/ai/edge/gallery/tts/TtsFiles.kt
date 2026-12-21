@@ -44,7 +44,9 @@ object TtsFiles {
         while (c.moveToNext()) {
           val id = c.getString(0)
           val name = c.getString(1)
-          if (!PocketModelFiles.isPart(name) && !SupertonicModelFiles.isPart(name)) continue
+          if (!PocketModelFiles.isPart(name) && !SupertonicModelFiles.isPart(name) &&
+            !MediaPipePocketModelFiles.isPart(name)
+          ) continue
           val doc = DocumentsContract.buildDocumentUriUsingTree(tree, id)
           resolver.openInputStream(doc)?.use { input ->
             File(target, name).outputStream().use { input.copyTo(it) }

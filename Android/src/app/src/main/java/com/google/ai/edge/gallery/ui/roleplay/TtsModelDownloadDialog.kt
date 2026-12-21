@@ -61,7 +61,11 @@ private const val KOKORO_REPO = "csukuangfj/kokoro-multi-lang-v1_0"
 // Supertonic 3: 31 idiomas y 10 voces incluidas en voice.bin (24 kHz, archivos int8 en la raíz).
 private const val SUPERTONIC_REPO = "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
 
-/** Una opción descargable: un modelo Pocket, Kokoro o Supertonic. */
+// PocketTTS vía MediaPipe + LiteRT (español, 126 MB, voces integradas lola/alba + laterales PKTV).
+private const val MEDIAPIPE_REPO = "litert-community/pocket-tts"
+private const val MEDIAPIPE_FILE = "pocket_tts_es_int8.litertlm"
+
+/** Una opción descargable: un modelo Pocket, Kokoro, Supertonic o Pocket MediaPipe. */
 private class Choice(
   val type: TtsModelType,
   val label: String,
@@ -69,6 +73,7 @@ private class Choice(
   val pocket: PocketVariant?,
   val kokoro: KokoroVariant?,
   val supertonic: SupertonicVariant? = null,
+  val singleFile: com.google.ai.edge.gallery.data.characters.HfFile? = null,
 )
 
 /**
@@ -99,16 +104,37 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
         withContext(Dispatchers.IO) {
           runCatching {
             val tree = HfClient.treeFiles(repo)
+            val mediaPipe =
+              tree
+                .filter {
+                  val rel = it.path.substringBeforeLast('/', "")
+                  rel.isEmpty() && it.name.endsWith(".litertlm") && it.name.startsWith("pocket_tts_")
+                }
+                .sortedBy { if (it.name == MEDIAPIPE_FILE) 0 else 1 }
+                .map {
+                  Choice(
+                    TtsModelType.MEDIAPIPE,
+                    "Pocket MediaPipe · " + it.name.removeSuffix(".litertlm"),
+                    it.size,
+                    null,
+                    null,
+                    singleFile = it,
+                  )
+                }
             PocketHfSelect.variants(tree).map { Choice(TtsModelType.POCKET, it.label, it.totalBytes, it, null) } +
               KokoroHfSelect.variants(tree).map { Choice(TtsModelType.KOKORO, it.label, it.totalBytes, null, it) } +
-              SupertonicHfSelect.variants(tree).map { Choice(TtsModelType.SUPERTONIC, it.label, it.totalBytes, null, null, it) }
+              SupertonicHfSelect.variants(tree).map { Choice(TtsModelType.SUPERTONIC, it.label, it.totalBytes, null, null, it) } +
+              mediaPipe
           }
         }
       busy = false
       res.onSuccess {
         variants = it
-        picked = it.firstOrNull { v -> v.pocket?.folder == preferredFolder } ?: it.firstOrNull()
-        status = if (it.isEmpty()) "No encontré ningún modelo de voz compatible (Pocket TTS, Kokoro o Supertonic) en ese repositorio."
+        picked =
+          it.firstOrNull { v -> v.pocket?.folder == preferredFolder }
+            ?: it.firstOrNull { v -> v.singleFile?.name == preferredFolder }
+            ?: it.firstOrNull()
+        status = if (it.isEmpty()) "No encontré ningún modelo de voz compatible (Pocket, Kokoro, Supertonic o Pocket MediaPipe) en ese repositorio."
         else "${it.size} modelo(s) compatible(s) encontrado(s). Elige uno:"
       }.onFailure { status = "No se pudo leer el repo: ${it.message}" }
     }
@@ -127,6 +153,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           // Lista común: archivo remoto → ruta local (Kokoro trae subcarpetas: espeak-ng-data/…).
           val jobs: List<Triple<com.google.ai.edge.gallery.data.characters.HfFile, String, String>> =
             when {
+              v.singleFile != null -> listOf(Triple(v.singleFile, v.singleFile.name, v.singleFile.name))
               v.pocket != null -> v.pocket.files.map { Triple(it.file, it.localName, it.localName) }
               v.kokoro != null -> v.kokoro.files.map { Triple(it.file, it.localPath, it.localPath) }
               else -> v.supertonic!!.files.map { Triple(it.file, it.localPath, it.localPath) }
@@ -208,7 +235,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
+          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voces lola/alba y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.
@@ -224,6 +251,9 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           }
           OutlinedButton(onClick = { repoInput = SUPERTONIC_REPO; preferredFolder = ""; search() }, enabled = !busy) {
             Text("Supertonic", maxLines = 1, softWrap = false)
+          }
+          OutlinedButton(onClick = { repoInput = MEDIAPIPE_REPO; preferredFolder = MEDIAPIPE_FILE; search() }, enabled = !busy) {
+            Text("Pocket MediaPipe", maxLines = 1, softWrap = false)
           }
           OutlinedButton(onClick = { search() }, enabled = !busy) { Text("Buscar", maxLines = 1, softWrap = false) }
         }

@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/** Una voz guardada de la biblioteca: su muestra vive en `tts/voices/<id>.wav`. */
+/** Una voz guardada de la biblioteca: su muestra vive en `tts/voices/<id>.wav` o en su formato de motor. */
 data class Voice(
     val id: String,
     val name: String,
@@ -23,7 +23,26 @@ data class Voice(
     val score: Int = 0,
     /** Observaciones del usuario sobre esta voz. */
     val notes: String = "",
-)
+    /** Motor de la voz: "pocket" (WAV clonable), "supertonic" (estilo) o "mediapipe" (lateral PKTV). */
+    val engine: String = ENGINE_POCKET,
+    /** Referencia de voz para motores sin WAV (`supertonic_file:…` o `mediapipe:<id>`). */
+    val ref: String = "",
+) {
+    companion object {
+        const val ENGINE_POCKET = "pocket"
+        const val ENGINE_SUPERTONIC = "supertonic"
+        const val ENGINE_MEDIAPIPE = "mediapipe"
+    }
+
+    fun engineLabel(): String =
+        when (engine) {
+            ENGINE_SUPERTONIC -> "Supertonic"
+            ENGINE_MEDIAPIPE -> "Pocket MediaPipe"
+            else -> "Pocket Sherpa"
+        }
+
+    fun isWav(): Boolean = engine == ENGINE_POCKET
+}
 
 /** Lógica pura de la biblioteca de voces (BUG-041): nombres, búsqueda, JSON y migración. */
 object VoiceLibrary {
@@ -94,6 +113,8 @@ object VoiceLibrary {
                         put("tags", buildJsonArray { v.tags.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
                         put("score", v.score)
                         put("notes", v.notes)
+                        if (v.engine != Voice.ENGINE_POCKET) put("engine", v.engine)
+                        if (v.ref.isNotBlank()) put("ref", v.ref)
                     }
                 )
             }
@@ -112,6 +133,8 @@ object VoiceLibrary {
                     durationMs = o["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
                     score = o["score"]?.jsonPrimitive?.intOrNull ?: 0,
                     notes = o["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    engine = o["engine"]?.jsonPrimitive?.contentOrNull ?: Voice.ENGINE_POCKET,
+                    ref = o["ref"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 )
             }
         }.getOrDefault(emptyList())

@@ -76,7 +76,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { VoiceStore(context) }
-    var voices by remember { mutableStateOf(store.all()) }
+    var voices by remember { mutableStateOf(store.all().filter { it.isWav() }) }
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<Pending?>(null) }
     var pendingName by remember { mutableStateOf("") }
@@ -224,7 +224,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                                     val saved = store.add(p.bytes, pendingName, pendingTags, cleanVoice)
                                     if (saved == null) Toast.makeText(context, "No se pudo guardar la voz.", Toast.LENGTH_LONG).show()
                                     else {
-                                        voices = store.all(); pending = null
+                                        voices = store.all().filter { it.isWav() }; pending = null
                                         if (store.lastNotes.isNotEmpty()) Toast.makeText(context, store.lastNotes.joinToString("\n"), Toast.LENGTH_LONG).show()
                                     }
                                 },
@@ -315,7 +315,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
             confirmButton = {
                 TextButton(onClick = {
                     player.stop(); playingKey = null
-                    store.delete(v.id); voices = store.all(); deleting = null
+                    store.delete(v.id); voices = store.all().filter { it.isWav() }; deleting = null
                 }) { Text("Borrar") }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
