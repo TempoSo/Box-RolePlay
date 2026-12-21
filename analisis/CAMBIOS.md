@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Llamada: MediaPipe empieza antes (cláusulas + colchón) y el visualizador respira mientras piensa
+
+- **Rama**: `desarrollo`.
+- **Contexto**: con MediaPipe 1.5.0 la voz ya funciona y la memoria queda estable (~4,6 GB con GGUF), pero el log muestra que la primera frase de 114-120 car tardaba 13-14 s en sintetizarse (RTF 1,9); con `sentenceOnly` la voz empezaba cuando el texto ya se había terminado de mostrar (`voz→primer audio` 18,9-20,7 s). Además, en el estado «Pensando…» sin voz de micrófono ni TTS el visualizador quedaba totalmente quieto.
+- **Qué**:
+  - **MediaPipe en trozos más cortos** (`TtsManager.kt`): `sentenceOnly` solo para Pocket y Supertonic; MediaPipe usa cláusulas con ventana de 100 caracteres y `MEDIAPIPE_PRE_ROLL_MS` 1200→1800 ms, para arrancar antes (primeras cláusulas más cortas) y encadenar con colchón sin huecos.
+  - **Visualizador pensando** (`VoiceVisualizer.kt`, `VoiceProOverlay.kt`): nuevo parámetro `thinking` (= `inProgress && !speaking`); mientras piensa sin voz, un `breathMix` suavizado añade un latido lento de amplitud baja (0,08-0,24) sobre la energía real. Si el usuario habla o el TTS suena, manda la voz real; al volver el pensamiento, respira de nuevo.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `.../ui/common/chat/VoiceVisualizer.kt`, `.../ui/common/chat/VoiceProOverlay.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: reducir el retraso de la voz en MediaPipe para que acompañe a la aparición del texto, y mantener la estética del orbe/onda/barras/anillo durante el pensamiento sin volver a palpitar en silencio cuando está escuchando.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 550 pruebas, 0 fallos**) y APK release arm64 generado.
+
 ### 2026-12-20 — Pocket MediaPipe: MediaPipe 1.5.0 y voces integradas según el idioma del `.litertlm`
 
 - **Rama**: `desarrollo`.

@@ -47,12 +47,19 @@ fun VoiceVisualizer(
   listening: Boolean,
   loading: Boolean,
   level: Float,
+  /**
+   * El modelo está pensando/generando pero no hay voz todavía: el visualizador respira solo con una
+   * amplitud baja (como antes del cambio de «seguir solo la voz») para no quedarse congelado.
+   */
+  thinking: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
     val active = speaking || listening || loading
     val latestLevel by rememberUpdatedState(level.coerceIn(0f, 1f))
     val latestActive by rememberUpdatedState(active)
+    val latestThinking by rememberUpdatedState(thinking && !speaking)
     var smooth by remember { mutableFloatStateOf(0f) }
+    var breathMix by remember { mutableFloatStateOf(0f) }
     var phase by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
@@ -67,13 +74,20 @@ fun VoiceVisualizer(
                 val tau = if (target > smooth) 0.06f else 0.22f
                 smooth += (target - smooth) * (1f - exp(-dt / tau))
                 if (smooth < 0.004f) smooth = 0f
+                // Mezcla del «respirar» del estado pensando: entra y sale suave al empezar/parar.
+                val breathTarget = if (latestThinking) 1f else 0f
+                breathMix += (breathTarget - breathMix) * (1f - exp(-dt / 0.28f))
+                if (breathMix < 0.001f) breathMix = 0f
                 phase += dt
             }
         }
     }
 
     Canvas(modifier) {
-        val energy = smooth
+        // Mientras piensa sin voz: latido lento y suave (0,08–0,24). Si llega voz (micrófono o
+        // TTS), manda la energía real y el respirar casi desaparece.
+        val breath = breathMix * (0.16f + 0.08f * sin(phase * 1.8f))
+        val energy = (smooth + (1f - smooth) * breath).coerceIn(0f, 1f)
         val dim = if (loading) 0.62f else 1f
         when (style) {
             VoiceVisualizerStyle.ORBE -> drawOrbStyle(color, energy, phase, dim)

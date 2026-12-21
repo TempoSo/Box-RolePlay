@@ -339,6 +339,7 @@ fun VoiceProOverlay(
               accent = animatedColor,
               stateText = stateText,
               speaking = speaking,
+              thinking = inProgress && !speaking,
               active = active,
               loading = loading,
               voiceOn = voiceOn,
@@ -353,6 +354,7 @@ fun VoiceProOverlay(
               stateText = stateText,
               hint = minimalHint,
               speaking = speaking,
+              thinking = inProgress && !speaking,
               active = active,
               loading = loading,
               voiceOn = voiceOn,
@@ -454,6 +456,7 @@ private fun MinimalCallContent(
   stateText: String,
   hint: String,
   speaking: Boolean,
+  thinking: Boolean,
   active: Boolean,
   loading: Boolean,
   voiceOn: Boolean,
@@ -477,6 +480,7 @@ private fun MinimalCallContent(
         listening = active,
         loading = loading,
         level = level,
+        thinking = thinking,
         modifier = Modifier.fillMaxSize(),
       )
     }
@@ -534,6 +538,7 @@ private fun ExpandedCallContent(
   accent: Color,
   stateText: String,
   speaking: Boolean,
+  thinking: Boolean,
   active: Boolean,
   loading: Boolean,
   voiceOn: Boolean,
@@ -596,6 +601,7 @@ private fun ExpandedCallContent(
           listening = active,
           loading = loading,
           level = level,
+          thinking = thinking,
           modifier = Modifier.fillMaxSize(),
         )
       }
