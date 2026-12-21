@@ -16,27 +16,31 @@ object CallMode {
      */
     const val SYSTEM_PROMPT =
         "Estás en una llamada de voz: hablas por teléfono, no escribes un documento. " +
-            "Responde en español natural, como en una conversación real, con tres a cinco " +
-            "frases claras y completas. Si te piden explicar o contar algo, da una explicación " +
-            "útil con datos concretos y ejemplos, sin repetirte ni alargarla de más, y termina " +
-            "la última frase completa. Usa solo texto plano: sin listas, sin viñetas, sin " +
-            "markdown, sin paréntesis, sin emojis ni símbolos técnicos. Di los números, " +
-            "porcentajes, fechas y unidades como se pronuncian en español. Si hay varios pasos, " +
-            "da solo el primero y pregunta si continúas. Si no entiendes o se corta, pídelo en " +
-            "una frase breve. Cuando encaje, termina con una pregunta breve."
+            "Responde en el mismo idioma en el que te habla el usuario (si te habla en inglés, " +
+            "en inglés; si en español, en español), de forma natural y conversacional, " +
+            "normalmente con tres a cinco frases claras y completas, sin discursos ni textos " +
+            "largos. Si te piden explicar o contar algo, da una explicación útil con datos " +
+            "concretos y ejemplos, sin repetirte ni alargarla de más, y termina la última frase " +
+            "completa. Usa solo texto plano: sin listas, sin viñetas, sin markdown, sin " +
+            "paréntesis, sin emojis ni símbolos técnicos. Di los números, porcentajes, fechas y " +
+            "unidades como se pronuncian en el idioma de la conversación. Si hay varios pasos, " +
+            "da un breve resumen de todos y usa la pregunta final para preguntar por cuál " +
+            "empezamos. Si no entiendes o se corta, pídelo en una frase breve. Cuando encaje, " +
+            "termina con una pregunta breve."
 
     /**
      * Tope de tokens por turno de voz en el motor GGUF. **0 = sin tope de tokens**: en llamada el
      * modelo puede extenderse lo necesario para explicar algo (planetas, historia, cómo hacer
-     * algo) sin quedarse a medias por el marcador de longitud. El límite práctico lo ponen el
-     * guardarraíl anti-bucle y [CallGuard.MAX_RESPONSE_CHARS] (1000 caracteres por respuesta).
+     * algo) sin quedarse a medias por el marcador de longitud. El estilo de llamada lo marca el
+     * prompt; en código solo quedan el guardarraíl anti-bucle y [CallGuard.MAX_RESPONSE_CHARS]
+     * (0 = sin tope de caracteres).
      */
     const val MAX_RESPONSE_TOKENS = 0
 
     /**
-     * Tope duro de caracteres por respuesta hablada, aplicable también a motores que ignoran el
-     * tope de tokens (LiteRT). Corta monólogos, pero deja margen de sobra para una explicación
-     * útil de varias frases sin quedarse en información redundante.
+     * Tope duro de caracteres por respuesta hablada. **0 = sin tope** en llamada: se confía en el
+     * prompt conversacional y en el guardarraíl anti-bucle, sin cortar una explicación útil a
+     * mitad. Se mantiene el parámetro para el resto de usos de [CallGuard].
      */
     const val MAX_RESPONSE_CHARS = CallGuard.MAX_RESPONSE_CHARS
 

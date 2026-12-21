@@ -12,7 +12,12 @@ package com.google.ai.edge.gallery.data.characters
  * Todo es lógica pura y determinista (sin Android) para poder probarla sin motor ni UI.
  */
 object CallGuard {
-    const val MAX_RESPONSE_CHARS = 1000
+    /**
+     * Tope de caracteres por defecto. **0 = sin tope**: en modo llamada el estilo lo controla el
+     * prompt y solo queda activo el anti-bucle; las funciones con un `maxChars` explícito siguen
+     * cortando como antes.
+     */
+    const val MAX_RESPONSE_CHARS = 0
 
     /** Margen extra para que el modelo termine la frase que cruza el tope antes de cortar. */
     const val LIMIT_GRACE_CHARS = 120
@@ -64,9 +69,9 @@ object CallGuard {
         return HALLUCINATIONS.any { compact.contains(it) }
     }
 
-    /** ¿La respuesta ya supera el tope de caracteres del modo llamada? */
+    /** ¿La respuesta ya supera el tope de caracteres del modo llamada? 0 = sin tope. */
     fun exceedsLimit(text: String, maxChars: Int = MAX_RESPONSE_CHARS): Boolean =
-        text.length > maxChars
+        maxChars > 0 && text.length > maxChars
 
     /** ¿El texto termina en final de frase (ignora comillas o paréntesis de cierre)? */
     fun endsSentence(text: String): Boolean {
@@ -88,6 +93,7 @@ object CallGuard {
         maxChars: Int = MAX_RESPONSE_CHARS,
         graceChars: Int = LIMIT_GRACE_CHARS,
     ): Boolean {
+        if (maxChars <= 0) return false
         if (!exceedsLimit(text, maxChars)) return false
         if (text.length > maxChars + graceChars) return true
         return endsSentence(text)
@@ -186,7 +192,7 @@ object CallGuard {
         maxChars: Int = MAX_RESPONSE_CHARS,
         graceChars: Int = LIMIT_GRACE_CHARS,
     ): String {
-        if (text.length <= maxChars) return text
+        if (maxChars <= 0 || text.length <= maxChars) return text
         val limit = maxChars.coerceAtLeast(20)
         val after = firstSentenceEnd(text, limit, minOf(text.length, limit + graceChars))
         if (after > 0) return text.substring(0, after).trim()

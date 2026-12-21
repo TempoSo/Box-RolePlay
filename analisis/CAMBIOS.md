@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-21 — Prompt de llamada: sigue el idioma del usuario, resume todos los pasos y sin tope de caracteres
+
+- **Rama**: `desarrollo`.
+- **Contexto**: el prompt de llamada pedía responder en español fijo y, si había varios pasos, dar solo el primero. El usuario quería que el idioma alternara con el que habla él, que se resumieran todos los pasos y se preguntara por cuál empezar, y que el estilo de llamada lo marque el prompt en vez de un tope fijo de longitud.
+- **Qué**:
+  - **Prompt** (`CallMode.kt`): «Responde en el mismo idioma en el que te habla el usuario (si te habla en inglés, en inglés; si en español, en español)…», estilo natural/conversacional sin discursos ni textos largos; con varios pasos: breve resumen de todos y la pregunta final pregunta por cuál empezamos; números/unidades en el idioma de la conversación.
+  - **Sin tope** (`CallMode.kt`, `CallGuard.kt`): `MAX_RESPONSE_TOKENS = 0` (ya lo estaba) y `MAX_RESPONSE_CHARS = 0`; `exceedsLimit`/`shouldCutForLimit`/`trimToLimit` tratan `maxChars <= 0` como sin tope. Se mantiene el guardarraíl anti-bucle y los topes siguen disponibles cuando se pasa un `maxChars` explícito.
+  - **Pruebas** (`CallGuardTest.kt`): verifica idioma dinámico, resumen de pasos, ausencia de «Responde en español» y tope 0 de tokens/caracteres.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CallMode.kt`, `.../data/characters/CallGuard.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CallGuardTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: llamada más natural en cualquier idioma, respuestas informativas completas sin cortes por longitud y control del estilo por el prompt.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 550 pruebas, 0 fallos**) y APK release arm64 generado.
+
 ### 2026-12-20 — Llamada: latido de fondo siempre visible, más colchón en MediaPipe y respuestas sin tope de tokens
 
 - **Rama**: `desarrollo`.
