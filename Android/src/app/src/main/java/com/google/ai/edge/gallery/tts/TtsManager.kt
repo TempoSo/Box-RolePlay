@@ -304,11 +304,12 @@ object TtsManager {
   private const val SUPERTONIC_PRE_ROLL_MS = 2400
 
   /**
-   * Pocket MediaPipe sintetiza por frase completa y tarda entre 1,2 y 1,9 veces lo que dura el
-   * audio: con trozos por cláusula (~100 car) conviene algo más de colchón para encadenarlos sin
-   * pausas. El primer trozo tarda menos que una frase entera, así que la voz empieza antes.
+   * Pocket MediaPipe sintetiza por cláusula (~100 car) y compite con el LLM por CPU: en el log su
+   * RTF varía de 0,6 a 1,2 por trozo. Con un colchón inicial de 5 s se evitan los huecos de 6 s
+   * que hacían «tartamudear» entre frases (con 1,8 s se quedaba sin cola en el tercer trozo). Si
+   * la respuesta es corta, `producerDone` lo libera antes.
    */
-  private const val MEDIAPIPE_PRE_ROLL_MS = 1800
+  private const val MEDIAPIPE_PRE_ROLL_MS = 5000
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -321,7 +322,7 @@ object TtsManager {
    * volver a quedarse sin audio a los pocos milisegundos (antes 600 ms: con frases largas el
    * motor necesita más ventaja).
    */
-  private const val RESUME_BUFFER_MS = 1000
+  private const val RESUME_BUFFER_MS = 1500
 
   /** Lee [message] con la voz del personaje actual (o la predeterminada). */
   fun speak(context: Context, message: String) {

@@ -10,17 +10,18 @@ import org.junit.Test
 class CallGuardTest {
     @Test fun promptDeLlamadaEsBreveYConReglasConcretas() {
         val palabras = CallMode.SYSTEM_PROMPT.trim().split(Regex("\\s+")).size
-        assertTrue("el prompt debe ser corto para un 4B: $palabras palabras", palabras in 60..125)
+        assertTrue("el prompt debe ser corto para un 4B: $palabras palabras", palabras in 60..135)
         val p = CallMode.SYSTEM_PROMPT
-        assertTrue(p.contains("dos a cuatro frases"))
+        assertTrue(p.contains("tres a cinco frases"))
+        assertTrue(p.contains("datos concretos"))
         assertTrue(p.contains("termina la última frase"))
         assertTrue(p.contains("sin listas"))
         assertTrue(p.contains("sin markdown"))
         assertTrue(p.contains("español"))
         assertTrue(p.contains("solo el primero"))
         assertTrue(p.contains("pregunta"))
-        assertTrue("las respuestas deben caber en algo más que un saludo", CallMode.MAX_RESPONSE_TOKENS >= 140)
-        assertTrue(CallGuard.MAX_RESPONSE_CHARS >= 480)
+        assertEquals("sin tope de tokens en llamada", 0, CallMode.MAX_RESPONSE_TOKENS)
+        assertTrue(CallGuard.MAX_RESPONSE_CHARS >= 900)
     }
 
     @Test fun appendToNoTocaElChatNormalYAñadeAlFinalEnLlamada() {

@@ -57,9 +57,7 @@ fun VoiceVisualizer(
     val active = speaking || listening || loading
     val latestLevel by rememberUpdatedState(level.coerceIn(0f, 1f))
     val latestActive by rememberUpdatedState(active)
-    val latestThinking by rememberUpdatedState(thinking && !speaking)
     var smooth by remember { mutableFloatStateOf(0f) }
-    var breathMix by remember { mutableFloatStateOf(0f) }
     var phase by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(Unit) {
@@ -74,19 +72,17 @@ fun VoiceVisualizer(
                 val tau = if (target > smooth) 0.06f else 0.22f
                 smooth += (target - smooth) * (1f - exp(-dt / tau))
                 if (smooth < 0.004f) smooth = 0f
-                // Mezcla del «respirar» del estado pensando: entra y sale suave al empezar/parar.
-                val breathTarget = if (latestThinking) 1f else 0f
-                breathMix += (breathTarget - breathMix) * (1f - exp(-dt / 0.28f))
-                if (breathMix < 0.001f) breathMix = 0f
                 phase += dt
             }
         }
     }
 
     Canvas(modifier) {
-        // Mientras piensa sin voz: latido lento y suave (0,08–0,24). Si llega voz (micrófono o
-        // TTS), manda la energía real y el respirar casi desaparece.
-        val breath = breathMix * (0.16f + 0.08f * sin(phase * 1.8f))
+        // Latido de fondo SIEMPRE presente y muy suave (0,09-0,21): evita que la onda quede como
+        // una línea recta en los silencios del micrófono, mientras piensa o en los 2-3 s previos a
+        // que el TTS empiece. Cuando hay voz real (micrófono o TTS), manda la energía y el latido
+        // casi desaparece (1 - smooth).
+        val breath = 0.15f + 0.06f * sin(phase * 1.7f)
         val energy = (smooth + (1f - smooth) * breath).coerceIn(0f, 1f)
         val dim = if (loading) 0.62f else 1f
         when (style) {

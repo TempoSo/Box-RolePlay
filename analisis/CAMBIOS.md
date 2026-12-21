@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-20 — Llamada: latido de fondo siempre visible, más colchón en MediaPipe y respuestas sin tope de tokens
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el log `box-log-20261220-223650.txt` el visualizador quedaba recto en los silencios de micrófono y antes de que arrancara el TTS (el latido solo existía en `thinking`); MediaPipe tenía dos pausas por colchón bajo, la primera de ~6,3 s (22:30:25→32:37), porque con 1,8 s de pre-roll el tercer trozo aún se estaba sintetizando; y las respuestas de llamada seguían limitadas a 160 tokens aunque el modelo terminó por EOG en 36-92 tokens, dando explicaciones poco precisas.
+- **Qué**:
+  - **Visualizador** (`VoiceVisualizer.kt`): el latido de fondo ahora está siempre activo y muy suave (`0,15 ± 0,06`, 0,09-0,21) y se superpone a la energía real (`smooth + (1 - smooth) * breath`); en silencio respira sin quedar recto y cuando hablan micrófono o TTS manda la voz.
+  - **Colchón MediaPipe** (`TtsManager.kt`): `MEDIAPIPE_PRE_ROLL_MS` 1800→5000 ms y `RESUME_BUFFER_MS` 1000→1500 ms para que el reproductor tenga cola suficiente antes de arrancar y no se corten las frases (el `producerDone` libera antes si la respuesta es corta).
+  - **Sin tope de tokens en llamada** (`CallMode.kt`, `CallGuard.kt`, `CallGuardTest.kt`): `MAX_RESPONSE_TOKENS` 160→**0** (sin tope; no se envía `max_response_tokens` al motor GGUF), `MAX_RESPONSE_CHARS` 520→**1000** como único guardarraíl de longitud junto al anti-bucle; el prompt pide tres a cinco frases, explicación útil con datos concretos y ejemplos, sin repetirse ni alargarse de más.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/VoiceVisualizer.kt`, `.../tts/TtsManager.kt`, `.../data/characters/CallMode.kt`, `.../data/characters/CallGuard.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CallGuardTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: mantener la estética animada en todo momento sin que parezca un movimiento fuerte, eliminar los entrecortes de MediaPipe y permitir respuestas informativas y completas sin volver a monólogos.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 550 pruebas, 0 fallos**) y APK release arm64 generado.
+
 ### 2026-12-20 — Llamada: MediaPipe empieza antes (cláusulas + colchón) y el visualizador respira mientras piensa
 
 - **Rama**: `desarrollo`.

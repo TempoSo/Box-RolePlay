@@ -12,7 +12,7 @@ package com.google.ai.edge.gallery.data.characters
  * Todo es lógica pura y determinista (sin Android) para poder probarla sin motor ni UI.
  */
 object CallGuard {
-    const val MAX_RESPONSE_CHARS = 520
+    const val MAX_RESPONSE_CHARS = 1000
 
     /** Margen extra para que el modelo termine la frase que cruza el tope antes de cortar. */
     const val LIMIT_GRACE_CHARS = 120
