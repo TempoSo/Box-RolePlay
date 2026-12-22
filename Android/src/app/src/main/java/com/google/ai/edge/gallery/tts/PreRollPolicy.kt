@@ -1,12 +1,14 @@
 package com.google.ai.edge.gallery.tts
 
 /**
- * Política de colchón de arranque/reanudación del TTS.
+ * Política de colchón de arranque del TTS y reanudación tras una pausa.
  *
- * En vez de esperar siempre a N frases fijas, mide cuánto tarda el motor en sintetizar y cuánto
- * audio tiene ya en cola: arranca con una frase si su audio cubre el tiempo que falta para que
- * termine la frase siguiente; si no, espera a la segunda (con tope de [MAX_CHUNKS] frases). Así los
- * motores rápidos (Supertonic) arrancan antes y los lentos (Pocket/Kokoro/MediaPipe) no tartamudean.
+ * Para el arranque inicial, en vez de esperar siempre a N frases fijas, mide cuánto tarda el motor
+ * en sintetizar y cuánto audio tiene ya en cola: arranca con una frase si su audio cubre el tiempo
+ * que falta para que termine la frase siguiente; si no, espera a la segunda (con tope de
+ * [MAX_CHUNKS] frases). Así los motores rápidos (Supertonic) arrancan antes y los lentos
+ * (Pocket/Kokoro/MediaPipe) no tartamudean. Tras una pausa, en cambio, reanuda en cuanto hay el
+ * mínimo de audio en cola (sin volver a esperar frases extra).
  */
 internal object PreRollPolicy {
   /** Tope de frases completas antes de arrancar sí o sí. */
@@ -61,12 +63,15 @@ internal object PreRollPolicy {
     return s.queuedAudioMs >= targetCushionMs(s)
   }
 
-  /** Tras una pausa por colchón bajo: ¿ya hay suficiente cola para reanudar? */
-  fun shouldResume(s: Snapshot): Boolean {
-    if (s.producerDone) return true
-    if (!s.synthInProgress) return false
-    return s.queuedAudioMs >= targetCushionMs(s)
-  }
+  /**
+   * Tras una pausa por colchón bajo: ¿ya hay audio suficiente para reanudar?
+   *
+   * El colchón adaptativo se usa solo para el arranque inicial. Una vez que empieza a sonar la voz, cada
+   * frase se reproduce en cuanto hay audio en cola (mínimo [Snapshot.minAudioMs]); no se espera a
+   * que termine de sintetizarse ni a que el LLM escriba la siguiente, porque eso alargaba la pausa
+   * hasta una frase de más y sonaba a corte entre frases.
+   */
+  fun shouldResume(s: Snapshot): Boolean = s.producerDone || s.queuedAudioMs >= s.minAudioMs
 }
 
 /**

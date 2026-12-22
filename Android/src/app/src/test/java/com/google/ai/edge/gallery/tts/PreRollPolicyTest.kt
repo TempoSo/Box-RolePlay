@@ -58,15 +58,28 @@ class PreRollPolicyTest {
     assertTrue(PreRollPolicy.shouldStart(base.copy(queuedAudioMs = 2650)))
   }
 
-  @Test fun reanudarUsaElMismoCriterioYNoReanudaSinColaSuficiente() {
-    val pausa = snap(chunks = 2, queued = 1000, min = 1500, inProgress = true, startedAt = 0, estimated = 4000, now = 3000)
+  @Test fun reanudarNoEsperaAOtraFraseSoloPideElMinimoEnCola() {
+    // Pausa con una frase ya en cola (p. ej. 11 s) y el LLM aún escribiendo la siguiente:
+    // debe reanudar en cuanto esa frase exista, sin esperar a que empiece/termine la siguiente.
+    val pausa = snap(chunks = 2, queued = 1000, min = 1500, inProgress = false, last = 12000)
     assertFalse(PreRollPolicy.shouldResume(pausa))
-    // Queda 1 s; el mínimo de reanudación (1,5 s) manda.
-    assertEquals(1500L, PreRollPolicy.targetCushionMs(pausa))
-    assertFalse(PreRollPolicy.shouldResume(pausa.copy(queuedAudioMs = 1499)))
     assertTrue(PreRollPolicy.shouldResume(pausa.copy(queuedAudioMs = 1500)))
-    // Si el productor sigue esperando texto, no se reanuda con un solo bloque antiguo.
-    assertFalse(PreRollPolicy.shouldResume(pausa.copy(synthInProgress = false, queuedAudioMs = 9000)))
+    assertTrue(
+      "con 11 s de audio en cola debe reanudar aunque el productor espere al LLM",
+      PreRollPolicy.shouldResume(pausa.copy(synthInProgress = false, queuedAudioMs = 11_280)),
+    )
+    assertTrue(
+      "en plena síntesis de la frase siguiente tampoco espera al colchón predictivo",
+      PreRollPolicy.shouldResume(
+        pausa.copy(
+          synthInProgress = true,
+          synthStartedAtMs = 0,
+          estimatedSynthMs = 20_000,
+          nowMs = 0,
+          queuedAudioMs = 11_280,
+        )
+      ),
+    )
     assertTrue(PreRollPolicy.shouldResume(pausa.copy(producerDone = true, queuedAudioMs = 100)))
   }
 

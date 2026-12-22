@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-22 — Llamada: al reanudar tras una pausa ya no espera otra frase; reproduce cada frase en cuanto está lista
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el log `box-log-20261222-132236.txt` se veía que, tras el arranque adaptativo, una pausa por colchón bajo tardaba mucho en reanudar: MediaPipe esperaba ~3 s de más con la frase 3 ya sintetizada y Supertonic hasta 22 s, porque `PreRollPolicy.shouldResume` exigía `synthInProgress` y el colchón predictivo de la frase siguiente (y si el productor estaba esperando texto del LLM, directamente no reanudaba). El usuario lo percibía como que esperaba a la 4.ª frase para empezar a decir la 3.ª; pasaba igual en Kokoro y Pocket Sherpa.
+- **Qué**:
+  - **Reanudación simple** (`PreRollPolicy.kt`): el colchón adaptativo predictivo queda solo para el **arranque inicial**; tras una pausa, `shouldResume` vuelve a ser `queuedAudioMs >= RESUME_BUFFER_MS` (1500 ms) o `producerDone`, sin exigir que haya una síntesis en curso ni esperar el colchón de la frase siguiente. En cuanto llega una frase a la cola se reanuda la reproducción.
+  - **Pruebas** (`PreRollPolicyTest.kt`): verifica que con 11 s en cola reanuda aunque el productor espere al LLM o esté sintetizando la frase siguiente, y que no reanuda con menos de 1500 ms.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PreRollPolicy.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/PreRollPolicyTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: mantener el arranque natural y adaptativo, pero una vez que la voz ya empezó, no volver a acumular frases de más que alarguen las pausas; que el reproductor siga cada frase individualmente y evitar el tartamudeo con la pausa mínima necesaria.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**81 suites, 558 pruebas, 0 fallos**) y APK release arm64 compilado e instalado en el Motorola.
+
 ### 2026-12-22 — Llamada: colchón adaptativo predictivo según RTF real (1 a 2 frases) y logs de diagnóstico
 
 - **Rama**: `desarrollo`.
