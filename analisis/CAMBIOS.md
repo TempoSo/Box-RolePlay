@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-22 — Llamada: colchón adaptativo predictivo según RTF real (1 a 2 frases) y logs de diagnóstico
+
+- **Rama**: `desarrollo`.
+- **Contexto**: se había puesto un colchón fijo de 2 frases completas en los cuatro motores TTS, lo que daba naturalidad pero sumaba la espera de la segunda frase incluso en motores rápidos. El usuario pidió mantener la naturalidad prioritaria pero recuperar velocidad cuando el motor lo permita, acercándose a ~1,25–1,5 frases.
+- **Qué**:
+  - **Nueva política pura** (`PreRollPolicy.kt`, `PreRollPolicyTest.kt`): `shouldStart`/`shouldResume` calculan cuánto audio hace falta según el tiempo real de síntesis (`SynthTiming`: media móvil de ms/carácter, tiempo estimado de la frase en curso y tiempo restante; margen de seguridad 20 % + 250 ms). Arranca con **1 frase** si la segunda ya se está sintetizando y el audio de la primera cubre el tiempo restante; si no, espera a la **2.ª frase** (tope `MAX_CHUNKS = 2`) o a `producerDone`. Si el productor sigue esperando texto del LLM (`synthInProgress = false`) no arranca con una sola frase para no exponerse a un hueco por la escritura del modelo. Al reanudar tras una pausa aplica el mismo criterio con mínimo `RESUME_BUFFER_MS = 1500 ms`.
+  - **Integración** (`TtsManager.kt`): el productor llama a `SynthTiming.onStart/onDone` por frase; `playBlocks` usa `PreRollPolicy.shouldStart/shouldResume` en vez de `preRollChunks = 2` fijo; se mantienen los mínimos de audio por motor (Pocket 1500, Kokoro 1500, Supertonic 2400, MediaPipe 1500 ms). Los motores rápidos arrancan con una frase; los lentos esperan solo lo necesario.
+  - **Logs para pruebas**: el log por trozo añade `RTF x.xx`; el arranque registra `Voz: arranque con N frase(s), X ms de audio (mín. …, próximo estimado … ms)`; las pausas y reanudaciones por colchón bajo se registran una a una (`Voz: pausa por colchón bajo`, `Voz: reanuda con X ms de colchón`).
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PreRollPolicy.kt`, `.../tts/TtsManager.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/PreRollPolicyTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: equilibrar naturalidad y velocidad usando el comportamiento real de cada motor sin cortar frases ni provocar tartamudeo.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**81 suites, 558 pruebas, 0 fallos**) y APK release arm64 compilado e instalado en el Motorola. Pendiente la escucha real y revisión de log en el Xiaomi con cada motor (ver indicaciones de prueba).
+
 ### 2026-12-22 — Llamada: colchón de dos frases completas y frases enteras en todos los motores TTS
 
 - **Rama**: `desarrollo`.

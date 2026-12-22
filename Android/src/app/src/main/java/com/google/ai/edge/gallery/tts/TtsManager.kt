@@ -311,14 +311,12 @@ object TtsManager {
   private const val KOKORO_PRE_ROLL_MS = 1500
 
   /**
-   * Todos los motores arrancan cuando ya hay [PRE_ROLL_CHUNKS] frases completas listas (o cuando
-   * el productor ha terminado). Mientras suena la primera se sintetiza/encola la siguiente:
-   * colchón estable de dos frases, igual que se hizo con MediaPipe, para priorizar naturalidad y
-   * evitar el tartamudeo entre frases en Pocket, Kokoro, Supertonic y MediaPipe. Se exige además un
-   * mínimo de audio (pre-roll de cada motor) para que dos frases muy cortas no arranquen solas.
+   * Todos los motores usan el colchón adaptativo de [PreRollPolicy]: arrancan con una frase si su
+   * audio ya cubre el tiempo estimado de sintetizar la siguiente, y esperan a la segunda (tope
+   * [PreRollPolicy.MAX_CHUNKS]) cuando el motor es lento. El mínimo de audio de cada motor evita
+   * que una frase muy corta arranque sola y deje un hueco.
    */
   private const val MEDIAPIPE_PRE_ROLL_MS = 1500
-  private const val PRE_ROLL_CHUNKS = 2
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -688,18 +686,16 @@ object TtsManager {
         val bufferedMs = AtomicLong(0)
         val failed = AtomicBoolean(false)
         val producerDone = AtomicBoolean(false)
-        // Todos los motores retienen audio hasta tener dos frases completas (y el mínimo de
-        // colchón de cada uno): así un «¡Hola!» de 0,5 s no suena solo seguido de silencio y las
-        // frases se encadenan sin tartamudeo, igual que ya hacía MediaPipe.
-        val preRollFrames =
+        // Mínimo de audio por motor; el resto lo decide PreRollPolicy según el tiempo real de
+        // síntesis (1 frase si cubre la siguiente, hasta 2 frases como tope).
+        val preRollMinMs =
           when (inputs.type) {
-            TtsModelType.POCKET -> POCKET_PRE_ROLL_MS.toLong() * sr / 1000
-            TtsModelType.SUPERTONIC -> SUPERTONIC_PRE_ROLL_MS.toLong() * sr / 1000
-            TtsModelType.KOKORO -> KOKORO_PRE_ROLL_MS.toLong() * sr / 1000
-            TtsModelType.MEDIAPIPE -> MEDIAPIPE_PRE_ROLL_MS.toLong() * sr / 1000
+            TtsModelType.POCKET -> POCKET_PRE_ROLL_MS.toLong()
+            TtsModelType.SUPERTONIC -> SUPERTONIC_PRE_ROLL_MS.toLong()
+            TtsModelType.KOKORO -> KOKORO_PRE_ROLL_MS.toLong()
+            TtsModelType.MEDIAPIPE -> MEDIAPIPE_PRE_ROLL_MS.toLong()
           }
-        // Los cuatro motores esperan a tener dos frases completas antes de arrancar.
-        val preRollChunks = PRE_ROLL_CHUNKS
+        val timing = SynthTiming()
         val chunksReady = AtomicInteger(0)
         player.execute {
           playBlocks(
@@ -711,9 +707,9 @@ object TtsManager {
             producerDone,
             sr,
             myGen,
-            preRollFrames,
-            preRollChunks,
+            preRollMinMs,
             chunksReady,
+            timing,
             stats,
           )
         }
@@ -743,6 +739,7 @@ object TtsManager {
             if (generation.get() != myGen || failed.get()) break
 
             val t0 = System.currentTimeMillis()
+            timing.onStart(chunk.length, t0)
             var synth =
               if (isPocket) {
                 synthPocketChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed, stats)
@@ -759,22 +756,24 @@ object TtsManager {
               synth = retryChunk(chunk, steps, genChunk, blocks, queued, sr, myGen, failed)
               if (generation.get() != myGen || failed.get()) break
             }
+            val genMs = System.currentTimeMillis() - t0
+            timing.onDone(chunk.length, genMs)
             stats.chunks.incrementAndGet()
             stats.chars.addAndGet(chunk.length)
             stats.audioFrames.addAndGet(synth.frames.toLong())
-            // Una frase completa ya está en la cola del reproductor (para el colchón de 2 frases).
+            // Una frase completa ya está en la cola del reproductor.
             chunksReady.incrementAndGet()
-            val genMs = System.currentTimeMillis() - t0
             // El tiempo ya no incluye esperas de AudioTrack: es el coste real del motor.
             // «colchón» es audio escrito menos audio ya reproducido: lo que queda por sonar.
             val audioMs = synth.frames * 1000L / sr.coerceAtLeast(1)
             val msCar = if (chunk.isNotEmpty()) audioMs.toDouble() / chunk.length else 0.0
+            val rtf = if (audioMs > 0) genMs.toDouble() / audioMs else 0.0
             Log.i(
               TAG,
               "${inputs.type.label}: ${chunk.length} car → ${synth.frames} muestras " +
-                "($audioMs ms de audio, ${fmt1(msCar)} ms/car) en $genMs ms (bloques ${synth.blocks}, " +
-                "primer bloque ${synth.firstMs} ms, colchón ${bufferedMs.get()} ms, " +
-                "${stepsText}hilos=$engineThreads)",
+                "($audioMs ms de audio, ${fmt1(msCar)} ms/car) en $genMs ms (RTF ${fmt2(rtf)}, " +
+                "bloques ${synth.blocks}, primer bloque ${synth.firstMs} ms, " +
+                "colchón ${bufferedMs.get()} ms, ${stepsText}hilos=$engineThreads)",
             )
           }
         } finally {
@@ -805,6 +804,8 @@ object TtsManager {
   }
 
   private fun fmt1(v: Double): String = java.lang.String.format(java.util.Locale.US, "%.1f", v)
+
+  private fun fmt2(v: Double): String = java.lang.String.format(java.util.Locale.US, "%.2f", v)
 
   /** Resultado de sintetizar un trozo: muestras, número de entregas del motor y ms al primer bloque. */
   private class Synth(
@@ -1052,7 +1053,7 @@ object TtsManager {
 
   /**
    * Reproductor: escribe en el AudioTrack los bloques que el sintetizador deja en [blocks].
-   * Con [preRollFrames] > 0 espera a tener ese colchón antes de arrancar (Pocket: evita que un
+   * Con [preRollMinMs] > 0 espera a que [PreRollPolicy] dé el visto bueno antes de arrancar (evita que un
    * «¡Hola!» de 0,5 s suene solo y dé paso a 3 s de silencio). Si a mitad se queda sin datos,
    * pausa el AudioTrack y lo reanuda cuando vuelva a haber colchón, en vez de sufrir underruns.
    */
@@ -1065,9 +1066,9 @@ object TtsManager {
     producerDone: AtomicBoolean,
     sr: Int,
     myGen: Int,
-    preRollFrames: Long,
-    preRollChunks: Int,
+    preRollMinMs: Long,
     chunksReady: AtomicInteger,
+    timing: SynthTiming,
     stats: JobStats,
   ) {
     var out: AudioTrack? = null
@@ -1104,16 +1105,35 @@ object TtsManager {
       // Prioridad de audio también en el reproductor: escribir tarde es un hueco audible.
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
 
-      if (preRollFrames > 0 || preRollChunks > 0) {
-        while (
-          generation.get() == myGen &&
-            !failed.get() &&
-            !producerDone.get() &&
-            (queued.get() < preRollFrames || chunksReady.get() < preRollChunks)
-        ) {
+      if (preRollMinMs > 0) {
+        while (generation.get() == myGen && !failed.get() && !producerDone.get()) {
+          val now = System.currentTimeMillis()
+          val snapshot =
+            timing.snapshot(
+              nowMs = now,
+              queuedAudioMs = queued.get() * 1000L / sr.coerceAtLeast(1),
+              minAudioMs = preRollMinMs,
+              chunksReady = chunksReady.get(),
+              producerDone = producerDone.get(),
+            )
+          if (PreRollPolicy.shouldStart(snapshot)) break
           Thread.sleep(20)
         }
         if (generation.get() != myGen || failed.get()) return
+        val queuedMs = queued.get() * 1000L / sr.coerceAtLeast(1)
+        val inicio =
+          timing.snapshot(
+            nowMs = System.currentTimeMillis(),
+            queuedAudioMs = queuedMs,
+            minAudioMs = preRollMinMs,
+            chunksReady = chunksReady.get(),
+            producerDone = producerDone.get(),
+          )
+        Log.i(
+          TAG,
+          "Voz: arranque con ${chunksReady.get()} frase(s), $queuedMs ms de audio " +
+            "(mín. $preRollMinMs ms, próximo estimado ${PreRollPolicy.remainingSynthMs(inicio)} ms)",
+        )
       }
 
       var playing = false
@@ -1123,7 +1143,6 @@ object TtsManager {
           playing = true
         }
       }
-      val resumeFrames = (RESUME_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
       val pauseFrames = (PAUSE_BUFFER_MS.toLong() * sr / 1000).coerceAtLeast(1)
       // El visualizador de llamada lee la energía real de lo que ya suena: se guardan ventanas de
       // 40 ms con su posición absoluta en la pista y se consulta la que corresponde a la cabeza de
@@ -1161,6 +1180,7 @@ object TtsManager {
           if (playing && !pausedForBuffer && !producerDone.get()) {
             val bufferedFrames = totalFrames - t.playbackHeadPosition
             if (bufferedFrames <= pauseFrames) { // queda margen: pausar antes del underrun
+              Log.i(TAG, "Voz: pausa por colchón bajo (quedan ${bufferedFrames * 1000L / sr} ms)")
               runCatching { t.pause() }
               pausedForBuffer = true
               stats.pauses.incrementAndGet()
@@ -1176,10 +1196,24 @@ object TtsManager {
           break
         }
         if (pausedForBuffer) {
-          while (generation.get() == myGen && !failed.get() && !producerDone.get() && queued.get() < resumeFrames) {
+          while (generation.get() == myGen && !failed.get() && !producerDone.get()) {
+            val now = System.currentTimeMillis()
+            val snapshot =
+              timing.snapshot(
+                nowMs = now,
+                queuedAudioMs = queued.get() * 1000L / sr.coerceAtLeast(1),
+                minAudioMs = RESUME_BUFFER_MS.toLong(),
+                chunksReady = chunksReady.get(),
+                producerDone = producerDone.get(),
+              )
+            if (PreRollPolicy.shouldResume(snapshot)) break
             Thread.sleep(20)
           }
           if (generation.get() != myGen || failed.get()) break
+          Log.i(
+            TAG,
+            "Voz: reanuda con ${queued.get() * 1000L / sr.coerceAtLeast(1)} ms de colchón",
+          )
           t.play()
           pausedForBuffer = false
           playing = true
@@ -1212,6 +1246,7 @@ object TtsManager {
         if (!producerDone.get() && !pausedForBuffer && blocks.isEmpty()) {
           val bufferedFrames = totalFrames - t.playbackHeadPosition
           if (bufferedFrames <= pauseFrames) {
+            Log.i(TAG, "Voz: pausa por colchón bajo (quedan ${bufferedFrames * 1000L / sr} ms)")
             runCatching { t.pause() }
             pausedForBuffer = true
             stats.pauses.incrementAndGet()
