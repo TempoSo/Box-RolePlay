@@ -304,12 +304,14 @@ object TtsManager {
   private const val SUPERTONIC_PRE_ROLL_MS = 2400
 
   /**
-   * Pocket MediaPipe sintetiza por cláusula (~100 car) y compite con el LLM por CPU: en el log su
-   * RTF varía de 0,6 a 1,2 por trozo. Con un colchón inicial de 5 s se evitan los huecos de 6 s
-   * que hacían «tartamudear» entre frases (con 1,8 s se quedaba sin cola en el tercer trozo). Si
-   * la respuesta es corta, `producerDone` lo libera antes.
+   * Pocket MediaPipe: arranca cuando ya hay [MEDIAPIPE_PRE_ROLL_CHUNKS] frases completas listas
+   * (o cuando el productor ha terminado). Mientras suena la primera frase se sintetiza/encola la
+   * siguiente: colchón estable de dos frases sin cortes entre cláusulas. Se exige además un
+   * mínimo de [MEDIAPIPE_MIN_CUSHION_MS] de audio para que dos frases muy cortas no arranquen
+   * solas y dejen un hueco después.
    */
-  private const val MEDIAPIPE_PRE_ROLL_MS = 5000
+  private const val MEDIAPIPE_PRE_ROLL_MS = 1500
+  private const val MEDIAPIPE_PRE_ROLL_CHUNKS = 2
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -389,14 +391,14 @@ object TtsManager {
         SpeechStreamer(
           settings.scope(),
           liveWindowFor(inputs.type),
-          // Pocket y Supertonic: el motor recibe frases enteras (hasta el punto) en vez de trozos
-          // de 5-10 palabras cortados por coma o espacio. Suena más natural y evita entonaciones
-          // de frase terminada a mitad de idea; el colchón de arranque absorbe la espera.
-          // MediaPipe sintetiza lento (RTF ~1,2-1,9): esperar una frase de 120 car a que acabe
-          // retrasaba la voz hasta después de terminar el texto; con cláusulas de ~100 car empieza
-          // antes y se solapa con la generación, con un colchón algo mayor para no cortar.
+          // Los tres motores reciben frases enteras (hasta el punto) en vez de trozos cortados
+          // por coma o cláusula: en MediaPipe cortar por cláusulas hacía que cada trozo se
+          // sintetizara con una entonación nueva y sonaba a tartamudeo entre frases. El colchón
+          // de arranque (para MediaPipe, dos frases completas) da naturalidad y estabilidad.
           sentenceOnly =
-            inputs.type == TtsModelType.POCKET || inputs.type == TtsModelType.SUPERTONIC,
+            inputs.type == TtsModelType.POCKET ||
+              inputs.type == TtsModelType.SUPERTONIC ||
+              inputs.type == TtsModelType.MEDIAPIPE,
           // Pocket, Supertonic y MediaPipe pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si
           // el primer trozo es minúsculo se espera a la frase siguiente y se leen juntos.
           holdTinyFirst =
@@ -476,18 +478,17 @@ object TtsManager {
     settings.ttsThreads().let { if (it > 0) it else autoTtsThreads(SmolLM.performanceCoreCount()) }
 
   /**
-   * Ventana de trozo en vivo según el motor. Pocket y Supertonic usan frases completas
-   * (`sentenceOnly`, hasta 220, como la mini app): el usuario prefiere esperar al punto antes que
-   * oír trozos de 5-10 palabras. Kokoro entrega un solo bloque al final y con RTF ~1,2-1,5 usa
-   * trozos cortos. MediaPipe usa cláusulas de ~100 car: su síntesis lenta hacía que la frase
-   * completa llegara cuando el texto ya se había terminado de mostrar.
+   * Ventana de trozo en vivo según el motor. Pocket, Supertonic y MediaPipe usan frases completas
+   * (`sentenceOnly`, hasta 220): es lo más natural y, en MediaPipe, evita el tartamudeo de cortar
+   * cada cláusula en una síntesis aparte. Kokoro entrega un solo bloque al final y con RTF
+   * ~1,2-1,5 usa trozos cortos.
    */
   private fun liveWindowFor(type: TtsModelType): Int =
     when (type) {
       TtsModelType.POCKET -> 220
       TtsModelType.KOKORO -> 80
       TtsModelType.SUPERTONIC -> 220
-      TtsModelType.MEDIAPIPE -> 100
+      TtsModelType.MEDIAPIPE -> 220
     }
 
   /** Pasos del motor activo: Pocket y Supertonic usan escalas distintas; Kokoro y MediaPipe no. */
@@ -688,8 +689,23 @@ object TtsManager {
             TtsModelType.MEDIAPIPE -> MEDIAPIPE_PRE_ROLL_MS.toLong() * sr / 1000
             else -> 0L
           }
+        val preRollChunks = if (inputs.type == TtsModelType.MEDIAPIPE) MEDIAPIPE_PRE_ROLL_CHUNKS else 0
+        val chunksReady = AtomicInteger(0)
         player.execute {
-          playBlocks(app, blocks, queued, bufferedMs, failed, producerDone, sr, myGen, preRollFrames, stats)
+          playBlocks(
+            app,
+            blocks,
+            queued,
+            bufferedMs,
+            failed,
+            producerDone,
+            sr,
+            myGen,
+            preRollFrames,
+            preRollChunks,
+            chunksReady,
+            stats,
+          )
         }
         playerStarted = true
 
@@ -736,6 +752,8 @@ object TtsManager {
             stats.chunks.incrementAndGet()
             stats.chars.addAndGet(chunk.length)
             stats.audioFrames.addAndGet(synth.frames.toLong())
+            // Una frase completa ya está en la cola del reproductor (para el colchón de 2 frases).
+            chunksReady.incrementAndGet()
             val genMs = System.currentTimeMillis() - t0
             // El tiempo ya no incluye esperas de AudioTrack: es el coste real del motor.
             // «colchón» es audio escrito menos audio ya reproducido: lo que queda por sonar.
@@ -1033,6 +1051,8 @@ object TtsManager {
     sr: Int,
     myGen: Int,
     preRollFrames: Long,
+    preRollChunks: Int,
+    chunksReady: AtomicInteger,
     stats: JobStats,
   ) {
     var out: AudioTrack? = null
@@ -1069,8 +1089,13 @@ object TtsManager {
       // Prioridad de audio también en el reproductor: escribir tarde es un hueco audible.
       Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
 
-      if (preRollFrames > 0) {
-        while (generation.get() == myGen && !failed.get() && queued.get() < preRollFrames && !producerDone.get()) {
+      if (preRollFrames > 0 || preRollChunks > 0) {
+        while (
+          generation.get() == myGen &&
+            !failed.get() &&
+            !producerDone.get() &&
+            (queued.get() < preRollFrames || chunksReady.get() < preRollChunks)
+        ) {
           Thread.sleep(20)
         }
         if (generation.get() != myGen || failed.get()) return

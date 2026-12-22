@@ -29,9 +29,10 @@ class SpeechStreamer(
      */
     private val maxLiveChars: Int = 150,
     /**
-     * true para Pocket y Supertonic: solo corta en final de frase (o al llegar a [MAX_CHARS]),
-     * nunca en una coma ni por espacio a mitad de cláusula. Así la voz espera al punto y lee la
-     * frase entera en vez de trozos de 5-10 palabras con entonación de frase terminada.
+     * true para Pocket, Supertonic y MediaPipe: solo corta en final de frase (o al llegar a
+     * [MAX_CHARS]), nunca en una coma ni por espacio a mitad de cláusula. Así la voz espera al
+     * punto y lee la frase entera en vez de trozos de 5-10 palabras con entonación de frase
+     * terminada.
      */
     private val sentenceOnly: Boolean = false,
     /**

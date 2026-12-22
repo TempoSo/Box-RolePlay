@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-21 — Llamada: MediaPipe por frases completas y colchón de dos frases para evitar el tartamudeo
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el log `box-log-20261221-193232.txt`, con MediaPipe troceado por cláusulas y 5 s de pre-roll seguían apareciendo pausas de ~0,2-0,7 s entre frases (`Voz: 2 pausas por colchón bajo`) y cambios de entonación en cada cláusula; el usuario pidió volver a frases completas hasta el punto y empezar a hablar cuando haya al menos dos frases listas, para que mientras suena la primera se siga sintetizando la siguiente.
+- **Qué**:
+  - **Frases completas** (`TtsManager.kt`, `SpeechStreamer.kt`): MediaPipe vuelve a `sentenceOnly = true` (ventana 220) como Pocket y Supertonic; ya no parte por comas/cláusulas.
+  - **Colchón de 2 frases** (`TtsManager.kt`): nuevo contador `chunksReady`; `playBlocks` espera a tener `MEDIAPIPE_PRE_ROLL_CHUNKS = 2` frases completas y al menos 1500 ms de audio listos (o a que el productor termine si la respuesta es de una sola frase) antes de arrancar. `RESUME_BUFFER_MS` sigue en 1500 ms.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `.../data/characters/SpeechStreamer.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: priorizar la naturalidad y eliminar el tartamudeo entre cláusulas manteniendo un colchón estable de dos frases completas; el modelo de llamada ya responde en un párrafo corto de 2-4 frases, así que esperar dos frases no retrasa tanto.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**79 suites, 550 pruebas, 0 fallos**) y APK release arm64 generado.
+
 ### 2026-12-21 — Prompt de llamada: sigue el idioma del usuario, resume todos los pasos y sin tope de caracteres
 
 - **Rama**: `desarrollo`.
