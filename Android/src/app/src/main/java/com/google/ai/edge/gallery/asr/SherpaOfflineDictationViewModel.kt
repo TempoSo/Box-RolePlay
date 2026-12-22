@@ -12,8 +12,8 @@ import javax.inject.Inject
  * Puente entre la interfaz y [SherpaOfflineDictation] (Parakeet). Vive con la pantalla, así que el
  * modelo se carga una vez y sigue caliente entre turnos; solo se libera al salir.
  *
- * Los avisos llegan desde el hilo de grabación y se reenvían al hilo principal, igual que hacen
- * [AsrDictationViewModel] y [WhisperDictationViewModel].
+ * Los avisos llegan desde el hilo de grabación/transcripción y se reenvían al hilo principal, igual
+ * que hacen [AsrDictationViewModel] y [WhisperDictationViewModel].
  */
 @HiltViewModel
 class SherpaOfflineDictationViewModel
@@ -53,14 +53,19 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
   }
 
   /**
-   * Empieza un turno. Devuelve false si no hay modelo; en ese caso el llamante puede caer al
+   * Empieza a escuchar. Devuelve false si no hay modelo; en ese caso el llamante puede caer al
    * reconocimiento del sistema.
+   *
+   * Con [continuo] = true (modo llamada) el micrófono sigue abierto entre turnos y permite el
+   * barge-in en cualquier momento; si ya estaba escuchando solo se actualizan los callbacks.
    */
   fun iniciar(
     onUtterance: (String) -> Unit,
     onError: (String) -> Unit,
     onStatus: (String) -> Unit = {},
     onAmplitude: (Int) -> Unit = {},
+    onSpeechStarted: (aecActive: Boolean, level: Float) -> Unit = { _, _ -> },
+    continuo: Boolean = false,
   ): Boolean {
     if (!disponible()) return false
     val model = AsrModels.active(context, AsrModelKind.OFFLINE) ?: return false
@@ -74,6 +79,7 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
         engine = it
         modelId = model.id
       }
+    motor.continuo = continuo
     val nuevo =
       object : SherpaOfflineDictation.Listener {
         override fun onAmplitude(level: Int) {
@@ -90,6 +96,10 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
 
         override fun onStatus(message: String) {
           main.post { onStatus(message) }
+        }
+
+        override fun onSpeechStarted(aecActive: Boolean, level: Float) {
+          main.post { onSpeechStarted(aecActive, level) }
         }
       }
     motor.start(nuevo)

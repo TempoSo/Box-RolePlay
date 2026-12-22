@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-22 — Llamada: barge-in continuo también con Whisper y Parakeet
+
+- **Rama**: `desarrollo`.
+- **Contexto**: el micrófono continuo sin soltar `AudioRecord` solo estaba en el ASR streaming de sherpa; Whisper tenía el aviso temprano `onSpeechStarted` pero cerraba el micrófono al terminar cada turno (y mientras transcribía), y Parakeet ni siquiera emitía el aviso de voz temprana, así que en modo llamada no se podía interrumpir al personaje al empezar a hablar.
+- **Qué**:
+  - **Captura continua + transcripción desacoplada** (`WhisperTurnDictation.kt`, `SherpaOfflineDictation.kt`): nuevo modo `continuo` (lo activa Modo llamada con `autoSend && bargeIn`) que mantiene `AudioRecord` abierto; cada frase se copia a una cola y se transcribe en un hilo único aparte (`nexo-whisper-tx` / `nexo-parakeet-tx`), mientras la captura sigue escuchando. Los segmentos se cortan con `SpeechGate` (silencio de cola 1,4 s) y se reinicia la ventana sin cerrar el micrófono.
+  - **Barge-in temprano** (`WhisperTurnDictation.kt`, `SherpaOfflineDictation.kt`, `HandsFreeButton.kt`): ambos motores emiten `onSpeechStarted(aecActiva, nivel)` tras ~400 ms de voz sostenida; `HandsFreeButton` marca `riesgoEco` y avisa a `VoiceProOverlay` para cortar generación/TTS al instante, con la misma cancelación de turnos de la llamada. Parakeet ahora también pasa `onAmplitude` y `onSpeechStarted`.
+  - **Listeners actualizables / ViewModels** (`WhisperDictationViewModel.kt`, `SherpaOfflineDictationViewModel.kt`, `WhisperTurnDictation.kt`, `SherpaOfflineDictation.kt`): si el motor continuo ya está escuchando, un nuevo `iniciar()` solo actualiza los callbacks (no cierra ni reabre el micrófono). Whisper reutiliza una única instancia de `WhisperTurnDictation` y libera su ejecutor al salir; Parakeet mantiene el mismo modelo y libera la cola de transcripción al cerrar.
+  - **Dictado normal intacto**: con `continuo = false` (app «Voz a texto» y dictado al campo del chat) se conserva el comportamiento por turnos de siempre, con micrófono cerrado tras cada frase.
+  - **Errores vacíos en continuo**: «No se entendió nada…» en un segmento no detiene el micrófono; se ignora y se sigue escuchando.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTurnDictation.kt`, `.../asr/WhisperDictationViewModel.kt`, `.../asr/SherpaOfflineDictation.kt`, `.../asr/SherpaOfflineDictationViewModel.kt`, `.../ui/common/chat/HandsFreeButton.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: el modo llamada debe permitir interrumpir al personaje con la voz con cualquier ASR local, no solo con el streaming.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**80 suites, 553 pruebas, 0 fallos**) y APK release arm64 compilado. En el Motorola no hay modelos Whisper/Parakeet descargados, así que la prueba de audio real con esos dos motores queda pendiente en el Xiaomi.
+
 ### 2026-12-21 — Llamada: interrumpir por texto ya no deja watchdog zombie ni bloquea la voz nueva
 
 - **Rama**: `desarrollo`.

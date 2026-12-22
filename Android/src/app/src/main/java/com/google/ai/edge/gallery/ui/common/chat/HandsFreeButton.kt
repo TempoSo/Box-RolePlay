@@ -179,17 +179,20 @@ fun HandsFreeButton(
     }
   }
 
-  fun iniciarParakeet(): Boolean =
-    dictadoParakeet.iniciar(
+  fun iniciarParakeet(): Boolean {
+    val continuo = autoSend && bargeIn
+    return dictadoParakeet.iniciar(
       onUtterance = { texto ->
-        // El micrófono se cierra mientras el personaje piensa y habla; el modelo sigue cargado.
-        dictadoParakeet.detener()
+        // En modo llamada el micrófono sigue abierto (barge-in continuo); fuera de él se cierra
+        // mientras el personaje piensa y habla, aunque el modelo sigue cargado.
+        if (!continuo) dictadoParakeet.detener()
         entregar(texto)
       },
       onError = { mensaje ->
         Log.e("AGHandsFree", mensaje)
         activo = false
         esperando = false
+        riesgoEco = false
         onActiveRef.value(false)
         dictadoParakeet.detener()
       },
@@ -198,7 +201,14 @@ fun HandsFreeButton(
           Toast.makeText(context, mensaje, Toast.LENGTH_SHORT).show()
         }
       },
+      onAmplitude = { level -> onAmplitudeRef.value(level / 65_535f) },
+      onSpeechStarted = { aec, level ->
+        riesgoEco = TtsManager.speaking.value
+        onSpeechStartedRef.value(aec, level)
+      },
+      continuo = continuo,
     )
+  }
 
   fun iniciarWhisper(): Boolean =
     dictadoWhisper.iniciar(
@@ -219,6 +229,7 @@ fun HandsFreeButton(
         riesgoEco = TtsManager.speaking.value
         onSpeechStartedRef.value(aec, level)
       },
+      continuo = autoSend && bargeIn,
     )
 
   fun iniciarLocal(): Boolean =
