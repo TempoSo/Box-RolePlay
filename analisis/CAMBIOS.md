@@ -42,6 +42,17 @@
 
 ## 📝 Registro
 
+### 2026-12-22 — Llamada: colchón de dos frases completas y frases enteras en todos los motores TTS
+
+- **Rama**: `desarrollo`.
+- **Contexto**: el colchón de dos frases completas (`PRE_ROLL_CHUNKS = 2`) y el troceado solo por frases (`sentenceOnly`) se habían aplicado a MediaPipe, Pocket y Supertonic, pero Kokoro seguía cortando cada 80 caracteres por comas/espacios y no tenía colchón de arranque; además Pocket arrancaba con 1,2 s y Kokoro con 0 ms. El usuario pidió priorizar naturalidad sobre velocidad en modo llamada para todos los motores y evitar el tartamudeo igual que con MediaPipe.
+- **Qué**:
+  - **Mismo troceado para todos** (`TtsManager.kt`, `SpeechStreamer.kt`): `sentenceOnly = true`, `holdTinyFirst = true` y `liveWindowFor = 220` también para Kokoro (antes 80 y cortes por cláusula); Pocket, Supertonic y MediaPipe lo mantienen. Se actualizan los comentarios de `SpeechStreamer`.
+  - **Colchón de dos frases para todos** (`TtsManager.kt`): `preRollChunks = PRE_ROLL_CHUNKS = 2` en los cuatro motores (Pocket, Kokoro, Supertonic y MediaPipe), así el reproductor no arranca hasta tener dos frases completas (o `producerDone`); mientras suena la primera se sintetiza la siguiente. Mínimos de audio: Pocket 1200→1500 ms, Kokoro 0→1500 ms, MediaPipe 1500 ms y Supertonic 2400 ms.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt`, `.../data/characters/SpeechStreamer.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: eliminar tartamudeo y cambios de entonación entre cláusulas en todos los motores de llamada, aceptando un poco más de latencia inicial a cambio de naturalidad.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**80 suites, 553 pruebas, 0 fallos**) y APK release arm64 compilado e instalado en el Motorola.
+
 ### 2026-12-22 — Llamada: barge-in continuo también con Whisper y Parakeet
 
 - **Rama**: `desarrollo`.

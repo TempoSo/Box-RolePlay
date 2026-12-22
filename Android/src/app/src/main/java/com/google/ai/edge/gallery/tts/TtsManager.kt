@@ -295,7 +295,7 @@ object TtsManager {
   private const val MAX_SAMPLE = 0.98f
 
   /** Pocket: espera mínima de audio antes de arrancar (una frase corta no suena sola y con hueco). */
-  private const val POCKET_PRE_ROLL_MS = 1200
+  private const val POCKET_PRE_ROLL_MS = 1500
 
   /**
    * Supertonic no streamea dentro de un trozo (`bloques=1`): si el primer trozo dura menos que
@@ -307,15 +307,18 @@ object TtsManager {
    */
   private const val SUPERTONIC_PRE_ROLL_MS = 2400
 
+  /** Kokoro: mismo colchón de arranque que MediaPipe para no quedarse sin audio entre frases. */
+  private const val KOKORO_PRE_ROLL_MS = 1500
+
   /**
-   * Pocket MediaPipe: arranca cuando ya hay [MEDIAPIPE_PRE_ROLL_CHUNKS] frases completas listas
-   * (o cuando el productor ha terminado). Mientras suena la primera frase se sintetiza/encola la
-   * siguiente: colchón estable de dos frases sin cortes entre cláusulas. Se exige además un
-   * mínimo de [MEDIAPIPE_MIN_CUSHION_MS] de audio para que dos frases muy cortas no arranquen
-   * solas y dejen un hueco después.
+   * Todos los motores arrancan cuando ya hay [PRE_ROLL_CHUNKS] frases completas listas (o cuando
+   * el productor ha terminado). Mientras suena la primera se sintetiza/encola la siguiente:
+   * colchón estable de dos frases, igual que se hizo con MediaPipe, para priorizar naturalidad y
+   * evitar el tartamudeo entre frases en Pocket, Kokoro, Supertonic y MediaPipe. Se exige además un
+   * mínimo de audio (pre-roll de cada motor) para que dos frases muy cortas no arranquen solas.
    */
   private const val MEDIAPIPE_PRE_ROLL_MS = 1500
-  private const val MEDIAPIPE_PRE_ROLL_CHUNKS = 2
+  private const val PRE_ROLL_CHUNKS = 2
 
   /** Pocket: por encima de esto se considera bucle/repetição del modelo y se reintenta partido. */
   private const val POCKET_MAX_MS_PER_CHAR = 125.0
@@ -395,20 +398,13 @@ object TtsManager {
         SpeechStreamer(
           settings.scope(),
           liveWindowFor(inputs.type),
-          // Los tres motores reciben frases enteras (hasta el punto) en vez de trozos cortados
-          // por coma o cláusula: en MediaPipe cortar por cláusulas hacía que cada trozo se
-          // sintetizara con una entonación nueva y sonaba a tartamudeo entre frases. El colchón
-          // de arranque (para MediaPipe, dos frases completas) da naturalidad y estabilidad.
-          sentenceOnly =
-            inputs.type == TtsModelType.POCKET ||
-              inputs.type == TtsModelType.SUPERTONIC ||
-              inputs.type == TtsModelType.MEDIAPIPE,
-          // Pocket, Supertonic y MediaPipe pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si
-          // el primer trozo es minúsculo se espera a la frase siguiente y se leen juntos.
-          holdTinyFirst =
-            inputs.type == TtsModelType.SUPERTONIC ||
-              inputs.type == TtsModelType.POCKET ||
-              inputs.type == TtsModelType.MEDIAPIPE,
+          // Todos los motores reciben frases enteras (hasta el punto) en vez de trozos cortados
+          // por coma o cláusula: así cada motor mantiene la entonación de la frase completa y se
+          // evita el tartamudeo entre cláusulas (Kokoro incluido, que antes cortaba cada 80 car).
+          sentenceOnly = true,
+          // Todos pagan relleno fijo por un «Sí.» o «¡Hola!» suelto: si el primer trozo es
+          // minúsculo se espera a la frase siguiente y se leen juntos.
+          holdTinyFirst = true,
         ),
       )
     live = l
@@ -482,15 +478,14 @@ object TtsManager {
     settings.ttsThreads().let { if (it > 0) it else autoTtsThreads(SmolLM.performanceCoreCount()) }
 
   /**
-   * Ventana de trozo en vivo según el motor. Pocket, Supertonic y MediaPipe usan frases completas
-   * (`sentenceOnly`, hasta 220): es lo más natural y, en MediaPipe, evita el tartamudeo de cortar
-   * cada cláusula en una síntesis aparte. Kokoro entrega un solo bloque al final y con RTF
-   * ~1,2-1,5 usa trozos cortos.
+   * Ventana de trozo en vivo según el motor. Todos usan frases completas (`sentenceOnly`, hasta
+   * 220): es lo más natural y evita el tartamudeo de cortar cada cláusula en una síntesis aparte;
+   * en llamada se prioriza naturalidad sobre arrancar antes (la velocidad ya está estabilizada).
    */
   private fun liveWindowFor(type: TtsModelType): Int =
     when (type) {
       TtsModelType.POCKET -> 220
-      TtsModelType.KOKORO -> 80
+      TtsModelType.KOKORO -> 220
       TtsModelType.SUPERTONIC -> 220
       TtsModelType.MEDIAPIPE -> 220
     }
@@ -693,17 +688,18 @@ object TtsManager {
         val bufferedMs = AtomicLong(0)
         val failed = AtomicBoolean(false)
         val producerDone = AtomicBoolean(false)
-        // Pocket retiene un poco de audio antes de arrancar: así un «¡Hola!» de 0,5 s no suena
-        // solo y seguido de 3 s de silencio, sino que la primera frase entera ya va con colchón.
-        // Supertonic usa un colchón menor solo si el primer trozo es más corto que ese margen.
+        // Todos los motores retienen audio hasta tener dos frases completas (y el mínimo de
+        // colchón de cada uno): así un «¡Hola!» de 0,5 s no suena solo seguido de silencio y las
+        // frases se encadenan sin tartamudeo, igual que ya hacía MediaPipe.
         val preRollFrames =
           when (inputs.type) {
             TtsModelType.POCKET -> POCKET_PRE_ROLL_MS.toLong() * sr / 1000
             TtsModelType.SUPERTONIC -> SUPERTONIC_PRE_ROLL_MS.toLong() * sr / 1000
+            TtsModelType.KOKORO -> KOKORO_PRE_ROLL_MS.toLong() * sr / 1000
             TtsModelType.MEDIAPIPE -> MEDIAPIPE_PRE_ROLL_MS.toLong() * sr / 1000
-            else -> 0L
           }
-        val preRollChunks = if (inputs.type == TtsModelType.MEDIAPIPE) MEDIAPIPE_PRE_ROLL_CHUNKS else 0
+        // Los cuatro motores esperan a tener dos frases completas antes de arrancar.
+        val preRollChunks = PRE_ROLL_CHUNKS
         val chunksReady = AtomicInteger(0)
         player.execute {
           playBlocks(
