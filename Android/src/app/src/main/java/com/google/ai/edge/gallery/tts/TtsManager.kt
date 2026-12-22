@@ -141,6 +141,9 @@ object TtsManager {
 
   private fun stopPlayback() {
     generation.incrementAndGet()
+    // Si MediaPipe está sintetizando una frase (synthesize() bloquea hasta el final), cancelarla
+    // ya: si no, el siguiente turno se queda esperando en el executor hasta 20 s o más.
+    runCatching { mediaPipeEngine?.cancel() }
     runCatching { track?.pause(); track?.flush() }
     _speaking.value = false
     _level.value = 0f
@@ -790,8 +793,13 @@ object TtsManager {
           )
         }
       } catch (e: Throwable) {
-        Log.e(TAG, "TTS failed", e)
-        toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
+        if (generation.get() != myGen) {
+          // La síntesis se canceló porque llegó otro turno o el usuario interrumpió: no es un fallo.
+          Log.i(TAG, "Voz: síntesis cancelada; no se avisa de error")
+        } else {
+          Log.e(TAG, "TTS failed", e)
+          toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
+        }
         if (!playerStarted && generation.get() == myGen) finishJob()
       } finally {
         // Marca la lectura en vivo como cerrada para que liveEnd() sepa si el resto ya no tiene lector.

@@ -427,6 +427,12 @@ open class LlmChatViewModelBase() : ChatViewModel() {
    */
   private val cancelledByUser = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+  /**
+   * Turno vigente por modelo: un watchdog o callback de una generación ya interrumpida no debe
+   * cortar ni modificar la respuesta nueva que se lanzó justo después.
+   */
+  private val callTurns = com.google.ai.edge.gallery.data.characters.CallTurnTracker()
+
   /** Contador de rendimiento del último turno ("" = aún sin datos), mostrado sobre la entrada. */
   private val _perfLine = MutableStateFlow("")
   val perfLine: StateFlow<String> = _perfLine.asStateFlow()
@@ -939,6 +945,8 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     // viaja como "max_response_tokens"; el motor lo restaura al terminar.
     maxResponseTokens: Int? = null,
   ) {
+    // Invalida watchdogs/callbacks del turno anterior antes de arrancar este.
+    val turnId = callTurns.begin(model.name)
     // BUG-033: un turno sin texto (Aleatorio / hablante forzado) lleva dentro los mensajes que el
     // usuario escribió como contexto y que el motor aún no ha visto.
     val contextTail = if (input.isBlank() && !promptSuffix.isNullOrBlank()) trailingUserTexts(model) else emptyList()
@@ -971,6 +979,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       // Box: Persist user message to encrypted DB
       if (persistInput && input.isNotEmpty()) {
         persistUserMessage(model, input)
+      }
+      if (!callTurns.isCurrent(model.name, turnId)) {
+        Log.i(TAG, "Turno $turnId ya no es el activo de '${model.name}'; se descarta antes de inferir")
+        return@launch
       }
 
       // Loading. BUG-016: el mensaje queda encolado aquí; la espera al motor y el armado del
@@ -1022,7 +1034,9 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
       try {
         val resultListener: (String, Boolean, String?) -> Unit =
-          { partialResult, done, partialThinkingResult ->
+          listener@{ partialResult, done, partialThinkingResult ->
+            // Los tokens/el done de un turno interrumpido no deben tocar el turno nuevo.
+            if (!callTurns.isCurrent(model.name, turnId)) return@listener
             if (partialResult.startsWith("<ctrl")) {
               // Do nothing. Ignore control tokens.
             } else {
@@ -1295,19 +1309,25 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
         val cleanUpListener: () -> Unit = {
           callFinished.set(true)
-          setInProgress(false)
-          setPreparing(false)
-          clearWaitingPerfLine()
+          if (callTurns.isCurrent(model.name, turnId)) {
+            setInProgress(false)
+            setPreparing(false)
+            clearWaitingPerfLine()
+          }
         }
 
         val errorListener: (String) -> Unit = { message ->
-          Log.e(TAG, "Error occurred while running inference")
           callFinished.set(true)
-          com.google.ai.edge.gallery.tts.TtsManager.liveCancel()
-          setInProgress(false)
-          setPreparing(false)
-          clearWaitingPerfLine()
-          onError(message)
+          if (callTurns.isCurrent(model.name, turnId)) {
+            Log.e(TAG, "Error occurred while running inference")
+            com.google.ai.edge.gallery.tts.TtsManager.liveCancel()
+            setInProgress(false)
+            setPreparing(false)
+            clearWaitingPerfLine()
+            onError(message)
+          } else {
+            Log.i(TAG, "Error de un turno anterior ignorado (${model.name}): $message")
+          }
         }
 
         val enableThinking =
@@ -1367,8 +1387,12 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         applySystemPromptIfNeeded(model, engineInput, contextTail.size, delta, callMode)
 
         // El usuario interrumpió mientras se preparaba el turno (p. ej. en pleno reset de la
-        // conversación): no lanzar la inferencia. Sin esto, la cancelación no tenía nada nativo
-        // que cortar y la respuesta vieja arrancaba igualmente.
+        // conversación) o ya empezó otro: no lanzar la inferencia.
+        if (!callTurns.isCurrent(model.name, turnId)) {
+          Log.i(TAG, "Turno anterior cancelado antes de inferir '${model.name}'; no se envía")
+          callFinished.set(true)
+          return@launch
+        }
         if (cancelledByUser.contains(model.name)) {
           Log.i(TAG, "Turno cancelado antes de inferir '${model.name}'; no se envía")
           callFinished.set(true)
@@ -1384,6 +1408,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
             while (!callFinished.get()) {
               delay(1000)
               if (callFinished.get()) break
+              if (!callTurns.isCurrent(model.name, turnId)) {
+                Log.i(TAG, "Voz: watchdog de un turno anterior detenido; no corta la respuesta actual")
+                break
+              }
               val idle = System.currentTimeMillis() - callLastActivity.get()
               val limite =
                 if (callFirstToken.get())
@@ -1391,6 +1419,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                 else
                   com.google.ai.edge.gallery.data.characters.CallMode.WATCHDOG_FIRST_TOKEN_MS
               if (idle > limite) {
+                if (!callTurns.isCurrent(model.name, turnId)) break
                 Log.w(
                   TAG,
                   "Voz: watchdog de llamada (${idle / 1000} s sin texto); se corta la respuesta y la voz",
@@ -1415,17 +1444,24 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           extraContext = extraContext,
         )
       } catch (e: Exception) {
-        Log.e(TAG, "Error occurred while running inference", e)
-        setInProgress(false)
-        setPreparing(false)
-        clearWaitingPerfLine()
-        onError(e.message ?: "")
+        callFinished.set(true)
+        if (callTurns.isCurrent(model.name, turnId)) {
+          Log.e(TAG, "Error occurred while running inference", e)
+          setInProgress(false)
+          setPreparing(false)
+          clearWaitingPerfLine()
+          onError(e.message ?: "")
+        } else {
+          Log.i(TAG, "Error de un turno anterior ignorado (${model.name}): ${e.message}")
+        }
       }
     }
   }
 
   fun stopResponse(model: Model) {
     Log.d(TAG, "Stopping response for model ${model.name}...")
+    // Invalida el turno actual: su watchdog y sus callbacks ya no podrán tocar nada.
+    callTurns.cancel(model.name)
     if (getLastMessage(model = model) is ChatMessageLoading) {
       removeLastMessage(model = model)
     }

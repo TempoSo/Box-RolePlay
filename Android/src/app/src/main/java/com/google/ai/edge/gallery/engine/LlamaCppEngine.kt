@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.takeWhile
@@ -644,7 +645,10 @@ class LlamaCppEngine {
                     }
                     if (generationEpoch.get() == epoch) isGenerating = false
                 }
-                finish?.let { withContext(Dispatchers.Main) { it() } }
+                // El Job ya está cancelado cuando se llega aquí (cancelación del usuario o de
+                // un turno nuevo): con NonCancellable se entrega igualmente onCancelled/onComplete
+                // y el ViewModel puede cerrar su watchdog/estado en vez de dejar uno zombie.
+                finish?.let { withContext(Dispatchers.Main + NonCancellable) { it() } }
             }
             generationJob = job
             // Si la corrutina se cancela antes de empezar, su cuerpo (y su finally) no se ejecuta.

@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-21 — Llamada: interrumpir por texto ya no deja watchdog zombie ni bloquea la voz nueva
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en `box-log-20261221-221028.txt`, al enviar un mensaje de texto mientras el personaje hablaba (22:09:14) se cortaba la respuesta anterior, pero la nueva respuesta no llegaba a sonar y se cortaba a mitad: MediaPipe seguía sintetizando la frase vieja hasta 22:09:34 (el `executor` de `TtsManager` es de un solo hilo y `synthesize()` bloqueaba sin atender la cancelación), el TTS nuevo quedaba encolado detrás y a las 22:09:40 un watchdog de llamada de 25 s cortaba la respuesta nueva; luego otro watchdog repetía el corte a las 22:10:05. Causa: `stopResponse` no invalidaba el watchdog local de la generación anterior, y en `LlamaCppEngine` el callback `onCancelled` se lanzaba con `withContext(Dispatchers.Main)` dentro de una corrutina ya cancelada, por lo que nunca llegaba al ViewModel (que dejaba `callFinished` a false).
+- **Qué**:
+  - **Turnos por modelo** (`CallTurnTracker.kt` nuevo, `LlmChatViewModel.kt`): `generateResponse` asigna un id de turno; `stopResponse` lo invalida; el watchdog, `resultListener`, `cleanUpListener`, `errorListener` y el arranque de inferencia comprueban que el turno siga activo. Un watchdog/callback de una respuesta interrumpida ya no puede cortar ni ensuciar la siguiente.
+  - **Callbacks de cancelación GGUF** (`LlamaCppEngine.kt`): el callback final (`onCancelled`/`onComplete`) se entrega con `Dispatchers.Main + NonCancellable`, así el ViewModel siempre cierra `callFinished`/estado aunque el Job haya sido cancelado.
+  - **Cancelación real del TTS** (`MediaPipePocketEngine.kt`, `TtsManager.kt`): nuevo `cancel()` que llama a `TextToSpeech.cancel()` (lock-free) y marca la síntesis como cancelada; `stopPlayback()` lo invoca al cortar/interrumpir; `generate()` ignora resultados de una síntesis cancelada. El `launchJob` ya no muestra toast de error si la excepción es por cancelación (`generation != myGen`).
+  - **Pruebas** (`CallTurnTrackerTest.kt` nuevo): verifica que un turno nuevo invalida al anterior y que cancelar impide que watchdogs viejos actúen.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CallTurnTracker.kt`, `.../ui/llmchat/LlmChatViewModel.kt`, `.../engine/LlamaCppEngine.kt`, `.../tts/MediaPipePocketEngine.kt`, `.../tts/TtsManager.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CallTurnTrackerTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: al interrumpir con texto, la respuesta nueva debe empezar a sonar de inmediato y nada de la generación anterior debe cortarla.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**80 suites, 553 pruebas, 0 fallos**); test de instrumentación en Motorola one fusion (Android 11): cancelar una síntesis MediaPipe en curso la aborta en menos de 4 s y el motor vuelve a sintetizar en el turno siguiente (**1 test, 0 fallos**).
+
 ### 2026-12-21 — Pocket MediaPipe: alba fallaba en el bundle español y voces por modelo corregidas en todos los bundles
 
 - **Rama**: `desarrollo`.

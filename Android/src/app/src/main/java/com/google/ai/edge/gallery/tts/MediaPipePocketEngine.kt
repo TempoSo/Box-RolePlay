@@ -35,7 +35,8 @@ class MediaPipePocketEngine(
   private val speakingRate: Float = 1f,
   private val threads: Int = 2,
 ) {
-  private var tts: TextToSpeech? = null
+  @Volatile private var tts: TextToSpeech? = null
+  @Volatile private var cancelRequested: Boolean = false
   var sampleRate: Int = 24_000
     private set
 
@@ -105,6 +106,17 @@ class MediaPipePocketEngine(
   }
 
   /**
+   * Aborta la síntesis en curso (p. ej. el usuario interrumpió o empezó otro turno). Es lock-free
+   * en MediaPipe y evita que una frase larga siga ocupando el hilo del TTS mientras espera el
+   * siguiente turno.
+   */
+  fun cancel() {
+    cancelRequested = true
+    val engine = tts ?: return
+    runCatching { engine.cancel() }
+  }
+
+  /**
    * Sintetiza [text] con [voiceId] y [locale]. [onSamples] recibe las muestras PCM float y devuelve
    * false para descartar el resto. Bloquea hasta terminar o hasta el timeout de seguridad.
    */
@@ -116,6 +128,7 @@ class MediaPipePocketEngine(
     onSamples: (FloatArray) -> Boolean,
   ) {
     val engine = tts ?: error("El motor de voz no está cargado")
+    cancelRequested = false
     val wanted = voiceId.ifBlank { effectiveDefaultVoice }
     val matched = bundledVoices.entries.firstOrNull { it.key.equals(wanted, ignoreCase = true) }
     val lateral =
@@ -137,15 +150,20 @@ class MediaPipePocketEngine(
     val future =
       worker.submit<Pair<FloatArray, Int>> {
         try {
+          if (cancelRequested) throw IllegalStateException("Síntesis cancelada.")
           val result = engine.synthesize(text, options)
           result.samples to result.sampleRateHz
         } catch (e: Throwable) {
-          Log.e(
-            TAG,
-            "Pocket MediaPipe falló al sintetizar (voz=$resolvedVoice, locale=$resolvedLocale): " +
-              "${e.message ?: e.javaClass.simpleName}",
-            e,
-          )
+          if (cancelRequested) {
+            Log.i(TAG, "Pocket MediaPipe: síntesis cancelada")
+          } else {
+            Log.e(
+              TAG,
+              "Pocket MediaPipe falló al sintetizar (voz=$resolvedVoice, locale=$resolvedLocale): " +
+                "${e.message ?: e.javaClass.simpleName}",
+              e,
+            )
+          }
           throw IllegalStateException(
             "Pocket MediaPipe falló al sintetizar la voz «$resolvedVoice».",
             e,
@@ -171,12 +189,14 @@ class MediaPipePocketEngine(
         )
       }
     val (samples, rate) = result
+    if (cancelRequested) return
     if (rate > 0) sampleRate = rate
     if (samples.isNotEmpty()) onSamples(samples)
   }
 
   @Synchronized
   fun release() {
+    cancelRequested = true
     val engine = tts
     tts = null
     bundledVoices = emptyMap()
