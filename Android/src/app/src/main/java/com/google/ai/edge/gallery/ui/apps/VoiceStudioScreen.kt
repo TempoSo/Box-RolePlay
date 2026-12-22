@@ -1350,7 +1350,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             Text("Pocket MediaPipe · voz lateral PKTV", style = MaterialTheme.typography.titleSmall)
             Text(
               if (activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete)
-                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas lola y alba sin importar nada."
+                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas del modelo sin importar nada (por ejemplo lola en el bundle español; alba y las demás en el inglés/multilingüe)."
               else
                 "Activa primero un modelo Pocket MediaPipe completo para poder importar voces laterales (.bin PKTV).",
               style = MaterialTheme.typography.bodySmall,

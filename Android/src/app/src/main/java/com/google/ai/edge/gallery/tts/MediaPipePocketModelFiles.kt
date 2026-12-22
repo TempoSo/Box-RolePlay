@@ -16,9 +16,17 @@ data class MediaPipeVoice(
  * `pocket_tts_int8.litertlm`). Las voces laterales se guardan como `<dir>/voices/<id>.bin` (PKTV);
  * el `.litertlm` no se modifica.
  *
- * Las voces integradas dependen del idioma del archivo (tabla oficial de litert-community/pocket-tts):
- * un `.litertlm` de inglés trae las 8 voces inglesas, uno de español trae lola/alba, etc. Si el
- * nombre no se reconoce se muestran todas las voces conocidas.
+ * Las voces integradas son las que devuelve `TextToSpeech.listVoices()` con MediaPipe 1.5.0:
+ * - Un `.litertlm` por idioma trae **solo su voz por defecto**, salvo inglés que trae las 8 voces
+ *   inglesas (`alba`, `marius`, `javert`, `jean`, `fantine`, `cosette`, `eponine`, `azelma`).
+ * - `alba` pertenece al idioma inglés: pedirla en los bundles de español, francés, alemán, etc.
+ *   falla con «belongs to language 'en', which does not match requested language 'es'» (comprobado
+ *   con MediaPipe 1.5.0 en todos los bundles).
+ * - El multilingüe `pocket_tts_int8.litertlm` trae las 14 voces (las 8 inglesas + estelle, juergen,
+ *   lola, rafael, giovanni y daan).
+ *
+ * Si el nombre no se reconoce se muestran todas las voces conocidas; el motor además valida la voz
+ * contra `listVoices()` y cae a la voz por defecto del bundle si no existe.
  */
 object MediaPipePocketModelFiles {
   const val MODEL_FILE = "pocket_tts_es_int8.litertlm"
@@ -41,12 +49,12 @@ object MediaPipePocketModelFiles {
           BuiltIn("eponine", "Inglés", "en-US"),
           BuiltIn("azelma", "Inglés", "en-US"),
         ),
-      "es" to listOf(BuiltIn("lola", "Español", "es-ES"), BuiltIn("alba", "Español", "es-ES")),
-      "fr" to listOf(BuiltIn("estelle", "Francés", "fr-FR"), BuiltIn("alba", "Francés", "fr-FR")),
-      "de" to listOf(BuiltIn("juergen", "Alemán", "de-DE"), BuiltIn("alba", "Alemán", "de-DE")),
-      "pt" to listOf(BuiltIn("rafael", "Portugués", "pt-BR"), BuiltIn("alba", "Portugués", "pt-BR")),
-      "it" to listOf(BuiltIn("giovanni", "Italiano", "it-IT"), BuiltIn("alba", "Italiano", "it-IT")),
-      "nl" to listOf(BuiltIn("daan", "Neerlandés", "nl-NL"), BuiltIn("alba", "Neerlandés", "nl-NL")),
+      "es" to listOf(BuiltIn("lola", "Español", "es-ES")),
+      "fr" to listOf(BuiltIn("estelle", "Francés", "fr-FR")),
+      "de" to listOf(BuiltIn("juergen", "Alemán", "de-DE")),
+      "pt" to listOf(BuiltIn("rafael", "Portugués", "pt-BR")),
+      "it" to listOf(BuiltIn("giovanni", "Italiano", "it-IT")),
+      "nl" to listOf(BuiltIn("daan", "Neerlandés", "nl-NL")),
     )
 
   // Voces del paquete multilingüe (pocket_tts_int8.litertlm): todas las de la tabla, sin repetir alba.
@@ -98,17 +106,22 @@ object MediaPipePocketModelFiles {
     return if (lang != null) BY_LANG[lang] ?: MULTILINGUAL else MULTILINGUAL
   }
 
-  /** Voz por defecto del modelo (primera de su idioma, p. ej. lola en español o alba en inglés). */
-  fun defaultVoice(modelDir: File): MediaPipeVoice {
-    val lang = modelFile(modelDir)?.name?.let(::languageOf)
-    val first = if (lang != null) BY_LANG[lang]?.firstOrNull() else MULTILINGUAL.first()
-    val v = first ?: MULTILINGUAL.first()
-    return MediaPipeVoice(v.id, "${v.id.replaceFirstChar { c -> c.uppercase() }} · ${v.language} · ${v.locale}", v.locale)
+  private fun label(v: BuiltIn): String =
+    "${v.id.replaceFirstChar { c -> c.uppercase() }} · ${v.language} · ${v.locale}"
+
+  /** Voz por defecto de un `.litertlm` concreto (lola en español, alba en inglés, etc.). */
+  fun defaultVoiceFor(model: File?): MediaPipeVoice {
+    val lang = model?.name?.let(::languageOf)
+    val v = (if (lang != null) BY_LANG[lang]?.firstOrNull() else null) ?: MULTILINGUAL.first()
+    return MediaPipeVoice(v.id, label(v), v.locale)
   }
+
+  /** Voz por defecto del modelo instalado en [modelDir]. */
+  fun defaultVoice(modelDir: File): MediaPipeVoice = defaultVoiceFor(modelFile(modelDir))
 
   /** Voces integradas del modelo (según el idioma del `.litertlm`). */
   fun builtIn(modelDir: File): List<MediaPipeVoice> =
-    builtInFor(modelFile(modelDir)).map { MediaPipeVoice(it.id, "${it.id.replaceFirstChar { c -> c.uppercase() }} · ${it.language} · ${it.locale}", it.locale) }
+    builtInFor(modelFile(modelDir)).map { MediaPipeVoice(it.id, label(it), it.locale) }
 
   fun voices(modelDir: File): List<MediaPipeVoice> {
     val model = modelFile(modelDir)
@@ -133,9 +146,15 @@ object MediaPipePocketModelFiles {
     return voices(modelDir).firstOrNull { it.id.equals(wanted, ignoreCase = true) }
   }
 
+  /**
+   * Voz efectiva para [id]: la del modelo/laterales si existe, o la voz por defecto del bundle si el
+   * id guardado es de otro idioma o de un modelo anterior (p. ej. `alba` en el bundle español).
+   */
+  fun resolve(modelDir: File, id: String?): MediaPipeVoice =
+    find(modelDir, id) ?: defaultVoice(modelDir)
+
   /** Compatibilidad con llamadas antiguas: todas las voces conocidas sin un modelo concreto. */
-  fun builtIn(): List<MediaPipeVoice> =
-    MULTILINGUAL.map { MediaPipeVoice(it.id, "${it.id.replaceFirstChar { c -> c.uppercase() }} · ${it.language} · ${it.locale}", it.locale) }
+  fun builtIn(): List<MediaPipeVoice> = MULTILINGUAL.map { MediaPipeVoice(it.id, label(it), it.locale) }
 
   /** Id de voz seguro para nombre de archivo. */
   fun voiceIdFromName(name: String): String {

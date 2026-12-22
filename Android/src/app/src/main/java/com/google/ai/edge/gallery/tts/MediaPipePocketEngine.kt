@@ -7,6 +7,8 @@ import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech
 import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeechOptions
 import com.google.mediapipe.tasks.core.BaseOptions
 import java.io.File
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -15,8 +17,10 @@ import java.util.concurrent.TimeoutException
  * Motor de voz PocketTTS sobre MediaPipe Tasks Audio + LiteRT (`pocket_tts_es_int8.litertlm`).
  *
  * A diferencia de Pocket Sherpa, no recibe un WAV de referencia: sintetiza con una voz incluida
- * en el `.litertlm` (`lola`, `alba`) o con una voz lateral `voices/<id>.bin` (PKTV) situada junto
- * al modelo. La selección de voz/locale va en [SynthesisOptions].
+ * en el `.litertlm` (las que devuelve `listVoices()`: `lola` en español, `alba`/`marius`/… en
+ * inglés, `estelle` en francés…) o con una voz lateral `voices/<id>.bin` (PKTV) situada junto al
+ * modelo. La selección de voz/locale va en [SynthesisOptions]; si la voz pedida no está en el
+ * bundle ni es lateral, se cae a la voz por defecto del modelo en vez de fallar al sintetizar.
  *
  * Se usa `synthesize()` (una pasada por trozo) en vez de `synthesizeStream()`: con la versión
  * 1.2.0 del AAR, `synthesizeStream()` entraba en un bucle nativo que recargaba el modelo en cada
@@ -35,10 +39,17 @@ class MediaPipePocketEngine(
   var sampleRate: Int = 24_000
     private set
 
+  /** Voces integradas del bundle según `listVoices()` (id -> locale). */
+  private var bundledVoices: Map<String, String> = emptyMap()
+  private var effectiveDefaultVoice: String = defaultVoiceId
+  private var effectiveDefaultLocale: String = defaultLocale
+
   /** Un hilo auxiliar por síntesis para poder cortar con `cancel()` si el nativo se atasca. */
-  private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-mediapipe-tts").apply { isDaemon = true } }
+  private var worker: ExecutorService = newWorker()
 
   companion object {
+    private const val TAG = "AGLTts"
+
     fun isLibraryAvailable(): Boolean =
       runCatching {
         Class.forName("com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech")
@@ -47,6 +58,9 @@ class MediaPipePocketEngine(
 
     /** Tope de una frase: si el motor no responde, se cancela y se libera en vez de colgar la app. */
     private const val SYNTH_TIMEOUT_MS = 45_000L
+
+    private fun newWorker(): ExecutorService =
+      Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-mediapipe-tts").apply { isDaemon = true } }
   }
 
   @Synchronized
@@ -69,12 +83,24 @@ class MediaPipePocketEngine(
       )
     val engine = TextToSpeech.create(options)
     tts = engine
-    val rate =
-      runCatching { engine.listVoices().firstOrNull { it.sampleRateHz > 0 }?.sampleRateHz }.getOrNull()
+    val voices = runCatching { engine.listVoices() }.getOrDefault(emptyList())
+    bundledVoices = voices.associate { it.voiceId to it.locale }
+    // La voz por defecto real es la que reporta el bundle: si la tabla pedía una voz de otro
+    // idioma (p. ej. alba en el español) se corrige aquí para no fallar al sintetizar.
+    val first =
+      voices.firstOrNull { it.voiceId.equals(defaultVoiceId, ignoreCase = true) }
+        ?: voices.firstOrNull()
+    if (first != null) {
+      effectiveDefaultVoice = first.voiceId
+      effectiveDefaultLocale = first.locale.ifBlank { defaultLocale }
+    }
+    val rate = voices.firstOrNull { it.sampleRateHz > 0 }?.sampleRateHz
     if (rate != null && rate > 0) sampleRate = rate
     Log.i(
-      "AGLTts",
-      "Pocket MediaPipe cargado: sr=$sampleRate, voz=$defaultVoiceId, locale=$defaultLocale, ritmo=$speakingRate",
+      TAG,
+      "Pocket MediaPipe cargado: sr=$sampleRate, voz=$effectiveDefaultVoice, " +
+        "locale=$effectiveDefaultLocale, ritmo=$speakingRate, " +
+        "voces=${voices.joinToString(",") { it.voiceId + ":" + it.locale }}",
     )
   }
 
@@ -90,19 +116,40 @@ class MediaPipePocketEngine(
     onSamples: (FloatArray) -> Boolean,
   ) {
     val engine = tts ?: error("El motor de voz no está cargado")
-    val options =
-      SynthesisOptions(
-        voiceId = voiceId.ifBlank { defaultVoiceId },
-        locale = locale.ifBlank { defaultLocale },
-      )
+    val wanted = voiceId.ifBlank { effectiveDefaultVoice }
+    val matched = bundledVoices.entries.firstOrNull { it.key.equals(wanted, ignoreCase = true) }
+    val lateral =
+      File(modelPath.parentFile, "${MediaPipePocketModelFiles.VOICES_DIR}/$wanted.bin").isFile
+    val (resolvedVoice, resolvedLocale) =
+      when {
+        matched != null ->
+          matched.key to matched.value.ifBlank { effectiveDefaultLocale }
+        lateral -> wanted to locale.ifBlank { effectiveDefaultLocale }
+        else -> {
+          Log.w(
+            TAG,
+            "Voz MediaPipe '$wanted' no está en ${modelPath.name}; se usa '$effectiveDefaultVoice'",
+          )
+          effectiveDefaultVoice to effectiveDefaultLocale
+        }
+      }
+    val options = SynthesisOptions(voiceId = resolvedVoice, locale = resolvedLocale)
     val future =
       worker.submit<Pair<FloatArray, Int>> {
         try {
           val result = engine.synthesize(text, options)
           result.samples to result.sampleRateHz
         } catch (e: Throwable) {
-          // Si el motor nativo quedó en mal estado, se marca para recargarlo en el próximo turno.
-          error("Pocket MediaPipe falló al sintetizar: ${e.message ?: e.javaClass.simpleName}")
+          Log.e(
+            TAG,
+            "Pocket MediaPipe falló al sintetizar (voz=$resolvedVoice, locale=$resolvedLocale): " +
+              "${e.message ?: e.javaClass.simpleName}",
+            e,
+          )
+          throw IllegalStateException(
+            "Pocket MediaPipe falló al sintetizar la voz «$resolvedVoice».",
+            e,
+          )
         }
       }
     val result =
@@ -111,7 +158,17 @@ class MediaPipePocketEngine(
       } catch (e: TimeoutException) {
         runCatching { future.cancel(true) }
         runCatching { engine.cancel() }
+        // El hilo auxiliar puede quedar atascado en el nativo: el próximo trozo usa uno nuevo.
+        runCatching { worker.shutdownNow() }
+        worker = newWorker()
         error("Pocket MediaPipe tardó demasiado en sintetizar y se canceló.")
+      } catch (e: ExecutionException) {
+        val cause = e.cause ?: e
+        if (cause is IllegalStateException) throw cause
+        throw IllegalStateException(
+          "Pocket MediaPipe falló al sintetizar la voz «$resolvedVoice».",
+          cause,
+        )
       }
     val (samples, rate) = result
     if (rate > 0) sampleRate = rate
@@ -120,10 +177,13 @@ class MediaPipePocketEngine(
 
   @Synchronized
   fun release() {
-    val engine = tts ?: return
+    val engine = tts
     tts = null
-    runCatching { engine.cancel() }
-    runCatching { engine.close() }
+    bundledVoices = emptyMap()
     worker.shutdownNow()
+    if (engine != null) {
+      runCatching { engine.cancel() }
+      runCatching { engine.close() }
+    }
   }
 }

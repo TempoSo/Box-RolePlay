@@ -61,7 +61,7 @@ private const val KOKORO_REPO = "csukuangfj/kokoro-multi-lang-v1_0"
 // Supertonic 3: 31 idiomas y 10 voces incluidas en voice.bin (24 kHz, archivos int8 en la raíz).
 private const val SUPERTONIC_REPO = "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
 
-// PocketTTS vía MediaPipe + LiteRT (español, 126 MB, voces integradas lola/alba + laterales PKTV).
+// PocketTTS vía MediaPipe + LiteRT (español, 126 MB, voz integrada lola + laterales PKTV).
 private const val MEDIAPIPE_REPO = "litert-community/pocket-tts"
 private const val MEDIAPIPE_FILE = "pocket_tts_es_int8.litertlm"
 
@@ -235,7 +235,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voces lola/alba y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
+          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voz integrada lola y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.

@@ -249,11 +249,12 @@ object TtsManager {
         val requested =
           candidates.firstOrNull { TtsVoiceRef.isMediaPipe(it) }?.let { TtsVoiceRef.mediapipeId(it) }
             ?: settings.mediaPipeVoice()
-        // Un mismo id puede no existir en todos los bundles (p. ej. lola no está en el de inglés):
-        // si no está en este modelo se usa la voz por defecto de su idioma.
-        val voice =
-          MediaPipePocketModelFiles.find(active.dir, requested)
-            ?: MediaPipePocketModelFiles.defaultVoice(active.dir)
+        // Un mismo id puede no existir en todos los bundles (p. ej. lola no está en el de inglés o
+        // alba no está en el español): si no está en este modelo se usa su voz por defecto.
+        val voice = MediaPipePocketModelFiles.resolve(active.dir, requested)
+        if (!voice.id.equals(requested, ignoreCase = true)) {
+          Log.i(TAG, "Voz MediaPipe '$requested' no está en ${model.name}; se usa '${voice.id}' (${voice.locale})")
+        }
         val ref = TtsVoiceRef.mediapipe(voice.id)
         return Inputs(
           TtsModelType.MEDIAPIPE,
@@ -546,7 +547,17 @@ object TtsManager {
           kokoroEngine?.release(); kokoroEngine = null
           supertonicEngine?.release(); supertonicEngine = null
           existing?.release()
-          MediaPipePocketEngine(app, model, speakingRate = speed, threads = engineThreads).also {
+          // La voz/locale por defecto del motor es la del modelo (lola en español, alba en inglés,
+          // estelle en francés…), no un «lola» fijo que no existe en los demás bundles.
+          val default = MediaPipePocketModelFiles.defaultVoiceFor(model)
+          MediaPipePocketEngine(
+            app,
+            model,
+            defaultVoiceId = default.id,
+            defaultLocale = default.locale,
+            speakingRate = speed,
+            threads = engineThreads,
+          ).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Pocket MediaPipe cargado en ${System.currentTimeMillis() - t0} ms")

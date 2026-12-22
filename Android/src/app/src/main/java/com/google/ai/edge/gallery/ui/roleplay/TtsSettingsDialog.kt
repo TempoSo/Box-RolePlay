@@ -301,16 +301,6 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     val selectedId =
                         options.firstOrNull { it.id.equals(requestedId, ignoreCase = true) }?.id
                             ?: defaultVoice.id
-                    val sample =
-                        when {
-                            defaultVoice.locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
-                            defaultVoice.locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
-                            defaultVoice.locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
-                            defaultVoice.locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
-                            defaultVoice.locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
-                            defaultVoice.locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
-                            else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
-                        }
                     VoiceOptionList(
                         options = options.map { TtsVoiceRef.mediapipe(it.id) to it.label },
                         selected = TtsVoiceRef.mediapipe(selectedId),
@@ -323,7 +313,9 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                         },
                         onPreview = { ref ->
                             TtsManager.currentCharacterId = ""
-                            TtsManager.speakAs(context, sample, ref)
+                            val id = TtsVoiceRef.mediapipeId(ref)
+                            val locale = options.firstOrNull { it.id.equals(id, ignoreCase = true) }?.locale ?: defaultVoice.locale
+                            TtsManager.speakAs(context, mediaPipeSample(locale), ref)
                         },
                     )
                     Text(
@@ -650,6 +642,18 @@ fun KokoroVoiceList(
     }
 }
 
+/** Frase de prueba para una voz MediaPipe según el idioma de la voz seleccionada. */
+private fun mediaPipeSample(locale: String): String =
+    when {
+        locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
+        locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
+        locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
+        locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
+        locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
+        locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
+        else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+    }
+
 /** Lista genérica de voces por referencia (estilos Supertonic importados o laterales MediaPipe). */
 @Composable
 fun VoiceOptionList(
@@ -744,16 +748,6 @@ fun CharacterVoiceRow(characterId: String) {
         } else if (activeModel?.type == TtsModelType.MEDIAPIPE) {
             val options = MediaPipePocketModelFiles.voices(activeModel.dir)
             val defaultVoice = MediaPipePocketModelFiles.defaultVoice(activeModel.dir)
-            val sample =
-                when {
-                    defaultVoice.locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
-                    defaultVoice.locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
-                    defaultVoice.locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
-                    defaultVoice.locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
-                    defaultVoice.locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
-                    defaultVoice.locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
-                    else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
-                }
             AlertDialog(
                 onDismissRequest = { showVoices = false; refresh++ },
                 title = { Text("Voz del personaje") },
@@ -765,7 +759,9 @@ fun CharacterVoiceRow(characterId: String) {
                             onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
                             onPreview = { ref ->
                                 TtsManager.currentCharacterId = ""
-                                TtsManager.speakAs(context, sample, ref)
+                                val id = TtsVoiceRef.mediapipeId(ref)
+                                val locale = options.firstOrNull { it.id.equals(id, ignoreCase = true) }?.locale ?: defaultVoice.locale
+                                TtsManager.speakAs(context, mediaPipeSample(locale), ref)
                             },
                         )
                     }

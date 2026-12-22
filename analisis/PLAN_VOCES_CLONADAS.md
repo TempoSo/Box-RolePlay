@@ -2,7 +2,7 @@
 
 > **Documento vivo de continuidad.** Aquí queda definido el flujo completo, las decisiones tomadas, el estado de implementación y lo que falta. Actualizar la sección de estado conforme avance el trabajo. Hermanos: [`CAMBIOS.md`](CAMBIOS.md) · [`PLAN_PRUEBAS.md`](PLAN_PRUEBAS.md) · [`BUGS.md`](BUGS.md).
 
-Última actualización: **2026-12-20**
+Última actualización: **2026-12-21**
 
 > **Decisión 2026-12-20:** de momento **no se integra ningún servidor ni servicio externo** (ni HF Spaces, ni Oracle, ni Colab, ni Cloudflare, ni backend propio). Se retiró `servidor_voces/` del repo. Todo lo que se implemente ahora debe funcionar en el dispositivo, importando archivos o usando las voces ya integradas en los modelos. El backend de clonado remoto queda aparcado para más adelante.
 
@@ -38,7 +38,7 @@ En esta etapa **no hay creación remota desde un WAV nuevo** para MediaPipe ni p
 - El nombre de la voz lateral puede ser arbitrario (`clon_side`, `clon_prueba`, etc.). `listVoices()` solo devuelve las voces conocidas (`lola`); el motor nativo sí sintetiza con el `voiceId` pasado en `SynthesisOptions`.
 - Error nativo si falta: `PocketTTS voice embedding '<id>' not found or invalid in model_dir: <ruta>`.
 - La API de MediaPipe TTS **no permite inyectar un encoder**: no hay `addVoice`/`registerVoice` ni campo de audio prompt en `Text2SpeechMetadata`; el bundle no trae `mimi.encoder`. Por eso no se puede clonar un WAV nuevo con MediaPipe desde el móvil.
-- Bundle oficial español: `litert-community/pocket-tts → pocket_tts_es_int8.litertlm` (126.033.928 B; voces `lola` es-ES y `alba`; licencia **CC-BY-4.0** de Kyutai; CPU only; `com.google.mediapipe:tasks-audio:1.2.0`, `.so` arm64 ~19,9 MB).
+- Bundle oficial español: `litert-community/pocket-tts → pocket_tts_es_int8.litertlm` (126.033.928 B; **solo voz `lola` es-ES** según `listVoices()` de MediaPipe 1.5.0; `alba` es inglesa y falla en este bundle con «belongs to language 'en'»; licencia **CC-BY-4.0** de Kyutai; CPU only; `com.google.mediapipe:tasks-audio:1.5.0`, `.so` arm64 ~19,9 MB).
 - **Supertonic 3**:
   - El Voice Builder oficial de Supertone cerró (31-ago-2026). Los estilos comunitarios son un JSON con `style_ttl` (dims `[1,50,256]`) y `style_dp` (`[1,8,16]`), `type: float32`, compatible con los presets.
   - Formato real de `voice.bin` de sherpa (verificado con `voice.bin` oficial de 517.168 B): 6 × `int64` = dims (`10,50,256,10,8,16`) + `float32 style_ttl` + `float32 style_dp`. Una voz única = dims (`1,50,256,1,8,16`) + 51.200 B de TTL + 512 B de DP = **51.760 B**.
@@ -75,7 +75,7 @@ No hay subida de audio, ni API, ni tokens, ni esperas de servidor.
 - [x] Nuevo `TtsModelType.MEDIAPIPE` y soporte en `TtsModels`/descarga (`litert-community/pocket-tts`, `pocket_tts_es_int8.litertlm`, preset «Pocket MediaPipe») + importación de carpeta `.litertlm`; `MediaPipePocketModelFiles` con `looksLike`/`missing` propios.
 - [x] `MediaPipePocketEngine`: `TextToSpeech`, `synthesize()` por trozo en hilo auxiliar con timeout/cancelación (se descartó `synthesizeStream()`: en el AAR 1.2.0 recargaba el modelo en bucle y fugaba memoria), `SynthesisOptions(voiceId, locale="es-ES")`, PCM float 24 kHz → pipeline de `TtsManager`; voces laterales en `voices/<id>.bin`; lista propia (`MediaPipePocketModelFiles.voices`) sin depender de `listVoices()`.
 - [x] Integrar en `TtsManager`/`TtsVoiceRef` (`mediapipe:<id>`)/`TtsSettingsStore` (`mediaPipeVoice`)/`TtsModelDownloadDialog`/UI de modelos y voces; crédito CC-BY-4.0 a Kyutai visible en ajustes.
-- [ ] Probar en dispositivo Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria (pendiente de descargar el `.litertlm` en el teléfono).
+- [ ] Probar en dispositivo Motorola (Android 11) y Xiaomi: `lola` + una voz lateral en `voices/`, latencia/RTF y memoria. **Hecho en Motorola (2026-12-21)**: síntesis de todas las voces de los bundles es/en/fr/de/pt/it/nl y del multilingüe (lola + respaldo) con test de instrumentación; las 14 voces del multilingüe se probaron en host (en el Motorola de 4 GB no caben los 7 idiomas cargados a la vez). Pendiente la voz lateral en UI y Xiaomi.
 
 ### Fase 3 — Nexo Android: Supertonic con estilos propios
 - [x] Extender `SherpaSupertonicEngine`/`SupertonicModelFiles` para aceptar `voiceStyle` propio por voz (`sid=0`) sin copiar los ~400 MB de ONNX (`SupertonicModelFiles.copy(voiceStyle=…)` + clave de caché con la ruta).

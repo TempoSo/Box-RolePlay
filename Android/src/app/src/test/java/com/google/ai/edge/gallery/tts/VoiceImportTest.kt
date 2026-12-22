@@ -30,7 +30,7 @@ class VoiceImportTest {
             assertTrue(MediaPipePocketModelFiles.looksLike(dir))
             assertTrue(MediaPipePocketModelFiles.missing(dir).isEmpty())
             val builtIns = MediaPipePocketModelFiles.voices(dir).map { it.id }
-            assertEquals(listOf("lola", "alba"), builtIns)
+            assertEquals(listOf("lola"), builtIns)
             val id = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "Mi Voz Nueva")
             assertEquals("mi_voz_nueva", id)
             assertTrue(File(MediaPipePocketModelFiles.voicesDir(dir), "$id.bin").isFile)
@@ -43,9 +43,30 @@ class VoiceImportTest {
         }
     }
 
-    @Test fun cadaIdiomaMuestraSusVocesYNoSoloLasDeEspanol() {
+    @Test fun cadaIdiomaMuestraSusVocesRealesYNoSoloLasDeEspanol() {
         val dir = File.createTempFile("nexo_mp_lang", "").let { f -> f.delete(); File(f.parentFile, "mp_${System.nanoTime()}").apply { mkdirs() } }
         try {
+            // Solo el inglés trae varias voces; los bundles de un idioma traen su voz por defecto.
+            val singles =
+                mapOf(
+                    "es" to ("lola" to "es-ES"),
+                    "fr" to ("estelle" to "fr-FR"),
+                    "de" to ("juergen" to "de-DE"),
+                    "pt" to ("rafael" to "pt-BR"),
+                    "it" to ("giovanni" to "it-IT"),
+                    "nl" to ("daan" to "nl-NL"),
+                )
+            for ((lang, voice) in singles) {
+                dir.listFiles()!!.forEach { it.delete() }
+                File(dir, "pocket_tts_${lang}_int8.litertlm").writeBytes(ByteArray(4))
+                val list = MediaPipePocketModelFiles.voices(dir)
+                assertEquals("$lang solo trae su voz por defecto", listOf(voice.first), list.map { it.id })
+                assertEquals(voice.first, MediaPipePocketModelFiles.defaultVoice(dir).id)
+                assertEquals(voice.second, list.single().locale)
+                assertFalse("alba es inglesa y no debe ofrecerse en $lang", list.any { it.id == "alba" })
+            }
+
+            dir.listFiles()!!.forEach { it.delete() }
             File(dir, "pocket_tts_en_int8.litertlm").writeBytes(ByteArray(4))
             val en = MediaPipePocketModelFiles.voices(dir)
             assertEquals("alba", MediaPipePocketModelFiles.defaultVoice(dir).id)
@@ -57,18 +78,39 @@ class VoiceImportTest {
             dir.listFiles()!!.forEach { it.delete() }
             File(dir, "pocket_tts_int8.litertlm").writeBytes(ByteArray(4))
             val multi = MediaPipePocketModelFiles.voices(dir)
+            assertEquals(14, multi.count { it.builtIn })
             assertTrue(multi.any { it.id == "lola" && it.locale == "es-ES" })
             assertTrue(multi.any { it.id == "estelle" && it.locale == "fr-FR" })
             assertTrue(multi.any { it.id == "marius" })
+            assertTrue(multi.any { it.id == "alba" && it.locale == "en-US" })
 
             dir.listFiles()!!.forEach { it.delete() }
             File(dir, "pocket_tts_fr_int8.litertlm").writeBytes(ByteArray(4))
-            val fr = MediaPipePocketModelFiles.voices(dir)
-            assertEquals("estelle", MediaPipePocketModelFiles.defaultVoice(dir).id)
-            assertTrue(fr.any { it.id == "alba" && it.locale == "fr-FR" })
             // Una voz lateral hereda el idioma del modelo (no siempre es-ES).
             val id = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "ma_voz")
             assertEquals("fr-FR", MediaPipePocketModelFiles.find(dir, id)?.locale)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun resolveCaeALaVozPorDefectoSiElIdEsDeOtroIdioma() {
+        val dir = File.createTempFile("nexo_mp_resolve", "").let { f -> f.delete(); File(f.parentFile, "mp_${System.nanoTime()}").apply { mkdirs() } }
+        try {
+            File(dir, "pocket_tts_es_int8.litertlm").writeBytes(ByteArray(4))
+            // alba es inglesa: en el bundle español se usa lola en vez de fallar al sintetizar.
+            assertEquals("lola", MediaPipePocketModelFiles.resolve(dir, "alba").id)
+            assertEquals("lola", MediaPipePocketModelFiles.resolve(dir, "lola").id)
+            assertEquals("lola", MediaPipePocketModelFiles.resolve(dir, "desconocida").id)
+
+            dir.listFiles()!!.forEach { it.delete() }
+            File(dir, "pocket_tts_en_int8.litertlm").writeBytes(ByteArray(4))
+            assertEquals("alba", MediaPipePocketModelFiles.resolve(dir, "lola").id)
+            assertEquals("marius", MediaPipePocketModelFiles.resolve(dir, "marius").id)
+
+            dir.listFiles()!!.forEach { it.delete() }
+            File(dir, "pocket_tts_fr_int8.litertlm").writeBytes(ByteArray(4))
+            assertEquals("estelle", MediaPipePocketModelFiles.resolve(dir, "alba").id)
         } finally {
             dir.deleteRecursively()
         }

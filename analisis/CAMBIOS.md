@@ -42,6 +42,20 @@
 
 ## 📝 Registro
 
+### 2026-12-21 — Pocket MediaPipe: alba fallaba en el bundle español y voces por modelo corregidas en todos los bundles
+
+- **Rama**: `desarrollo`.
+- **Contexto**: al seleccionar la voz `alba` con el modelo español, la app mostraba «Voz: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: Pocket MediaPipe falló al sintetizar: PocketTTS voice 'alba' belongs to language 'en', which does not match requested language 'es'» (log `box-log-20261221-193232.txt`, 17:45:04). La tabla de `MediaPipePocketModelFiles` se había basado en la tabla del README, que anuncia `alba` en todos los bundles, pero MediaPipe 1.5.0 (`listVoices()`) solo trae la voz por defecto en cada bundle de un idioma: español `lola`, francés `estelle`, alemán `juergen`, portugués `rafael`, italiano `giovanni`, neerlandés `daan`; `alba` pertenece al inglés. El motor también creaba `TextToSpeechOptions` con `defaultVoiceId="lola"`/`defaultLocale="es-ES"` fijos para cualquier modelo.
+- **Qué**:
+  - **Tabla real por modelo** (`MediaPipePocketModelFiles.kt`): inglés conserva sus 8 voces (`alba`, `marius`, `javert`, `jean`, `fantine`, `cosette`, `eponine`, `azelma`); español, francés, alemán, portugués, italiano y neerlandés solo ofrecen su voz por defecto; el multilingüe `pocket_tts_int8.litertlm` conserva las 14 voces. Nueva `resolve()` que cae a la voz por defecto del bundle si el id guardado es de otro idioma/modelo.
+  - **Motor** (`MediaPipePocketEngine.kt`): guarda las voces reales de `listVoices()`; en cada síntesis valida la voz contra ese mapa o contra `voices/<id>.bin` y, si no existe, usa la voz por defecto del bundle en vez de fallar; usa el locale real de la voz integrada; desenvuelve `ExecutionException` para mostrar un aviso corto y deja el detalle nativo en el log; al expirar el timeout recrea el hilo auxiliar en vez de dejarlo apagado; `release()` siempre cierra el ejecutor.
+  - **Carga por modelo** (`TtsManager.kt`): pasa a `MediaPipePocketEngine` la voz y locale por defecto del `.litertlm` (lola/alba/estelle…) en vez de `lola`/`es-ES` fijos; registra en log si una voz guardada no está en el modelo y se usa la de respaldo.
+  - **UI** (`TtsSettingsDialog.kt`, `VoiceStudioScreen.kt`, `TtsModelDownloadDialog.kt`, `TtsVoiceRef.kt`): textos sin prometer `alba` en todos los bundles; la prueba de voz MediaPipe usa la frase del idioma de la voz seleccionada (útil en el multilingüe).
+  - **Pruebas** (`VoiceImportTest.kt`): comprueba las voces reales de los 8 bundles, que `alba` no se ofrece en español/francés/alemán/portugués/italiano/neerlandés y que `resolve()` cae a la voz por defecto.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketModelFiles.kt`, `.../tts/MediaPipePocketEngine.kt`, `.../tts/TtsManager.kt`, `.../tts/TtsVoiceRef.kt`, `.../ui/roleplay/TtsSettingsDialog.kt`, `.../ui/roleplay/TtsModelDownloadDialog.kt`, `.../ui/apps/VoiceStudioScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceImportTest.kt`, `analisis/PLAN_VOCES_CLONADAS.md`, `analisis/CAMBIOS.md`.
+- **Por qué**: cualquier voz ofrecida en ajustes debe sintetizar; no debe quedar una voz de otro idioma seleccionable ni un error nativo largo en el aviso.
+- **Verificación**: `listVoices()` y síntesis de las 42 voces en los 8 bundles oficiales en host (es: lola; en: 8; fr/de/pt/it/nl: 1 cada uno; multilingüe: 14); `:app:testDebugUnitTest` en verde (**79 suites, 551 pruebas, 0 fallos**); test de instrumentación en Motorola one fusion (Android 11) con los bundles es/en/fr/de/pt/it/nl (todas sus voces) y multilingüe (lola + respaldo): **1 test, 0 fallos** (el multilingüe con los 7 idiomas a la vez no cabe en los 4 GB del Motorola; en host sí se probaron sus 14 voces).
+
 ### 2026-12-21 — Llamada: MediaPipe por frases completas y colchón de dos frases para evitar el tartamudeo
 
 - **Rama**: `desarrollo`.

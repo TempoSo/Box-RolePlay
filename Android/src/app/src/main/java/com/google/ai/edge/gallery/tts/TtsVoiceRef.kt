@@ -48,7 +48,7 @@ object TtsVoiceRef {
 
   fun isSupertonicFile(ref: String?): Boolean = supertonicFilePath(ref) != null
 
-  /** Voz de Pocket MediaPipe: id integrado (`lola`, `alba`) o lateral `voices/<id>.bin`. */
+  /** Voz de Pocket MediaPipe: id integrado del bundle (`lola`, `alba`, `estelle`…) o lateral `voices/<id>.bin`. */
   fun mediapipe(voiceId: String): String = "$MEDIAPIPE${voiceId.trim()}"
 
   fun mediapipeId(ref: String?): String? =
