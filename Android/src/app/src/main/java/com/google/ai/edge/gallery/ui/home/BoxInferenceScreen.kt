@@ -129,6 +129,7 @@ fun BoxInferenceScreen(
                 samplerMode = samplerStore.mode().id,
                 samplerCustom = samplerStore.custom()?.let { SamplerSettings.encode(it) } ?: "",
                 threads = perf.threads,
+                threadsBatch = perf.threadsBatch,
                 nBatch = perf.nBatch,
                 nUBatch = perf.nUBatch,
                 flashAttn = perf.flashAttn,

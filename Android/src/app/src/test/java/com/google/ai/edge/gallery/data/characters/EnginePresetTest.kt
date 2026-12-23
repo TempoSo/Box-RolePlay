@@ -11,7 +11,7 @@ class EnginePresetTest {
         assertTrue(EnginePresetJson.decode("???").isEmpty())
     }
     @Test fun performanceIsSavedAndLegacyPresetsStayValid() {
-        val p = EnginePreset("3", "Perf", threads = 6, nBatch = 256, nUBatch = 128, flashAttn = 2,
+        val p = EnginePreset("3", "Perf", threads = 6, threadsBatch = 4, nBatch = 256, nUBatch = 128, flashAttn = 2,
             kvType = 3, noMmap = true, repack = false, maxResponse = 512, imageMaxSide = 768)
         assertEquals(p, EnginePresetJson.decode(EnginePresetJson.encode(listOf(p))).first())
         val old = """[{"id":"4","name":"Viejo","model":"gemma"}]"""
@@ -26,12 +26,13 @@ class EnginePresetTest {
     }
 
     @Test fun applyingPresetOnlyOverridesSavedFields() {
-        val current = EnginePerfSettings(threads = 4, nBatch = 512, kvType = 1, imageMaxSide = 512)
-        val legacy = EnginePreset("1", "Viejo", threads = null, nBatch = null)
+        val current = EnginePerfSettings(threads = 4, threadsBatch = 2, nBatch = 512, kvType = 1, imageMaxSide = 512)
+        val legacy = EnginePreset("1", "Viejo", threads = null, threadsBatch = null, nBatch = null)
         assertEquals(current, current.overriddenBy(legacy))
-        val full = EnginePreset("2", "Perf", threads = 8, nBatch = 999, imageMaxSide = 1024)
+        val full = EnginePreset("2", "Perf", threads = 8, threadsBatch = 6, nBatch = 999, imageMaxSide = 1024)
         val applied = current.overriddenBy(full)
         assertEquals(8, applied.threads)
+        assertEquals(6, applied.threadsBatch)
         assertEquals(999, applied.nBatch)
         assertEquals(1024, applied.imageMaxSide)
         assertEquals(1, applied.kvType)

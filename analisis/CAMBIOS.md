@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — «Muestreo» sin «(presets)» e «Hilos de lectura» en Rendimiento
+
+- **Rama**: `desarrollo`.
+- **Contexto**: tras probar el APK anterior, la tarjeta de Configuración se llamaba «Muestreo (presets)» y quería quedarse solo como «Muestreo»; además faltaba en «Rendimiento del motor» el ajuste de **hilos de lectura** (los que se usaban para el prefill y que sí existían en datos y motor). Se preguntó también si la caché en disco aplicaba a LiteRT-LM: se verificó en código que **no**, solo a GGUF (ver abajo), así que no se tocó.
+- **Qué**:
+  - **Tarjeta «Muestreo»** (`BoxSettingsScreen.kt`): título «Muestreo (presets)» → «Muestreo» y subtítulo «Temperatura, Min-P, XTC, DRY y ajustes guardados» (la pantalla interior no cambia).
+  - **«Hilos de lectura»** (`EnginePerfDialog.kt`): campo numérico «Hilos de lectura (0 = igual que generación)» justo debajo de «Hilos» en la sección CPU; escribe `EnginePerfSettings.threadsBatch`, que ya se guardaba en `engine_perf` (`threads_batch`) y se pasaba a `SmolLM.EngineOptions.nThreadsBatch` (`ctx_params.n_threads_batch`).
+  - **Presets de motor** (`EnginePreset.kt`, `EnginePerfSettings.kt`, `EnginePerfDialog.kt`, `BoxInferenceScreen.kt`, `EnginePresetTest.kt`): se añade `threadsBatch: Int? = null` a `EnginePreset` (JSON solo si está guardado, decodificación compatible con presets antiguos), `overriddenBy` lo aplica y lo guardan tanto «Nuevo» en Rendimiento como «Guardar motor» en Configuración de inferencia. Pruebas actualizadas con `threadsBatch` en ida/vuelta y aplicación parcial.
+- **Caché en disco (sin cambios, aclaración)**: `kvCacheSystem`/`kvCacheChat` se implementan solo en el motor GGUF (`LlamaCppModelHelper` → `LlamaCppEngine.kvCache` → `SmolLM.saveKvChat` → nativo `smollm`/llama.cpp `LLMInference.cpp`). LiteRT-LM 0.18.1 no expone esa caché en disco: conserva la KV solo dentro de la `Conversation` viva (misma sesión) y `LiteRtSessionSync` evita recrearla; al reabrir la app no hay `.sys`/`.chat` que reutilizar. Por eso mostrar activas esas opciones con LiteRT no tendría efecto; queda pendiente tu decisión sobre moverlas a otra tarjeta o dejarlas junto a Rendimiento solo con GGUF.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/EnginePreset.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/EnginePerfSettings.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/EnginePerfDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxSettingsScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxInferenceScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/EnginePresetTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: dejar la tarjeta con el nombre pedido y recuperar el ajuste de hilos de lectura (prefill) que faltaba en la pantalla y en los presets.
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 576.493.205 B, MD5 `cf8047f20c637d1ba43880a1e72f494b`, sin `testOnly`). Sin tocar `analisis/PRUEBAS.md` ni los submódulos. Falta confirmar en el Xiaomi la tarjeta «Muestreo» y el campo «Hilos de lectura».
+
 ### 2026-12-23 — Ajustes en pantalla completa, Configuración según motor, biometría en español y recomendados de audio
 
 - **Rama**: `desarrollo`.

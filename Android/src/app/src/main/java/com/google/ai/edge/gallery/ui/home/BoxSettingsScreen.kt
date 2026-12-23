@@ -135,8 +135,8 @@ fun BoxSettingsScreen(
       if (activeModelIsGguf) {
         BoxActionCard(
           icon = Icons.Rounded.Tune,
-          title = "Muestreo (presets)",
-          subtitle = "Temperatura, Min-P, XTC, DRY y tus presets",
+          title = "Muestreo",
+          subtitle = "Temperatura, Min-P, XTC, DRY y ajustes guardados",
           onClick = { showSampler = true },
         )
         BoxActionCard(

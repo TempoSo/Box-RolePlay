@@ -54,6 +54,7 @@ data class EnginePerfSettings(
   fun overriddenBy(preset: EnginePreset): EnginePerfSettings =
     copy(
       threads = preset.threads ?: threads,
+      threadsBatch = preset.threadsBatch ?: threadsBatch,
       nBatch = preset.nBatch ?: nBatch,
       nUBatch = preset.nUBatch ?: nUBatch,
       flashAttn = preset.flashAttn ?: flashAttn,

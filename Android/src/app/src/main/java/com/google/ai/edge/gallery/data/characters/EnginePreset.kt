@@ -30,6 +30,8 @@ data class EnginePreset(
     val samplerMode: String = "",
     val samplerCustom: String = "",
     val threads: Int? = null,
+    /** Hilos para leer el prompt (prefill). 0 = los mismos que la generación. */
+    val threadsBatch: Int? = null,
     val nBatch: Int? = null,
     val nUBatch: Int? = null,
     val flashAttn: Int? = null,
@@ -50,6 +52,7 @@ object EnginePresetJson {
                     put("samplerMode", p.samplerMode); put("samplerCustom", p.samplerCustom)
                     // Solo se escribe lo guardado: un valor ausente se decodifica como "no cambiar".
                     p.threads?.let { put("threads", it) }
+                    p.threadsBatch?.let { put("threadsBatch", it) }
                     p.nBatch?.let { put("nBatch", it) }
                     p.nUBatch?.let { put("nUBatch", it) }
                     p.flashAttn?.let { put("flashAttn", it) }
@@ -79,6 +82,7 @@ object EnginePresetJson {
                     samplerMode = s("samplerMode"),
                     samplerCustom = s("samplerCustom"),
                     threads = i("threads"),
+                    threadsBatch = i("threadsBatch"),
                     nBatch = i("nBatch"),
                     nUBatch = i("nUBatch"),
                     flashAttn = i("flashAttn"),

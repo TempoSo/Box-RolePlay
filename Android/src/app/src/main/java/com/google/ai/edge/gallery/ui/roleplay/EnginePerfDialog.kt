@@ -126,6 +126,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                                 name = name,
                                 mmproj = s.mmproj,
                                 threads = s.threads,
+                                threadsBatch = s.threadsBatch,
                                 nBatch = s.nBatch,
                                 nUBatch = s.nUBatch,
                                 flashAttn = s.flashAttn,
@@ -142,6 +143,9 @@ fun EnginePerfScreen(onBack: () -> Unit) {
 
                 Section("CPU")
                 NumberField("Hilos (0 = automático)", s.threads) { update(s.copy(threads = it)) }
+                NumberField("Hilos de lectura (0 = igual que generación)", s.threadsBatch) {
+                    update(s.copy(threadsBatch = it))
+                }
                 NumberField("Tamaño de lote (n_batch)", s.nBatch) { update(s.copy(nBatch = it)) }
                 NumberField("Lote físico (n_ubatch)", s.nUBatch) { update(s.copy(nUBatch = it)) }
                 SwitchRow(
