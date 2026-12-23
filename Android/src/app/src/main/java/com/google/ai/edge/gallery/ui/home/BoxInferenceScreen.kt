@@ -1,7 +1,5 @@
 package com.google.ai.edge.gallery.ui.home
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,24 +33,24 @@ import com.google.ai.edge.gallery.data.characters.SamplerSettingsStore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.ui.roleplay.PersonaManagerDialog
 import com.google.ai.edge.gallery.ui.roleplay.RoleplayViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private fun Model.isGguf() = downloadFileName.endsWith(".gguf", ignoreCase = true)
 
@@ -67,15 +65,14 @@ fun BoxInferenceScreen(
   onSelectModel: (String) -> Unit,
   onAddModel: () -> Unit,
   onOpenCatalog: () -> Unit = {},
+  onAddMmproj: () -> Unit = {},
   onBack: () -> Unit,
   viewModel: RoleplayViewModel = hiltViewModel(),
 ) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
   val perfStore = remember { EnginePerfStore(context) }
   var mmproj by remember { mutableStateOf(perfStore.load().mmproj) }
   var mmprojFiles by remember { mutableStateOf(MmprojFiles.list(context)) }
-  var importing by remember { mutableStateOf(false) }
   var filter by remember { mutableStateOf("todos") }
   var showPersonas by remember { mutableStateOf(false) }
   val presetStore = remember { EnginePresetStore(context) }
@@ -88,29 +85,18 @@ fun BoxInferenceScreen(
   val effectiveModelName = selectedModel ?: models.firstOrNull()?.name
   val selectedIsGguf = models.firstOrNull { it.name == effectiveModelName }?.isGguf() == true
 
-  val mmprojPicker =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-      if (uri != null) {
-        importing = true
-        scope.launch {
-          val name = withContext(Dispatchers.IO) { runCatching { MmprojFiles.import(context, uri) }.getOrNull() }
-          importing = false
-          if (name == null) note = "No se pudo importar: debe ser un .gguf (mmproj)"
-          else {
-            mmprojFiles = MmprojFiles.list(context)
-            mmproj = name
-            perfStore.save(perfStore.load().copy(mmproj = name))
-            note =
-              if (!name.contains("mmproj", ignoreCase = true)) {
-                "Aviso: «$name» no lleva «mmproj» en el nombre; comprueba que es un proyector. " +
-                  "Visión lista; recarga el modelo para aplicarla."
-              } else {
-                "Visión lista: $name. Vuelve a cargar el modelo para aplicarla."
-              }
-          }
-        }
+  // Al volver de Modelos (importar, elegir o borrar proyectores) se relee la lista del disco.
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        mmprojFiles = MmprojFiles.list(context)
+        mmproj = perfStore.load().mmproj
       }
     }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
 
   if (showSavePreset) {
     AlertDialog(
@@ -274,9 +260,9 @@ fun BoxInferenceScreen(
         BoxSectionLabel("Visión LLM (solo GGUF)")
         BoxActionCard(
           icon = Icons.Rounded.Add,
-          title = if (importing) "Importando…" else "Añadir proyector de visión (mmproj)",
-          subtitle = "Solo GGUF: debe coincidir en familia y tamaño con el modelo (p. ej., Gemma 4 E4B F16)",
-          onClick = { if (!importing) mmprojPicker.launch(arrayOf("*/*")) },
+          title = "Añadir proyector de visión (mmproj)",
+          subtitle = "Abre Modelos → Mis modelos para importar, elegir o borrar proyectores",
+          onClick = onAddMmproj,
           dashed = true,
         )
         BoxActionCard(
@@ -302,12 +288,6 @@ fun BoxInferenceScreen(
             selected = f == mmproj,
           )
         }
-        Text(
-          "También puedes importar, elegir y borrar proyectores en Modelos → Mis modelos.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-        )
       }
 
       BoxSectionLabel("Mis personas")

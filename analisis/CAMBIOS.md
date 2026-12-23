@@ -42,6 +42,18 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Proyectores mmproj como tarjetas en Modelos, importación unificada y botón de inferencia redirigido
+
+- **Rama**: `desarrollo`.
+- **Contexto**: al probar el APK anterior, el gestor de proyectores `mmproj` con tarjeta-resumen y diálogo no encajaba con el resto de la app Modelos; además, «Añadir proyector de visión (mmproj)» en Configuración de inferencia importaba directamente en vez de llevar al gestor de modelos, y el botón `+` solo ofrecía importar modelo.
+- **Qué**:
+  - **Configuración de inferencia** (`BoxInferenceScreen.kt`, `GalleryNavGraph.kt`): «Añadir proyector de visión (mmproj)» ya no abre el selector de archivos; redirige a la app Modelos (`modelsRoute(startImport = true)`), igual que «Añadir modelo personalizado». Al volver, la pantalla relee los proyectores del disco y el activo. Se elimina el importador duplicado de inferencia y se conserva la selección entre «Sin visión» y los proyectores disponibles.
+  - **Proyectores como tarjetas en Mis modelos** (`GlobalModelManager.kt`): desaparece la tarjeta «Gestionar proyectores de visión» y su diálogo (`MmprojManagerDialog.kt` eliminado). Cada proyector se muestra como una tarjeta similar a la de un modelo: nombre, tamaño con icono, papelera con confirmación y únicamente el botón **«Probar»** (sin «Editar»), que deja ese proyector como activo y abre la app **Visión**. La tarjeta indica «en uso» cuando es el proyector activo.
+  - **Importación unificada con el botón `+`** (`GlobalModelManager.kt`): el diálogo inferior pasa a titularse «Importar» y ofrece las dos opciones: **«Importar modelo»** (`.gguf`, `.litertlm` o `.task`) e **«Importar proyector (mmproj)»** (`.gguf`). Al importar un proyector se copia a la carpeta de proyectores, se marca como activo y se avisa si el nombre no contiene `mmproj`.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxInferenceScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/MmprojManagerDialog.kt` (eliminado), `analisis/CAMBIOS.md`.
+- **Por qué**: que la importación de proyectores viva solo en Modelos y se llegue a ella desde inferencia; que las tarjetas de `mmproj` tengan el mismo lenguaje visual que las de modelos; y que el botón `+` concentre la importación de modelos y proyectores en un solo sitio.
+- **Verificación**: `./gradlew :app:testDebugUnitTest` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 compilado (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 576.493.205 B, MD5 `47ad79165e6027e54c8a4b9464b1bf8a`, sin `testOnly`). Sin tocar `analisis/PRUEBAS.md` ni los submódulos. Falta confirmar en el Xiaomi la redirección desde inferencia, las tarjetas de proyectores con «Probar» y las dos opciones del botón `+`.
+
 ### 2026-12-23 — Configuración de inferencia redirigida y gestor de mmproj en Modelos
 
 - **Rama**: `desarrollo`.

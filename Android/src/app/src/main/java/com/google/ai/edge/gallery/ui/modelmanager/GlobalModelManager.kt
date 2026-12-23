@@ -38,22 +38,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +77,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,18 +91,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
@@ -109,8 +121,9 @@ import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
 import com.google.ai.edge.gallery.ui.common.modelitem.ModelItem
 import com.google.ai.edge.gallery.ui.downloads.DownloadsCatalog
-import com.google.ai.edge.gallery.ui.home.BoxActionCard
 import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.theme.customColors
+import java.io.File
 import kotlin.text.endsWith
 import kotlin.text.lowercase
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +153,7 @@ fun GlobalModelManager(
   startImport: Boolean = false,
   initialTab: Int = TAB_INSTALLED,
   onSearchHf: () -> Unit = {},
+  onTryMmproj: () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsState()
   var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -159,14 +173,17 @@ fun GlobalModelManager(
   var modelToEdit by remember { mutableStateOf<Model?>(null) }
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
+  val perfStore = remember { EnginePerfStore(context) }
   val snackbarHostState = remember { SnackbarHostState() }
   val modelItemExpandedStates = remember { mutableStateMapOf<String, Boolean>() }
   // Residuos del almacenamiento (descargas a medias, modelos huérfanos, proyectores sin modelo).
   var residues by remember { mutableStateOf(ResidueReport(emptyList())) }
   var showResiduesDialog by remember { mutableStateOf(false) }
-  // Gestor de proyectores de visión (mmproj) importados o descargados con el catálogo.
-  var showMmprojManager by remember { mutableStateOf(false) }
+  // Proyectores de visión (mmproj) importados o descargados con el catálogo.
   var mmprojRefresh by remember { mutableIntStateOf(0) }
+  var importingMmproj by remember { mutableStateOf(false) }
+  val mmprojFiles = remember(mmprojRefresh) { MmprojFiles.list(context) }
+  val activeMmproj = remember(mmprojRefresh) { perfStore.load().mmproj }
 
   val promoId = "gm4_banner"
   var showPromo by remember { mutableStateOf(false) }
@@ -176,6 +193,16 @@ fun GlobalModelManager(
 
   LaunchedEffect(startImport) {
     if (startImport) showImportModelSheet = true
+  }
+
+  // Al volver de Visión o de Inferencia, el proyector activo pudo cambiar: se refresca la lista.
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) mmprojRefresh++
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
   // Recalcula los residuos al entrar en «Mis modelos» y cuando cambian modelos o descargas. El
@@ -214,6 +241,34 @@ fun GlobalModelManager(
         } ?: run { Log.d(TAG, "No file selected or URI is null.") }
       } else {
         Log.d(TAG, "File picking cancelled.")
+      }
+    }
+
+  val mmprojPicker =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        importingMmproj = true
+        scope.launch {
+          val name =
+            withContext(Dispatchers.IO) { runCatching { MmprojFiles.import(context, uri) }.getOrNull() }
+          importingMmproj = false
+          if (name == null) {
+            snackbarHostState.showSnackbar(
+              "No se pudo importar: debe ser un archivo .gguf (mmproj)"
+            )
+          } else {
+            perfStore.setMmproj(name)
+            mmprojRefresh++
+            val message =
+              if (!name.contains("mmproj", ignoreCase = true)) {
+                "Aviso: «$name» no lleva «mmproj» en el nombre; comprueba que es un proyector. " +
+                  "Elegido para GGUF."
+              } else {
+                "Proyector «$name» importado y elegido."
+              }
+            snackbarHostState.showSnackbar(message)
+          }
+        }
       }
     }
 
@@ -412,23 +467,33 @@ fun GlobalModelManager(
         }
 
         item(key = "mmproj_manager") {
-          val mmprojFiles = remember(mmprojRefresh) { MmprojFiles.list(context) }
-          val activeMmproj = remember(mmprojRefresh) { EnginePerfStore(context).load().mmproj }
-          Column(Modifier.padding(top = 12.dp)) {
-            BoxSectionLabel("Proyectores de visión (mmproj)")
-            BoxActionCard(
-              icon = Icons.Rounded.RemoveRedEye,
-              title = "Gestionar proyectores de visión",
-              subtitle =
-                when {
-                  mmprojFiles.isEmpty() ->
-                    "Sin proyectores importados. Solo para visión en modelos GGUF."
-                  activeMmproj.isBlank() ->
-                    "${mmprojFiles.size} disponible(s) · Ninguno activo (solo texto)"
-                  else ->
-                    "${mmprojFiles.size} disponible(s) · Activo: $activeMmproj"
-                },
-              onClick = { showMmprojManager = true },
+          BoxSectionLabel("Proyectores de visión (mmproj)")
+        }
+        if (mmprojFiles.isEmpty()) {
+          item(key = "mmproj_empty") {
+            Text(
+              "Aún no hay proyectores. Pulsa + e importa un archivo .gguf (mmproj).",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+          }
+        } else {
+          items(mmprojFiles, key = { "mmproj_$it" }) { fileName ->
+            MmprojCard(
+              fileName = fileName,
+              sizeBytes = File(MmprojFiles.dir(context), fileName).length(),
+              isActive = fileName == activeMmproj,
+              onTry = {
+                perfStore.setMmproj(fileName)
+                mmprojRefresh++
+                onTryMmproj()
+              },
+              onDelete = {
+                viewModel.deleteMmproj(fileName)
+                mmprojRefresh++
+                scope.launch { snackbarHostState.showSnackbar("Proyector «$fileName» borrado") }
+              },
             )
           }
         }
@@ -502,48 +567,48 @@ fun GlobalModelManager(
     }
   }
 
-  // Import model bottom sheet.
+  // Importar: modelo o proyector de visión (mmproj).
   if (showImportModelSheet) {
     ModalBottomSheet(onDismissRequest = { showImportModelSheet = false }, sheetState = sheetState) {
       Text(
-        "Import model",
+        "Importar",
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
       )
-      val cbImportFromLocalFile = stringResource(R.string.cd_import_model_from_local_file_button)
-      Box(
-        modifier =
-          Modifier.clickable {
-              scope.launch {
-                // Give it sometime to show the click effect.
-                delay(200)
-                showImportModelSheet = false
-
-                // Show file picker.
-                val intent =
-                  Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "*/*"
-                    // Single select.
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
-                  }
-                filePickerLauncher.launch(intent)
-              }
-            }
-            .semantics {
-              role = Role.Button
-              contentDescription = cbImportFromLocalFile
-            }
+      ImportOptionRow(
+        icon = Icons.AutoMirrored.Outlined.NoteAdd,
+        title = "Importar modelo",
+        subtitle = "Archivo .gguf, .litertlm o .task de tu teléfono",
       ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) {
-          Icon(Icons.AutoMirrored.Outlined.NoteAdd, contentDescription = null)
-          Text("From local model file", modifier = Modifier.clearAndSetSemantics {})
+        scope.launch {
+          // Give it sometime to show the click effect.
+          delay(200)
+          showImportModelSheet = false
+
+          // Show file picker.
+          val intent =
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+              addCategory(Intent.CATEGORY_OPENABLE)
+              type = "*/*"
+              // Single select.
+              putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+            }
+          filePickerLauncher.launch(intent)
         }
       }
+      ImportOptionRow(
+        icon = Icons.Rounded.RemoveRedEye,
+        title = if (importingMmproj) "Importando proyector…" else "Importar proyector (mmproj)",
+        subtitle = "Archivo .gguf que da visión a los modelos GGUF",
+        enabled = !importingMmproj,
+      ) {
+        scope.launch {
+          delay(200)
+          showImportModelSheet = false
+          mmprojPicker.launch(arrayOf("*/*"))
+        }
+      }
+      Spacer(Modifier.height(16.dp))
     }
   }
 
@@ -592,22 +657,6 @@ fun GlobalModelManager(
         viewModel.saveModelOverrides(model, overrides)
         modelToEdit = null
         scope.launch { snackbarHostState.showSnackbar("Cambios guardados") }
-      },
-    )
-  }
-
-  // Gestor de proyectores de visión (mmproj).
-  if (showMmprojManager) {
-    MmprojManagerDialog(
-      onDismiss = {
-        showMmprojManager = false
-        mmprojRefresh++
-      },
-      onDeleteProjector = { viewModel.deleteMmproj(it) },
-      onSearchHf = {
-        showMmprojManager = false
-        mmprojRefresh++
-        onSearchHf()
       },
     )
   }
@@ -669,6 +718,166 @@ fun GlobalModelManager(
         Button(onClick = { showUnsupportedWebModelDialog = false }) {
           Text(stringResource(R.string.ok))
         }
+      },
+    )
+  }
+}
+
+/** Fila de opción del diálogo «Importar»: modelo o proyector de visión. */
+@Composable
+private fun ImportOptionRow(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+  enabled: Boolean = true,
+  onClick: () -> Unit,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
+    modifier =
+      Modifier.fillMaxWidth()
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = 20.dp, vertical = 14.dp),
+  ) {
+    Icon(
+      icon,
+      contentDescription = null,
+      tint =
+        if (enabled) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+      modifier = Modifier.size(26.dp),
+    )
+    Column(Modifier.weight(1f)) {
+      Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color =
+          if (enabled) MaterialTheme.colorScheme.onSurface
+          else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+/**
+ * Tarjeta de un proyector de visión (`mmproj`) en «Mis modelos», con el mismo aspecto que la de un
+ * modelo: nombre, tamaño, papelera y botón «Probar», que lo elige y abre la app Visión.
+ */
+@Composable
+private fun MmprojCard(
+  fileName: String,
+  sizeBytes: Long,
+  isActive: Boolean,
+  onTry: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  var showConfirmDelete by remember(fileName) { mutableStateOf(false) }
+  Box(
+    modifier =
+      Modifier.fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(MaterialTheme.customColors.taskCardBgColor)
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Box(
+        modifier = Modifier.semantics { isTraversalGroup = true },
+        contentAlignment = Alignment.CenterStart,
+      ) {
+        Column(Modifier.fillMaxWidth()) {
+          Text(
+            fileName,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(end = 64.dp),
+          )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(top = 4.dp),
+          ) {
+            Icon(
+              Icons.Rounded.RemoveRedEye,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              DownloadLinkFormat.size(sizeBytes) + if (isActive) " · en uso" else "",
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              style = MaterialTheme.typography.bodyMedium,
+            )
+          }
+        }
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.align(Alignment.TopEnd)) {
+          IconButton(
+            onClick = { showConfirmDelete = true },
+            modifier = Modifier.offset(y = (-12).dp, x = 12.dp),
+          ) {
+            Icon(
+              Icons.Outlined.Delete,
+              contentDescription = "Borrar proyector",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.alpha(0.6f),
+            )
+          }
+        }
+      }
+      Button(
+        onClick = onTry,
+        modifier = Modifier.fillMaxWidth().height(42.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+      ) {
+        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+        Text(
+          "Probar",
+          style = MaterialTheme.typography.titleMedium,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.padding(start = 6.dp),
+        )
+      }
+    }
+  }
+
+  if (showConfirmDelete) {
+    AlertDialog(
+      onDismissRequest = { showConfirmDelete = false },
+      title = { Text("Borrar proyector") },
+      text = {
+        Text(
+          "¿Borrar «$fileName»? Se libera su espacio y, si era el activo, el motor se queda sin " +
+            "visión hasta elegir o importar otro."
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showConfirmDelete = false
+            onDelete()
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        ) {
+          Text("Borrar")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showConfirmDelete = false }) { Text("Cancelar") }
       },
     )
   }

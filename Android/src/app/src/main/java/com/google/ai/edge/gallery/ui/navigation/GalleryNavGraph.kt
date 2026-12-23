@@ -446,6 +446,7 @@ fun GalleryNavHost(
         },
         onAddModel = { navController.navigate(modelsRoute(startImport = true)) },
         onOpenCatalog = { navController.navigate(modelsRoute(tab = MODELS_TAB_CATALOG)) },
+        onAddMmproj = { navController.navigate(modelsRoute(startImport = true)) },
         onBack = { navController.navigateUp() },
       )
     }
@@ -629,6 +630,7 @@ fun GalleryNavHost(
         startImport = startImport,
         initialTab = tab,
         onSearchHf = { navController.navigate(ROUTE_HF) },
+        onTryMmproj = { navController.navigate(ROUTE_APP_VISION) },
       )
     }
 
