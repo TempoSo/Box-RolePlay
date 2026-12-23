@@ -58,9 +58,10 @@ import com.google.ai.edge.gallery.engine.InferenceEngineType
 import kotlin.math.roundToInt
 
 /**
- * Diálogo «Editar» de «Mis modelos»: qué capacidades tiene el modelo (imagen, audio, pensamiento,
- * Mobile Actions) y con qué motor se ejecuta (CPU/GPU/NPU). Lo elegido se guarda en
- * [ModelOverridesStore] para que no se pierda al reiniciar.
+ * Diálogo «Editar» de «Mis modelos»: qué capacidades tiene el modelo (imagen, audio, pensamiento)
+ * y con qué motor se ejecuta (CPU/GPU/NPU). Lo elegido se guarda en [ModelOverridesStore] para que
+ * no se pierda al reiniciar. La capacidad de Mobile Actions se conserva internamente pero su
+ * interruptor está oculto hasta que se integre.
  */
 @Composable
 fun ModelEditDialog(
@@ -168,13 +169,8 @@ fun ModelEditDialog(
             checked = supportThinking,
             onCheckedChange = { supportThinking = it },
           )
-          CapabilitySwitch(
-            title = "Mobile Actions",
-            hint = "Puede proponer acciones sobre el teléfono (apps, ajustes, avisos).",
-            checked = supportMobileActions,
-            onCheckedChange = { supportMobileActions = it },
-          )
-
+          // Mobile Actions está oculto por ahora: no se ofrece el interruptor, pero se conserva el
+          // valor guardado (o detectado) para no cambiarlo al editar otras capacidades.
           Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Motor", style = MaterialTheme.typography.titleSmall)
             when {

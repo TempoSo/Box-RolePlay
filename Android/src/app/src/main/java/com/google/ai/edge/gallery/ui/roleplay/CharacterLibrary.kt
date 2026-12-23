@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
@@ -47,6 +50,7 @@ import com.google.ai.edge.gallery.data.characters.CharacterSearch
 import com.google.ai.edge.gallery.data.characters.SearchableCharacter
 import com.google.ai.edge.gallery.data.characters.toStringList
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
+import com.google.ai.edge.gallery.ui.common.PaginationBar
 import java.io.File
 
 /**
@@ -85,6 +89,18 @@ fun CharacterLibrary(
         CharacterSearch.filterIds(searchable, query, activeTag).toSet()
     }
     val visible = characters.filter { it.id in visibleIds && (activeGroup == null || it.id in activeGroup.characterIds) }
+    // Paginación como en la tienda: páginas acotadas en vez de una lista infinita hacia abajo.
+    var page by remember { mutableStateOf(1) }
+    val pageSize = 8
+    val totalPages = ((visible.size + pageSize - 1) / pageSize).coerceAtLeast(1)
+    val safePage = page.coerceIn(1, totalPages)
+    val pageItems = visible.drop((safePage - 1) * pageSize).take(pageSize)
+    val gridState = rememberLazyGridState()
+    // Al cambiar búsqueda, etiqueta o grupo se vuelve a la primera página.
+    LaunchedEffect(query, activeTag, groupId) { page = 1 }
+    // Si se borran personajes y la página actual deja de existir, se ajusta a la última válida.
+    LaunchedEffect(totalPages) { if (page > totalPages) page = totalPages }
+    LaunchedEffect(safePage, query, activeTag, groupId) { gridState.scrollToItem(0) }
 
     Column(modifier) {
         OutlinedTextField(
@@ -129,13 +145,14 @@ fun CharacterLibrary(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize(),
-                // Margen abajo para que el botón + no tape la última fila.
+                state = gridState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                // Margen abajo para que el botón + no tape la última fila ni la paginación.
                 contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(visible, key = { it.id }) { c ->
+                items(pageItems, key = { it.id }) { c ->
                     CharacterTile(
                         character = c,
                         userName = userName,
@@ -145,6 +162,18 @@ fun CharacterLibrary(
                         onDelete = { onDelete(c) },
                         onMemories = { onMemories(c) },
                     )
+                }
+                if (totalPages > 1) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            PaginationBar(
+                                page = safePage,
+                                totalPages = totalPages,
+                                hasMore = false,
+                                onGo = { page = it.coerceIn(1, totalPages) },
+                            )
+                        }
+                    }
                 }
             }
         }

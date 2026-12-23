@@ -17,7 +17,7 @@ import com.google.ai.edge.gallery.data.characters.HfFit
  * (ver [DownloadLinkStore]).
  */
 object DownloadLinkCatalog {
-  const val VERSION = 3
+  const val VERSION = 4
 
   private const val GEMMA3_COMMIT = "42d538a932e8d5b12e6b3b455f5572560bd60b2c"
   private const val QWEN_COMMIT = "19edb84c69a0212f29a6ef17ba0d6f278b6a1614"
@@ -217,6 +217,17 @@ object DownloadLinkCatalog {
         category = LinkCategory.RECOMMENDED,
         note = "El oficial de Google. Chat, visión y audio en un solo archivo: el mejor equilibrio en un móvil de 12 GB.",
       ),
+      litert(
+        id = "catalog-gemma4-e2b-litert",
+        label = "Gemma 4 E2B · LiteRT-LM",
+        repo = "litert-community/gemma-4-E2B-it-litert-lm",
+        commit = E2B_LITERT_COMMIT,
+        fileName = "gemma-4-E2B-it.litertlm",
+        sizeBytes = 2_588_147_712L,
+        vision = true,
+        category = LinkCategory.RECOMMENDED,
+        note = "La versión ligera del E4B, también con visión y audio. La opción segura con 8 GB.",
+      ),
       E4B.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-gemma4-e4b",
         label = "Gemma 4 E4B · GGUF",
@@ -227,29 +238,18 @@ object DownloadLinkCatalog {
         note = "Unsloth. Con visión al añadir el proyector F16. Elige la cuantización que quepa en tu RAM.",
       ),
       mmproj(UNSLOTH_E4B, "mmproj-gemma-4-E4B-it-F16.gguf", 990_372_672L, "gemma4-e4b", LinkCategory.RECOMMENDED),
-
-      // --- Asistentes ---------------------------------------------------------
-      litert(
-        id = "catalog-gemma4-e2b-litert",
-        label = "Gemma 4 E2B · LiteRT-LM",
-        repo = "litert-community/gemma-4-E2B-it-litert-lm",
-        commit = E2B_LITERT_COMMIT,
-        fileName = "gemma-4-E2B-it.litertlm",
-        sizeBytes = 2_588_147_712L,
-        vision = true,
-        category = LinkCategory.ASSISTANT,
-        note = "La versión ligera del E4B, también con visión y audio. La opción segura con 8 GB.",
-      ),
       E2B.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-gemma4-e2b",
         label = "Gemma 4 E2B · GGUF",
         groupId = "gemma4-e2b",
         vision = true,
         allVariants = E2B,
-        category = LinkCategory.ASSISTANT,
+        category = LinkCategory.RECOMMENDED,
         note = "Unsloth. Visión con proyector; cabe mejor que el E4B en móviles de 8 GB.",
       ),
-      mmproj(UNSLOTH_E2B, "mmproj-gemma-4-E2B-it-F16.gguf", 985_654_080L, "gemma4-e2b", LinkCategory.ASSISTANT),
+      mmproj(UNSLOTH_E2B, "mmproj-gemma-4-E2B-it-F16.gguf", 985_654_080L, "gemma4-e2b", LinkCategory.RECOMMENDED),
+
+      // --- Asistentes ---------------------------------------------------------
       QWEN3_VL.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-qwen3-vl-4b",
         label = "Qwen3 VL 4B · GGUF",

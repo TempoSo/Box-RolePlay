@@ -6,23 +6,26 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class StorePagerTest {
-  @Test fun ventanaAlrededorDeLaActual() {
-    // Con más de 7 páginas la ventana es siempre de 7 elementos para que la barra no se mueva.
-    assertEquals(listOf(1, 2, 3, 4, 5, null, 141), StorePager.items(1, 141, true))
-    assertEquals(listOf(1, null, 6, 7, 8, null, 141), StorePager.items(7, 141, true))
-    assertEquals(listOf(1, null, 137, 138, 139, 140, 141), StorePager.items(140, 141, true))
-    assertEquals(listOf(1, 2, 3, 4, 5), StorePager.items(3, 5, true))
+  @Test fun ventanaCentradaEnLaActual() {
+    // La página actual ocupa siempre el hueco central (índice 3) aunque esté en los extremos.
+    assertEquals(listOf(null, null, null, 1, 2, 3, 4), StorePager.items(1, 141, true))
+    assertEquals(listOf(4, 5, 6, 7, 8, 9, 10), StorePager.items(7, 141, true))
+    assertEquals(listOf(137, 138, 139, 140, 141, null, null), StorePager.items(140, 141, true))
+    assertEquals(listOf(null, 1, 2, 3, 4, 5, null), StorePager.items(3, 5, true))
+    assertEquals(listOf(2, 3, 4, 5, null, null, null), StorePager.items(5, 5, true))
     for (p in 1..500) {
       val items = StorePager.items(p, 500, true)
       assertEquals(7, items.size)
-      assertEquals(1, items.first())
-      assertEquals(500, items.last())
+      assertEquals(p, items[3])
+      assertEquals(items.filterNotNull().sorted(), items.filterNotNull())
     }
+    assertEquals(listOf(1), StorePager.items(1, 1, false))
   }
 
-  @Test fun sinTotalMuestraHastaLaSiguiente() {
-    assertEquals(listOf(1, 2), StorePager.items(1, null, true))
-    assertEquals(listOf(1, null, 7, 8, 9), StorePager.items(9, null, false))
+  @Test fun sinTotalMantieneLaPaginaActualEnElCentro() {
+    assertEquals(listOf(null, null, null, 1, 2, 3, 4), StorePager.items(1, null, true))
+    assertEquals(listOf(6, 7, 8, 9, null, null, null), StorePager.items(9, null, false))
+    assertEquals(9, StorePager.items(9, null, false)[3])
   }
 
   @Test fun totalDePaginas() {

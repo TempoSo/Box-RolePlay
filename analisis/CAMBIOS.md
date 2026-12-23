@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Paginación centrada, personajes paginados, orden del catálogo, Mobile Actions oculto e historial en tres líneas
+
+- **Rama**: `desarrollo`.
+- **Contexto**: tras probar el APK en el Xiaomi: la página activa de la tienda quedaba a la izquierda al abrir; la biblioteca de personajes crecía como lista infinita al importar muchos; el orden de recomendados debía empezar por E4B LiteRT-LM, E2B LiteRT-LM, E4B GGUF y E2B GGUF; Mobile Actions todavía no se integra; y en el historial el modelo/mensajes se partían feo al lado del título.
+- **Qué**:
+  - **Paginación centrada** (`StorePager.kt`, `PaginationBar.kt`, `CharacterStoreScreen.kt`): la ventana de páginas es siempre de 7 huecos con la página actual en el índice central; los huecos fuera de rango quedan vacíos y los números se desplazan de uno en uno alrededor del botón verde. Se extrae la barra a `PaginationBar` para compartirla entre tienda y personajes.
+  - **Biblioteca de personajes paginada** (`CharacterLibrary.kt`): la cuadrícula de personajes propios muestra 8 por página con la misma barra centrada al final (y oculta si solo hay una página); al buscar, cambiar de etiqueta/grupo o borrar personajes se ajusta o vuelve a la página 1.
+  - **Recomendados del catálogo** (`DownloadLinkCatalog.kt`): se mueven Gemma 4 E2B LiteRT-LM y E2B GGUF a Recomendados y se ordenan como E4B LiteRT-LM, E2B LiteRT-LM, E4B GGUF y E2B GGUF, manteniendo el resto de secciones igual; se sube `VERSION` a 4 para refrescar el catálogo guardado.
+  - **Mobile Actions oculto** (`ModelEditDialog.kt`): se esconde el interruptor de Mobile Actions en «Editar modelo» conservando internamente su valor al guardar.
+  - **Historial** (`ChatHistoryScreen.kt`): título (nombre automático del chat o nombre del personaje), debajo el modelo usado en una sola línea con elipsis, debajo la cantidad de mensajes y luego la fecha, sin el `·` que partía «mensajes».
+  - **Pruebas** (`StorePagerTest.kt`, `DownloadLinkTest.kt`): expectativas de la ventana centrada y del orden de recomendados.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/store/StorePager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/PaginationBar.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/CharacterStoreScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/CharacterLibrary.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkCatalog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/ChatHistoryScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/store/StorePagerTest.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: que el botón verde permanezca siempre centrado y sea fácil recorrer páginas; evitar el scroll infinito de personajes; dejar el catálogo en el orden pedido; quitar por ahora una opción de edición que no se usa; y que la metadata del historial se lea ordenada sin cortes raros.
+- **Verificación**: `./gradlew :app:testDebugUnitTest` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 compilado (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 576.460.437 B, MD5 `0cc2d4d40b8d2b0cddd936452e8e2110`, sin `testOnly`). Sin tocar `analisis/PRUEBAS.md` ni los submódulos. Falta confirmar en el Xiaomi la paginación centrada, la paginación de personajes, el orden de recomendados, el diálogo de edición sin Mobile Actions y el historial.
+
 ### 2026-12-22 — Voces por motor, nombres MediaPipe, paginación de tienda, historial y atrás en apps
 
 - **Rama**: `desarrollo`.

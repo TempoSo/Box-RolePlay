@@ -7,8 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -44,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.google.ai.edge.gallery.store.StorePager
+import com.google.ai.edge.gallery.ui.common.PaginationBar
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -82,7 +79,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Tienda de personajes: busca tarjetas en Chub, o pega un enlace de otras fuentes, y añádelas a tus personajes. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel = hiltViewModel()) {
   val context = LocalContext.current
@@ -278,10 +274,10 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
             when {
               loading -> CircularProgressIndicator()
               results.isEmpty() -> Text("Sin resultados.", style = MaterialTheme.typography.bodyMedium)
-              else -> PageBar(
-                page,
-                totalPages,
-                hasMore,
+              else -> PaginationBar(
+                page = page,
+                totalPages = totalPages,
+                hasMore = hasMore,
                 onGo = { viewModel.goTo(it) },
                 onEdit = { jumpInput = page.toString(); showJump = true },
               )
@@ -290,60 +286,6 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
         }
       }
     }
-  }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PageBar(
-  page: Int,
-  totalPages: Int?,
-  hasMore: Boolean,
-  onGo: (Int) -> Unit,
-  onEdit: () -> Unit,
-) {
-  val items = StorePager.items(page, totalPages, hasMore)
-  val canNext = if (totalPages != null) page < totalPages else hasMore
-  // Fila fija y centrada: siete huecos compactos + flechas caben siempre en pantallas estrechas,
-  // así la barra no se parte en dos líneas ni se desplaza al cambiar de página.
-  Row(
-    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-    verticalAlignment = Alignment.CenterVertically,
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    IconButton(
-      onClick = { onGo(page - 1) },
-      enabled = page > 1,
-      modifier = Modifier.size(36.dp),
-    ) { Icon(Icons.Rounded.ChevronLeft, "Anterior") }
-    items.forEach { p ->
-      if (p == null) {
-        Box(Modifier.size(width = 18.dp, height = 34.dp), contentAlignment = Alignment.Center) {
-          Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-        }
-      } else {
-        val sel = p == page
-        Box(
-          Modifier.size(34.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            // Tocar la página actual abre el editor; las demás van directas.
-            .clickable { if (sel) onEdit() else onGo(p) },
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            "$p",
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-    }
-    IconButton(
-      onClick = { onGo(page + 1) },
-      enabled = canNext,
-      modifier = Modifier.size(36.dp),
-    ) { Icon(Icons.Rounded.ChevronRight, "Siguiente") }
   }
 }
 

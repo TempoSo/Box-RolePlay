@@ -63,6 +63,16 @@ class DownloadLinkTest {
     // Los proyectores son siempre F16 (nunca BF16) y solo aparecen en modelos con visión.
     assertTrue(base.filter { it.kind == LinkKind.MMPROJ }.all { it.fileName.contains("-F16.gguf") })
     assertTrue(base.none { it.kind == LinkKind.MMPROJ && it.fileName.contains("BF16", true) })
+    // Recomendados en el orden pedido: E4B LiteRT-LM, E2B LiteRT-LM, E4B GGUF, E2B GGUF.
+    assertEquals(
+      listOf(
+        "catalog-gemma4-e4b-litert",
+        "catalog-gemma4-e2b-litert",
+        "catalog-gemma4-e4b",
+        "catalog-gemma4-e2b",
+      ),
+      base.filter { it.category == LinkCategory.RECOMMENDED && it.kind != LinkKind.MMPROJ }.map { it.id },
+    )
     // Cada familia GGUF arranca en una de sus cuantizaciones.
     assertTrue(
       base

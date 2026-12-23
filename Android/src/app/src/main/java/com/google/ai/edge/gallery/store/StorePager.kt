@@ -12,23 +12,20 @@ object StorePager {
     total?.takeIf { it > 0 }?.let { ((it + pageSize - 1) / pageSize).coerceIn(1, MAX_PAGES) }
 
   /**
-   * Elementos de la barra: números de página y `null` por cada «…». Con [totalPages] conocido y más
-   * de 7 páginas siempre devuelve 7 elementos (ventana fija: la barra no cambia de ancho ni se
-   * desplaza al avanzar). Sin total: de 1 a [current] (+ la siguiente si [hasMore]).
+   * Elementos de la barra: números de página y `null` por cada hueco vacío. La ventana es siempre
+   * de 7 elementos centrada en [current] (la página actual queda en el índice 3), de modo que el
+   * botón verde no se mueve del centro y la barra no cambia de ancho al avanzar. Con una sola
+   * página devuelve solo esa página.
    */
   fun items(current: Int, totalPages: Int?, hasMore: Boolean): List<Int?> {
     val cur = current.coerceAtLeast(1)
     if (totalPages == null) {
-      val last = if (hasMore) cur + 1 else cur
-      return if (last <= 7) (1..last).toList() else listOf(1, null) + (cur - 2..last).toList()
+      val max = if (hasMore) cur + 3 else cur
+      return (cur - 3..cur + 3).map { p -> p.takeIf { it in 1..max } }
     }
     val last = totalPages.coerceAtLeast(1)
-    if (last <= 7) return (1..last).toList()
-    return when {
-      cur <= 4 -> listOf(1, 2, 3, 4, 5, null, last)
-      cur >= last - 3 -> listOf(1, null, last - 4, last - 3, last - 2, last - 1, last)
-      else -> listOf(1, null, cur - 1, cur, cur + 1, null, last)
-    }
+    if (last == 1) return listOf(1)
+    return (cur - 3..cur + 3).map { p -> p.takeIf { it in 1..last } }
   }
 
   /** Página al azar distinta de [current]; con total desconocido, entre 1 y 50. */
