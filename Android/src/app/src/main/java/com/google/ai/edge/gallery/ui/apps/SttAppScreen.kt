@@ -63,7 +63,7 @@ import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import java.io.File
 import kotlinx.coroutines.launch
@@ -106,7 +106,7 @@ fun SttAppScreen(
   var tab by remember { mutableIntStateOf(TAB_LIVE) }
   val selectedIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0)
 
-  BoxScaffold(
+  NexoScaffold(
     title = "Voz a texto",
     subtitle = "Dictado y transcripción 100 % locales · sin conexión",
     onBack = onBack,

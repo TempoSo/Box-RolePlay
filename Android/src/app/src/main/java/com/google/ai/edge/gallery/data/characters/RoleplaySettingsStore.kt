@@ -2,7 +2,7 @@ package com.google.ai.edge.gallery.data.characters
 
 import android.content.Context
 
-/** Ajustes propios de Roleplay (no afectan a los chats normales de Box). */
+/** Ajustes propios de Roleplay (no afectan a los chats normales de Nexo). */
 class RoleplaySettingsStore(context: Context) {
   private val prefs = context.applicationContext.getSharedPreferences("roleplay_settings", Context.MODE_PRIVATE)
 

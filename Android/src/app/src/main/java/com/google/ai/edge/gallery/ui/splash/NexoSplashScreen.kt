@@ -19,11 +19,11 @@ import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
 
 /**
- * Box splash screen with animated pastel colored squares that form the app icon.
+ * Nexo splash screen with animated pastel colored squares that form the app icon.
  * Creates a playful opening animation matching the new launcher icon design.
  */
 @Composable
-fun BoxSplashAnimation(
+fun NexoSplashAnimation(
     onAnimationComplete: () -> Unit
 ) {
     // Define pastel colors matching the launcher icon

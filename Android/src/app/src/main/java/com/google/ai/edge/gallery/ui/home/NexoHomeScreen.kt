@@ -49,7 +49,7 @@ import com.google.ai.edge.gallery.R
 
 /** Etiqueta de sección (MAYÚSCULAS pequeñas), como en las pantallas de ajustes. */
 @Composable
-fun BoxSectionLabel(text: String) {
+fun NexoSectionLabel(text: String) {
   Text(
     text.uppercase(),
     style = MaterialTheme.typography.labelLarge,
@@ -60,7 +60,7 @@ fun BoxSectionLabel(text: String) {
 
 /** Tarjeta de acción: icono, título, subtítulo y flecha. Sirve para menús y para elegir opciones. */
 @Composable
-fun BoxActionCard(
+fun NexoActionCard(
   icon: ImageVector,
   title: String,
   subtitle: String? = null,
@@ -133,7 +133,7 @@ fun BoxActionCard(
 /** Barra superior con flecha de volver, título y subtítulo. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoxScaffold(
+fun NexoScaffold(
   title: String,
   subtitle: String? = null,
   onBack: () -> Unit,
@@ -172,10 +172,10 @@ fun BoxScaffold(
 
 /**
  * Pantalla de inicio: un toque para abrir un chat libre con el modelo elegido (como el chat
- * normal de Box), y accesos a Personajes, Historial y Configuración.
+ * normal de Nexo), y accesos a Personajes, Historial y Configuración.
  */
 @Composable
-fun BoxHomeScreen(
+fun NexoHomeScreen(
   modelLabel: String?,
   onChat: () -> Unit,
   onCharacters: () -> Unit,
@@ -196,7 +196,7 @@ fun BoxHomeScreen(
     drawerState = drawerState,
     drawerContent = {
       androidx.compose.material3.ModalDrawerSheet {
-        BoxDrawerContent(
+        NexoDrawerContent(
           onCharacters = closeThen(onCharacters),
           onApps = closeThen(onApps),
           onMemory = closeThen(onMemory),
@@ -227,7 +227,7 @@ fun BoxHomeScreen(
       modifier = Modifier.clickable(onClick = onChat).padding(8.dp),
     )
     Image(
-      painter = painterResource(R.drawable.ic_box_mascot),
+      painter = painterResource(R.drawable.ic_nexo_mascot),
       contentDescription = "Toca para chatear",
       modifier = Modifier.size(190.dp).clickable(onClick = onChat),
     )
@@ -246,32 +246,32 @@ fun BoxHomeScreen(
       modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-      com.google.ai.edge.gallery.ui.apps.BoxAppRegistry.pinned.mapNotNull {
-        com.google.ai.edge.gallery.ui.apps.BoxAppRegistry.byId(it)
+      com.google.ai.edge.gallery.ui.apps.NexoAppRegistry.pinned.mapNotNull {
+        com.google.ai.edge.gallery.ui.apps.NexoAppRegistry.byId(it)
       }.forEach { app ->
-        com.google.ai.edge.gallery.ui.apps.BoxAppTile(app, onClick = { onOpenApp(app.id) }, iconSize = 64.dp)
+        com.google.ai.edge.gallery.ui.apps.NexoAppTile(app, onClick = { onOpenApp(app.id) }, iconSize = 64.dp)
       }
     }
     Spacer(Modifier.height(8.dp))
-    BoxActionCard(
+    NexoActionCard(
       icon = Icons.Rounded.People,
       title = "Hablar con personajes",
       subtitle = "Chat 1 a 1 con voz, visión y memoria",
       onClick = onCharacters,
     )
-    BoxActionCard(
+    NexoActionCard(
       icon = Icons.Rounded.Apps,
       title = "Tus apps",
       subtitle = "Voz, visión, imágenes, benchmark… cada una por separado",
       onClick = onApps,
     )
-    BoxActionCard(
+    NexoActionCard(
       icon = Icons.Rounded.History,
       title = "Historial",
       subtitle = "Tus conversaciones anteriores",
       onClick = onHistory,
     )
-    BoxActionCard(
+    NexoActionCard(
       icon = Icons.Rounded.Settings,
       title = "Configuración",
       subtitle = "Modelo, visión, voz, rendimiento y copias de seguridad",

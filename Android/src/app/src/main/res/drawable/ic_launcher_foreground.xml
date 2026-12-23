@@ -3,7 +3,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 3D Isometric Box with monochrome design and depth -->
+    <!-- 3D Isometric Nexo Icon with monochrome design and depth -->
     
     <!-- Top face (lightest) -->
     <path

@@ -12,7 +12,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 /**
- * Box: Biometric authentication with StrongBox-backed key for chat encryption.
+ * Nexo: Biometric authentication with StrongBox-backed key for chat encryption.
  *
  * Generates an AES key in Android Keystore that requires biometric auth to unlock.
  * On devices with StrongBox (Titan M / similar HSM), the key is stored in hardware.
@@ -20,7 +20,7 @@ import javax.crypto.SecretKey
 class BiometricHelper(private val activity: FragmentActivity) {
 
     companion object {
-        private const val KEY_ALIAS = "box_biometric_key"
+        private const val KEY_ALIAS = "nexo_biometric_key"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     }
 

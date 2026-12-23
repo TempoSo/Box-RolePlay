@@ -14,7 +14,7 @@ object LogLineFilter {
             "nativeloader|Choreographer|ViewRootImpl.*|InsetsController|ImeTracker|InputMethod.*|BLASTBufferQueue.*|" +
             "WM-.*|PowerHalWrapper|ForceDarkHelper.*|TurboSched.*|NativeTurboSchedManager|UnionPowerNotifier|" +
             "FramePredict|DisplayManager|ashmem|AssetManager2?|AppScout.*|RENDER_TURBO|M-ProMotion|FirebaseApp|" +
-            "FirebaseInitProvider|ApplicationLoaders|BoxLog|com\\.box\\.gallery)$"
+            "FirebaseInitProvider|ApplicationLoaders|NexoLog|com\\.temposo\\.nexo)$"
     )
 
     /** Fragmentos de JSON/listas que la app vuelca al arrancar (lista de modelos): no aportan. */

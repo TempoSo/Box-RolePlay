@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.box.gallery
+package com.temposo.nexo
 
 import android.content.Intent
 import android.os.Build
@@ -78,12 +78,12 @@ class MainActivity : FragmentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    // Box: Initialize biometric authentication, app lock, and DB encryption
+    // Nexo: Initialize biometric authentication, app lock, and DB encryption
     biometricHelper = BiometricHelper(this)
     AppLockManager.init(this)
     BiometricEncryptionManager.init(this)
 
-    // Box: Apply FLAG_SECURE based on user preference; observe for runtime changes.No new features.
+    // Nexo: Apply FLAG_SECURE based on user preference; observe for runtime changes.No new features.
     lifecycleScope.launch {
       AppLockManager.screenshotsEnabled.collect { enabled ->
         if (enabled) {
@@ -190,7 +190,7 @@ class MainActivity : FragmentActivity() {
   override fun onResume() {
     super.onResume()
 
-    // Box: Biometric app lock — prompt once per session if opted in.
+    // Nexo: Biometric app lock — prompt once per session if opted in.
     if (AppLockManager.isBiometricLockEnabled() && !isAuthenticated &&
         biometricHelper.canAuthenticate() == BiometricHelper.BiometricStatus.AVAILABLE) {
       biometricHelper.authenticate(

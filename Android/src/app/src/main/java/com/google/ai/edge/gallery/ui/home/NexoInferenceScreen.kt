@@ -58,7 +58,7 @@ import com.google.ai.edge.gallery.ui.roleplay.RoleplayViewModel
  * persona) antes de hablar con nadie. Los ajustes finos siguen en Configuración.
  */
 @Composable
-fun BoxInferenceScreen(
+fun NexoInferenceScreen(
   models: List<Model>,
   selectedModel: String?,
   onSelectModel: (String) -> Unit,
@@ -158,14 +158,14 @@ fun BoxInferenceScreen(
     )
   }
 
-  BoxScaffold(
+  NexoScaffold(
     title = "Configuración de inferencia",
     subtitle = "Elige el modelo, la visión y tu persona para todos los chats",
     onBack = onBack,
   ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-      BoxSectionLabel("Motores guardados")
-      BoxActionCard(
+      NexoSectionLabel("Motores guardados")
+      NexoActionCard(
         icon = Icons.Rounded.Bookmark,
         title = "Guardar combinación actual",
         subtitle = "Modelo, visión, persona, muestreo y rendimiento en un perfil",
@@ -173,7 +173,7 @@ fun BoxInferenceScreen(
         dashed = true,
       )
       presets.forEach { pr ->
-        BoxActionCard(
+        NexoActionCard(
           icon = Icons.Rounded.Bookmark,
           title = pr.name,
           subtitle = listOfNotNull(
@@ -206,19 +206,19 @@ fun BoxInferenceScreen(
         )
       }
 
-      BoxSectionLabel("Mis modelos")
+      NexoSectionLabel("Mis modelos")
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         listOf("todos" to "TODOS", "gguf" to "GGUF", "litert" to "LITERT").forEach { (k, label) ->
           FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(label) })
         }
       }
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.Download,
         title = "Descargar modelos",
         subtitle = "Abre el catálogo de Modelos: recomendados, ajuste a tu RAM y Hugging Face",
         onClick = onOpenCatalog,
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.Add,
         title = "Añadir modelo personalizado",
         subtitle = "Importa un archivo .gguf o .litertlm de tu teléfono",
@@ -243,7 +243,7 @@ fun BoxInferenceScreen(
       }
       shown.forEach { m ->
         val isSel = m.name == selectedModel
-        BoxActionCard(
+        NexoActionCard(
           icon = Icons.Rounded.Psychology,
           title = m.displayName.ifBlank { m.name },
           subtitle = (if (m.isGguf()) "GGUF · llama.cpp" else "LiteRT-LM") + (if (isSel) " · en uso" else ""),
@@ -257,15 +257,15 @@ fun BoxInferenceScreen(
       }
 
       if (selectedIsGguf) {
-        BoxSectionLabel("Visión LLM (solo GGUF)")
-        BoxActionCard(
+        NexoSectionLabel("Visión LLM (solo GGUF)")
+        NexoActionCard(
           icon = Icons.Rounded.Add,
           title = "Añadir proyector de visión (mmproj)",
           subtitle = "Abre Modelos → Mis modelos para importar, elegir o borrar proyectores",
           onClick = onAddMmproj,
           dashed = true,
         )
-        BoxActionCard(
+        NexoActionCard(
           icon = Icons.Rounded.RemoveRedEye,
           title = "Sin visión",
           subtitle = "El modelo solo lee texto",
@@ -276,7 +276,7 @@ fun BoxInferenceScreen(
           selected = mmproj.isBlank(),
         )
         mmprojFiles.forEach { f ->
-          BoxActionCard(
+          NexoActionCard(
             icon = Icons.Rounded.RemoveRedEye,
             title = f,
             subtitle = "Debe ser de la misma familia y tamaño que el modelo",
@@ -290,8 +290,8 @@ fun BoxInferenceScreen(
         }
       }
 
-      BoxSectionLabel("Mis personas")
-      BoxActionCard(
+      NexoSectionLabel("Mis personas")
+      NexoActionCard(
         icon = Icons.Rounded.Person,
         title = personas.firstOrNull { it.isActive }?.name ?: "Añadir persona",
         subtitle =

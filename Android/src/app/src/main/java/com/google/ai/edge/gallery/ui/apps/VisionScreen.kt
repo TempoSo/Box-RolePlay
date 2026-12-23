@@ -70,7 +70,7 @@ import com.google.ai.edge.gallery.runtime.LlamaCppModelHelper
 import com.google.ai.edge.gallery.runtime.runtimeHelper
 import com.google.ai.edge.gallery.ui.common.chat.ChatMessageText
 import com.google.ai.edge.gallery.ui.common.chat.ChatSide
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import com.google.ai.edge.gallery.ui.llmchat.LlmAskImageViewModel
 import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
@@ -249,7 +249,7 @@ fun VisionScreen(
       .orEmpty()
       .lastOrNull { it is ChatMessageText && it.side == ChatSide.AGENT } as? ChatMessageText
 
-  BoxScaffold(
+  NexoScaffold(
     title = "Visión",
     subtitle = "Describe una imagen con un modelo local · todo en una pantalla",
     onBack = onBack,

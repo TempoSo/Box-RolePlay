@@ -690,7 +690,7 @@ private fun AppTitle(enableAnimation: Boolean) {
 
 @Composable
 fun AppTitleGm4(enableAnimation: Boolean) {
-  // Box app - removed title
+  // Nexo app - removed title
 }
 
 @Composable
@@ -712,7 +712,7 @@ private fun IntroText(enableAnimation: Boolean, gm4: Boolean) {
     }
 
   val introText = buildAnnotatedString {
-    // Box app - removed promotional text
+    // Nexo app - removed promotional text
   }
   Text(
     introText,
@@ -727,7 +727,7 @@ private fun IntroText(enableAnimation: Boolean, gm4: Boolean) {
 
 @Composable
 private fun TryGm4IntroText(enableAnimation: Boolean) {
-  // Placeholder for Box app
+  // Placeholder for Nexo app
 }
 
 @Composable

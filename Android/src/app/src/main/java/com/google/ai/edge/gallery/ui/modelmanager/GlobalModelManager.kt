@@ -121,7 +121,7 @@ import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
 import com.google.ai.edge.gallery.ui.common.modelitem.ModelItem
 import com.google.ai.edge.gallery.ui.downloads.DownloadsCatalog
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 import com.google.ai.edge.gallery.ui.theme.customColors
 import java.io.File
 import kotlin.text.endsWith
@@ -417,7 +417,7 @@ fun GlobalModelManager(
             enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 2 }) + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
           ) {
-            // Gemma 4 banner removed for Box app
+            // Gemma 4 banner removed for Nexo app
             /*
             PromoBannerGm4(
               onDismiss = {
@@ -467,7 +467,7 @@ fun GlobalModelManager(
         }
 
         item(key = "mmproj_manager") {
-          BoxSectionLabel("Proyectores de visión (mmproj)")
+          NexoSectionLabel("Proyectores de visión (mmproj)")
         }
         if (mmprojFiles.isEmpty()) {
           item(key = "mmproj_empty") {

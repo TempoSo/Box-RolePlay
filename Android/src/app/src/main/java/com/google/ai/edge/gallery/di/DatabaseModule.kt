@@ -1,7 +1,7 @@
 package com.google.ai.edge.gallery.di
 
 import android.content.Context
-import com.google.ai.edge.gallery.data.local.BoxChatDatabase
+import com.google.ai.edge.gallery.data.local.NexoChatDatabase
 import com.google.ai.edge.gallery.data.local.dao.CharacterDao
 import com.google.ai.edge.gallery.data.local.dao.ConversationDao
 import com.google.ai.edge.gallery.data.local.dao.MessageDao
@@ -21,26 +21,26 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): BoxChatDatabase {
-        return BoxChatDatabase.getInstance(context)
+    fun provideDatabase(@ApplicationContext context: Context): NexoChatDatabase {
+        return NexoChatDatabase.getInstance(context)
     }
 
     @Provides
-    fun provideConversationDao(db: BoxChatDatabase): ConversationDao = db.conversationDao()
+    fun provideConversationDao(db: NexoChatDatabase): ConversationDao = db.conversationDao()
 
     @Provides
-    fun provideMessageDao(db: BoxChatDatabase): MessageDao = db.messageDao()
+    fun provideMessageDao(db: NexoChatDatabase): MessageDao = db.messageDao()
 
     @Provides
-    fun provideCharacterDao(db: BoxChatDatabase): CharacterDao = db.characterDao()
+    fun provideCharacterDao(db: NexoChatDatabase): CharacterDao = db.characterDao()
 
     @Provides
     @Singleton
-    fun providePersonaDao(db: BoxChatDatabase): PersonaDao = db.personaDao()
+    fun providePersonaDao(db: NexoChatDatabase): PersonaDao = db.personaDao()
 
     @Provides
-    fun provideMemoryDao(db: BoxChatDatabase): MemoryDao = db.memoryDao()
+    fun provideMemoryDao(db: NexoChatDatabase): MemoryDao = db.memoryDao()
 
     @Provides
-    fun provideMemoryGraphDao(db: BoxChatDatabase): MemoryGraphDao = db.memoryGraphDao()
+    fun provideMemoryGraphDao(db: NexoChatDatabase): MemoryGraphDao = db.memoryGraphDao()
 }

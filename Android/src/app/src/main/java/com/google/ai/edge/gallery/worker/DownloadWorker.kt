@@ -91,7 +91,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
   }
 
   override suspend fun doWork(): Result {
-    // Box: Block downloads when offline mode is enabled
+    // Nexo: Block downloads when offline mode is enabled
     try {
       com.google.ai.edge.gallery.security.OfflineMode.assertOnlineOrThrow()
     } catch (e: com.google.ai.edge.gallery.security.OfflineMode.OfflineModeException) {
@@ -350,7 +350,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     val content = "Downloading in progress: $progress%"
 
     val intent =
-      Intent(applicationContext, Class.forName("com.box.gallery.MainActivity")).apply {
+      Intent(applicationContext, Class.forName("com.temposo.nexo.MainActivity")).apply {
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
       }
     val pendingIntent =

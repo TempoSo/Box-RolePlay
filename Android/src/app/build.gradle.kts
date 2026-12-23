@@ -36,7 +36,7 @@ android {
     applicationId = "com.temposo.nexo"
     minSdk = 30
     targetSdk = 37
-    // Identidad propia: deja de instalarse como una versión de Box (paquete nuevo y versión alta).
+    // Identidad propia: deja de la versión anterior (paquete nuevo y versión alta).
     versionCode = 100
     versionName = "1.1.0"
 
@@ -131,24 +131,24 @@ dependencies {
   implementation(libs.androidx.exifinterface)
   implementation(libs.moshi.kotlin)
 
-  // Box: Biometric authentication (StrongBox)
+  // Nexo: Biometric authentication (StrongBox)
   implementation(libs.androidx.biometric)
 
-  // Box: Encrypted Room database for chat persistence
+  // Nexo: Encrypted Room database for chat persistence
   implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.room.ktx)
   ksp(libs.androidx.room.compiler)
   implementation(libs.sqlcipher.android)
   implementation(libs.sqlite)
 
-  // Box: llama.cpp native inference module for GGUF models
+  // Nexo: llama.cpp native inference module for GGUF models
   implementation(project(":smollm"))
 
-  // Box: stable-diffusion.cpp native inference for image generation
+  // Nexo: stable-diffusion.cpp native inference for image generation
   implementation(project(":stablediffusion"))
   implementation(project(":whisper"))
 
-  // Box: Material 3 adaptive navigation
+  // Nexo: Material 3 adaptive navigation
   implementation(libs.androidx.material3.adaptive.navigation.suite)
   implementation(libs.androidx.material3.window.size)
 

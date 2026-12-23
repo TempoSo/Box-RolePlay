@@ -7,12 +7,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Box: Offline-only mode manager.
+ * Nexo: Offline-only mode manager.
  * When enabled, blocks all network requests. Model downloads throw an exception.
  */
 object OfflineMode {
 
-    private const val PREFS_NAME = "box_settings"
+    private const val PREFS_NAME = "nexo_settings"
     private const val KEY_OFFLINE_MODE = "offline_mode_enabled"
 
     private val _isEnabled = MutableStateFlow(false)

@@ -74,7 +74,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.store.StoreCard
 import com.google.ai.edge.gallery.store.StoreImages
 import com.google.ai.edge.gallery.store.StoreSort
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -215,7 +215,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
     )
   }
 
-  BoxScaffold(title = "Tienda de personajes", subtitle = "Tarjetas de Chub y otras fuentes", onBack = onBack) {
+  NexoScaffold(title = "Tienda de personajes", subtitle = "Tarjetas de Chub y otras fuentes", onBack = onBack) {
     Column(Modifier.fillMaxSize()) {
       Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),

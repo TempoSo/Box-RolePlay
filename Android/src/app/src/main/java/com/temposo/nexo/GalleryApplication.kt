@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.box.gallery
+package com.temposo.nexo
 
 import android.app.Application
 import com.google.ai.edge.gallery.data.DataStoreRepository
@@ -32,6 +32,7 @@ class GalleryApplication : Application() {
 
   override fun onCreate() {
     super.onCreate()
+    com.google.ai.edge.gallery.data.LegacyDataMigration.run(this)
     com.google.ai.edge.gallery.data.characters.DiagLog.init(this)
     com.google.ai.edge.gallery.data.characters.PersistentLog.start(this)
     com.google.ai.edge.gallery.data.characters.LogExporter.installCrashRecorder(this)
@@ -41,7 +42,7 @@ class GalleryApplication : Application() {
 
     FirebaseApp.initializeApp(this)
 
-    // Box: Initialize offline mode from saved preference
+    // Nexo: Initialize offline mode from saved preference
     OfflineMode.init(this)
 
     SecurityAuditLog.log(this, "APPLICATION_CREATED")

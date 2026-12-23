@@ -99,7 +99,7 @@ import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.TtsModelType
 import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.tts.TtsVoiceRef
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -768,7 +768,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     tab = 0
   }
 
-  BoxScaffold(
+  NexoScaffold(
     title = "Voice Studio",
     subtitle = "Estudio de voz de bolsillo · solo audio, 100 % local",
     onBack = onBack,

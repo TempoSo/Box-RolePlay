@@ -124,7 +124,7 @@ object PersistentLog {
 
     /** Anota un hito con hora (carga de modelo, inicio/fin de generación, memoria…). También va a logcat. */
     fun mark(tag: String, message: String) {
-        android.util.Log.i("BoxLog", "[$tag] $message")
+        android.util.Log.i("NexoLog", "[$tag] $message")
         write("${synchronized(stamp) { stamp.format(Date()) }} ■ [$tag] $message")
     }
 
@@ -137,7 +137,7 @@ object PersistentLog {
                     lines.forEach { if (LogLineFilter.keep(it)) write(it) }
                 }
             }.onFailure { mark("LOGCAT", "no se pudo leer logcat: ${it.message}") }
-        }, "BoxLogcat").apply { isDaemon = true; start() }
+        }, "NexoLogcat").apply { isDaemon = true; start() }
     }
 
     private fun startMemoryThread(context: Context) {
@@ -156,7 +156,7 @@ object PersistentLog {
                 }
                 Thread.sleep(MEMORY_EVERY_MS)
             }
-        }, "BoxMemLog").apply { isDaemon = true; start() }
+        }, "NexoMemLog").apply { isDaemon = true; start() }
     }
 
     private fun trimName(level: Int) = when (level) {

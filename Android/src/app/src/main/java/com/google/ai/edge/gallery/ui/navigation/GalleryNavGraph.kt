@@ -76,7 +76,7 @@ import com.google.ai.edge.gallery.firebaseAnalytics
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
 import com.google.ai.edge.gallery.ui.common.ModelPageAppBar
 import com.google.ai.edge.gallery.ui.common.chat.ModelDownloadStatusInfoPanel
-import com.google.ai.edge.gallery.ui.home.BoxHomeScreen
+import com.google.ai.edge.gallery.ui.home.NexoHomeScreen
 import com.google.ai.edge.gallery.ui.modelmanager.GlobalModelManager
 import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManager
@@ -102,20 +102,20 @@ private fun modelsRoute(tab: Int = MODELS_TAB_INSTALLED, startImport: Boolean = 
   "$ROUTE_MODEL_MANAGER?startImport=$startImport&tab=$tab"
 
 private const val ROUTE_ROLEPLAY = "roleplay"
-private const val ROUTE_SCENARIOS = "box_scenarios"
-private const val ROUTE_MEMORY = "box_memory"
-private const val ROUTE_HF = "box_hf"
-private const val ROUTE_SCENARIO_EDIT = "box_scenario_edit"
+private const val ROUTE_SCENARIOS = "nexo_scenarios"
+private const val ROUTE_MEMORY = "nexo_memory"
+private const val ROUTE_HF = "nexo_hf"
+private const val ROUTE_SCENARIO_EDIT = "nexo_scenario_edit"
 private const val ROUTE_ROLEPLAY_EDIT = "roleplay_edit"
-private const val ROUTE_SETTINGS = "box_settings"
-private const val ROUTE_APPS = "box_apps"
-private const val ROUTE_APP_TTS = "box_app_tts"
-private const val ROUTE_APP_STT = "box_app_stt"
-private const val ROUTE_APP_VOICE_STUDIO = "box_app_voice_studio"
-private const val ROUTE_APP_STORE = "box_app_store"
-private const val ROUTE_APP_VISION = "box_app_vision"
-private const val ROUTE_APP_BENCH = "box_app_bench"
-private const val ROUTE_INFERENCE = "box_inference"
+private const val ROUTE_SETTINGS = "nexo_settings"
+private const val ROUTE_APPS = "nexo_apps"
+private const val ROUTE_APP_TTS = "nexo_app_tts"
+private const val ROUTE_APP_STT = "nexo_app_stt"
+private const val ROUTE_APP_VOICE_STUDIO = "nexo_app_voice_studio"
+private const val ROUTE_APP_STORE = "nexo_app_store"
+private const val ROUTE_APP_VISION = "nexo_app_vision"
+private const val ROUTE_APP_BENCH = "nexo_app_bench"
+private const val ROUTE_INFERENCE = "nexo_inference"
 private const val ENTER_ANIMATION_DURATION_MS = 500
 private val ENTER_ANIMATION_EASING = EaseOutExpo
 private const val ENTER_ANIMATION_DELAY_MS = 100
@@ -230,28 +230,28 @@ fun GalleryNavHost(
           navController.navigate(ROUTE_MODEL_LIST)
         }
         when (id) {
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.ROLEPLAY -> navController.navigate(ROUTE_ROLEPLAY)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.SCENARIOS -> navController.navigate(ROUTE_SCENARIOS)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.CHAT -> {
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.ROLEPLAY -> navController.navigate(ROUTE_ROLEPLAY)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.SCENARIOS -> navController.navigate(ROUTE_SCENARIOS)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.CHAT -> {
             if (chosen != null) {
               lastNavigatedModelName = ""
               navController.navigate("$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/${chosen.name}?autoResume=false")
             } else navController.navigate(ROUTE_INFERENCE)
           }
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.TTS -> navController.navigate(ROUTE_APP_TTS)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.VOICE_STUDIO -> navController.navigate(ROUTE_APP_VOICE_STUDIO)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.STT -> navController.navigate(ROUTE_APP_STT)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.TTS -> navController.navigate(ROUTE_APP_TTS)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.VOICE_STUDIO -> navController.navigate(ROUTE_APP_VOICE_STUDIO)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.STT -> navController.navigate(ROUTE_APP_STT)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.MODELS -> navController.navigate(modelsRoute())
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
           else -> Unit
         }
       }
-      BoxHomeScreen(
+      NexoHomeScreen(
         onApps = { navController.navigate(ROUTE_APPS) },
         onOpenApp = { openApp(it) },
         modelLabel = chosen?.let { it.displayName.ifBlank { it.name } },
@@ -344,7 +344,7 @@ fun GalleryNavHost(
 
     composable(route = ROUTE_APPS) {
       val appsContext = LocalContext.current
-      com.google.ai.edge.gallery.ui.apps.BoxAppsScreen(
+      com.google.ai.edge.gallery.ui.apps.NexoAppsScreen(
         onBack = { navController.navigateUp() },
         onOpenApp = { id ->
           fun openTask(taskId: String) {
@@ -356,23 +356,23 @@ fun GalleryNavHost(
           val llmTask = modelManagerViewModel.getTaskById(BuiltInTaskId.LLM_CHAT)
           val chat = llmTask?.models?.firstOrNull { it.name == appsStore.defaultModel() } ?: llmTask?.models?.firstOrNull()
           when (id) {
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.ROLEPLAY -> navController.navigate(ROUTE_ROLEPLAY)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.SCENARIOS -> navController.navigate(ROUTE_SCENARIOS)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.CHAT ->
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.ROLEPLAY -> navController.navigate(ROUTE_ROLEPLAY)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.SCENARIOS -> navController.navigate(ROUTE_SCENARIOS)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.CHAT ->
               if (chat != null) {
                 lastNavigatedModelName = ""
                 navController.navigate("$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/${chat.name}?autoResume=false")
               } else navController.navigate(ROUTE_INFERENCE)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.TTS -> navController.navigate(ROUTE_APP_TTS)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.VOICE_STUDIO -> navController.navigate(ROUTE_APP_VOICE_STUDIO)
-          com.google.ai.edge.gallery.ui.apps.BoxAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.STT -> navController.navigate(ROUTE_APP_STT)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.MODELS -> navController.navigate(modelsRoute())
-            com.google.ai.edge.gallery.ui.apps.BoxAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.TTS -> navController.navigate(ROUTE_APP_TTS)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.VOICE_STUDIO -> navController.navigate(ROUTE_APP_VOICE_STUDIO)
+          com.google.ai.edge.gallery.ui.apps.NexoAppIds.STORE -> navController.navigate(ROUTE_APP_STORE)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.VISION -> navController.navigate(ROUTE_APP_VISION)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.IMAGE_GEN -> openTask(BuiltInTaskId.IMAGE_GEN)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.STT -> navController.navigate(ROUTE_APP_STT)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.PROMPT_LAB -> openTask(BuiltInTaskId.LLM_PROMPT_LAB)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.BENCHMARK -> navController.navigate(ROUTE_APP_BENCH)
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.MODELS -> navController.navigate(modelsRoute())
+            com.google.ai.edge.gallery.ui.apps.NexoAppIds.HISTORY -> navController.navigate(ROUTE_CHAT_HISTORY)
             else -> Unit
           }
         },
@@ -434,7 +434,7 @@ fun GalleryNavHost(
       val activeModel =
         settingsModels.firstOrNull { it.name == settingsStore.defaultModel() }
           ?: settingsModels.firstOrNull()
-      com.google.ai.edge.gallery.ui.home.BoxSettingsScreen(
+      com.google.ai.edge.gallery.ui.home.NexoSettingsScreen(
         onBack = { navController.navigateUp() },
         onOpenInference = { navController.navigate(ROUTE_INFERENCE) },
         activeModelIsGguf = activeModel?.isGguf() == true,
@@ -453,7 +453,7 @@ fun GalleryNavHost(
               com.google.ai.edge.gallery.data.ModelDownloadStatusType.SUCCEEDED
           }
           ?.distinctBy { it.name } ?: emptyList()
-      com.google.ai.edge.gallery.ui.home.BoxInferenceScreen(
+      com.google.ai.edge.gallery.ui.home.NexoInferenceScreen(
         models = infModels,
         selectedModel = selected ?: infModels.firstOrNull()?.name,
         onSelectModel = {
@@ -710,7 +710,7 @@ fun GalleryNavHost(
             "$ROUTE_MODEL/${BuiltInTaskId.LLM_CHAT}/$modelName?conversationId=$conversationId&autoResume=false"
           )
         },
-        onNeedModel = { navController.navigate("box_inference") },
+        onNeedModel = { navController.navigate("nexo_inference") },
       )
     }
 
@@ -745,7 +745,7 @@ fun GalleryNavHost(
       )
     }
 
-    // Box: Chat history page.
+    // Nexo: Chat history page.
     composable(
       route = ROUTE_CHAT_HISTORY,
       enterTransition = { slideUpEnter() },

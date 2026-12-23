@@ -8,7 +8,7 @@ import java.util.UUID
  * Roleplay: perfil del usuario ("persona"). El nombre reemplaza a {{user}} y la descripción se
  * le da al modelo para que sepa quién eres. Solo una persona está activa a la vez.
  *
- * Si cambias columnas aquí, añade la migración en BoxChatDatabase.
+ * Si cambias columnas aquí, añade la migración en NexoChatDatabase.
  */
 @Entity(tableName = "personas")
 data class UserPersona(

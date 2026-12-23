@@ -26,7 +26,7 @@ import com.google.ai.edge.gallery.data.characters.SamplerMode
 import com.google.ai.edge.gallery.data.characters.SamplerPresets
 import com.google.ai.edge.gallery.data.characters.SamplerSettings
 import com.google.ai.edge.gallery.data.characters.SamplerSettingsStore
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 
 /**
  * Ajustes de muestreo en pantalla completa (solo modelos GGUF). Los modos
@@ -53,7 +53,7 @@ fun SamplerScreen(onBack: () -> Unit) {
         persist(SamplerMode.CUSTOM, change(shown))
     }
 
-    BoxScaffold(
+    NexoScaffold(
         title = "Muestreo",
         subtitle = "Temperatura, Min-P, XTC, DRY y tus presets · solo modelos GGUF",
         onBack = onBack,

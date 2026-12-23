@@ -16,7 +16,7 @@
 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.box.gallery.worker">
+    package="com.temposo.nexo.worker">
 
   <uses-sdk
       android:minSdkVersion="31"

@@ -9,12 +9,12 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * Box: Security utilities for privacy hardening.
+ * Nexo: Security utilities for privacy hardening.
  * Ported and extended from OfflineLLM SecurityUtils.
  */
 object SecurityUtils {
 
-    private const val TAG = "BoxSecurity"
+    private const val TAG = "NexoSecurity"
 
     /**
      * Sanitize user input before sending to inference engine.
@@ -115,7 +115,7 @@ object SecurityUtils {
     }
 
     fun getOrCreatePlainPassphrase(context: Context): ByteArray {
-        val prefs = context.getSharedPreferences("box_security", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("nexo_security", Context.MODE_PRIVATE)
         val existing = prefs.getString("db_key", null)
         if (existing != null) {
             return android.util.Base64.decode(existing, android.util.Base64.NO_WRAP)
@@ -129,13 +129,13 @@ object SecurityUtils {
     }
 
     fun storePlainPassphrase(context: Context, passphrase: ByteArray) {
-        context.getSharedPreferences("box_security", Context.MODE_PRIVATE).edit()
+        context.getSharedPreferences("nexo_security", Context.MODE_PRIVATE).edit()
             .putString("db_key", android.util.Base64.encodeToString(passphrase, android.util.Base64.NO_WRAP))
             .apply()
     }
 
     fun clearPlainPassphrase(context: Context) {
-        context.getSharedPreferences("box_security", Context.MODE_PRIVATE).edit()
+        context.getSharedPreferences("nexo_security", Context.MODE_PRIVATE).edit()
             .remove("db_key")
             .apply()
     }

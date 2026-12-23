@@ -1,6 +1,6 @@
-# 📱 Box RolePlay — App Android
+# 📱 Nexo — App Android
 
-Código fuente de la app **Box RolePlay**: roleplay con IA 100 % local, construido sobre el motor de [Box](https://github.com/jegly/Box) (Kotlin + Jetpack Compose).
+Código fuente de la app **Nexo**: roleplay con IA 100 % local (Kotlin + Jetpack Compose).
 
 ## Estructura
 

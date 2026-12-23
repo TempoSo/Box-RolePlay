@@ -51,7 +51,7 @@ import com.google.ai.edge.gallery.data.characters.BenchStore
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.runtime.LlamaCppModelHelper
 import com.google.ai.edge.gallery.runtime.runtimeHelper
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -216,7 +216,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     }
   }
 
-  BoxScaffold(title = "Benchmark de modelos", subtitle = "Mide la velocidad de tus modelos, uno por uno", onBack = { if (!running) onBack() }) {
+  NexoScaffold(title = "Benchmark de modelos", subtitle = "Mide la velocidad de tus modelos, uno por uno", onBack = { if (!running) onBack() }) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),

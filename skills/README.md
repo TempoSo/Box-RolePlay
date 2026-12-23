@@ -1,5 +1,5 @@
 <!-- omit from toc -->
-# Box RolePlay — Agent Skills
+# Nexo — Agent Skills
 
 <!-- omit from toc -->
 ## Table of contents
@@ -29,7 +29,7 @@
 ## Introduction
 
 An Agent Skill is a modular set of capabilities that extends the functional reach of a
-Large Language Model (LLM) within the Box RolePlay app. By giving the LLM new
+Large Language Model (LLM) within the Nexo app. By giving the LLM new
 capabilities and domain-specific knowledge, skills reduce the need for
 repetitive prompt instructions, and eliminate the barriers for LLMs to discover
 and integrate new tools dynamically.
@@ -47,7 +47,7 @@ Python scripts or CLI tools, on-device LLMs operate within a sandboxed mobile
 environment. They cannot easily execute arbitrary system commands or local
 scripts due to security and resource constraints.
 
-To overcome this, Box RolePlay adapts by focusing on two primary execution
+To overcome this, Nexo adapts by focusing on two primary execution
 paths:
 
 1. **JavaScript Skills**: Running logic inside a lightweight, hidden webview,

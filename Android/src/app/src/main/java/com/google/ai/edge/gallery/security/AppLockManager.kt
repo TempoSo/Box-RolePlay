@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Box: App lock manager that observes app lifecycle.
+ * Nexo: App lock manager that observes app lifecycle.
  * Enforces biometric authentication when app comes to foreground.
  */
 object AppLockManager {
 
-    private const val PREFS_NAME = "box_settings"
+    private const val PREFS_NAME = "nexo_settings"
     private const val KEY_BIOMETRIC_LOCK = "biometric_lock_enabled"
     private const val KEY_SCREENSHOTS_ENABLED = "screenshots_enabled"
 

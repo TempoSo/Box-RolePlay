@@ -15,13 +15,13 @@ import com.google.ai.edge.litertlm.ToolProvider
 import com.jegly.offlineLLM.smollm.SmolLM
 import kotlinx.coroutines.CoroutineScope
 
-private const val TAG = "BoxLlamaCppModelHelper"
+private const val TAG = "NexoLlamaCppModelHelper"
 
 // BUG-016: tiempo máximo que se espera a que el motor recién seleccionado termine de cargar.
 private const val ESPERA_CARGA_MS = 60_000L
 
 /**
- * Box: LlmModelHelper implementation backed by llama.cpp for GGUF models.
+ * Nexo: LlmModelHelper implementation backed by llama.cpp for GGUF models.
  * Routes through the smollm JNI bridge.
  */
 object LlamaCppModelHelper : LlmModelHelper {
@@ -123,7 +123,7 @@ object LlamaCppModelHelper : LlmModelHelper {
     }
 
     /**
-     * Chat normal de Box: vuelve a los ajustes del propio modelo (los que usa Box sin Roleplay),
+     * Chat normal de Nexo: vuelve a los ajustes del propio modelo (los que usa Nexo sin Roleplay),
      * por si este mismo modelo cargado venía de un chat de personaje.
      */
     fun resetSampler(model: Model) {

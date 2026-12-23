@@ -32,7 +32,7 @@ import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 
 /**
  * Configuración de Roleplay: modelo predeterminado para los chats de personaje y acceso a los
- * ajustes de muestreo. Nada de esto afecta a los chats normales de Box.
+ * ajustes de muestreo. Nada de esto afecta a los chats normales de Nexo.
  */
 @Composable
 fun RoleplaySettingsDialog(

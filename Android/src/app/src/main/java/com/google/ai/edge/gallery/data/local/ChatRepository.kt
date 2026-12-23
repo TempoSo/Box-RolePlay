@@ -29,7 +29,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Box: Repository for encrypted chat persistence.
+ * Nexo: Repository for encrypted chat persistence.
  * Bridges the in-memory ChatViewModel messages with the SQLCipher-encrypted Room database.
  */
 @Singleton

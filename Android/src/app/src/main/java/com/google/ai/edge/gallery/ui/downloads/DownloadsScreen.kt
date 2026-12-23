@@ -44,7 +44,7 @@ import com.google.ai.edge.gallery.data.downloads.LinkKind
 import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.ui.common.FitBadge
 import com.google.ai.edge.gallery.ui.common.fitColor
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
 /**
@@ -132,7 +132,7 @@ fun DownloadsCatalog(
       if (sectionLinks.isNotEmpty()) {
         item(key = "section-${category.name}") {
           Column {
-            BoxSectionLabel(title)
+            NexoSectionLabel(title)
             if (category == LinkCategory.RECOMMENDED) {
               Text(
                 "Empieza por aquí si es tu primer modelo.",

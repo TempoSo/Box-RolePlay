@@ -1,7 +1,7 @@
 package com.google.ai.edge.gallery.engine
 
 /**
- * Box: Supported inference engines.
+ * Nexo: Supported inference engines.
  * LiteRT = Google AI Edge (TFLite) — original Gallery engine.
  * LlamaCpp = llama.cpp via smollm JNI bridge — for GGUF models.
  */

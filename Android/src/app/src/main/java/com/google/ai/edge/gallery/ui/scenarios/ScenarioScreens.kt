@@ -48,9 +48,9 @@ import com.google.ai.edge.gallery.data.characters.RoleplayModelResolver
 import com.google.ai.edge.gallery.data.characters.toStringList
 import kotlin.math.roundToInt
 import com.google.ai.edge.gallery.ui.common.TagChips
-import com.google.ai.edge.gallery.ui.home.BoxActionCard
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoActionCard
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 
 /** Lista de escenas: buscar, crear, editar, borrar y empezar una. */
 @Composable
@@ -77,7 +77,7 @@ fun ScenariosScreen(
             it.tags.any { t -> t.contains(query, true) }
     }
 
-    BoxScaffold(
+    NexoScaffold(
         title = "Escenarios de roleplay",
         subtitle = "Varios personajes en una escena: tú controlas a uno y la IA al resto",
         onBack = onBack,
@@ -92,8 +92,8 @@ fun ScenariosScreen(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             note?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
-            BoxSectionLabel("Todos los escenarios (${scenarios.size})")
-            BoxActionCard(
+            NexoSectionLabel("Todos los escenarios (${scenarios.size})")
+            NexoActionCard(
                 icon = Icons.Rounded.Add,
                 title = "Crear un escenario",
                 subtitle = "Crea tu propio mundo, elenco y trama",
@@ -102,7 +102,7 @@ fun ScenariosScreen(
             )
             shown.forEach { s ->
                 val names = characters.filter { it.id in s.participantIds }.map { it.name }
-                BoxActionCard(
+                NexoActionCard(
                     icon = Icons.Rounded.Groups,
                     title = s.name.ifBlank { "Escena sin nombre" },
                     subtitle = (s.prompt.ifBlank { "Sin descripción" }) +
@@ -176,19 +176,19 @@ fun ScenarioEditorScreen(
     var showPicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
 
-    BoxScaffold(title = if (existing == null) "Nuevo roleplay" else "Editar roleplay", subtitle = "Crea una escena para que tus personajes la habiten", onBack = onBack) {
+    NexoScaffold(title = if (existing == null) "Nuevo roleplay" else "Editar roleplay", subtitle = "Crea una escena para que tus personajes la habiten", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                BoxSectionLabel("Nombre del roleplay")
+                NexoSectionLabel("Nombre del roleplay")
                 OutlinedTextField(
                     value = name, onValueChange = { name = it; nameError = false },
                     placeholder = { Text("p. ej., La última linterna de Eldermoor") },
                     isError = nameError, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                BoxSectionLabel("Prompt del escenario")
+                NexoSectionLabel("Prompt del escenario")
                 OutlinedTextField(
                     value = prompt, onValueChange = { prompt = it },
                     placeholder = { Text("Define la escena. ¿Dónde estamos? ¿Qué acaba de ocurrir? ¿Cuál es el ambiente?") },
@@ -196,7 +196,7 @@ fun ScenarioEditorScreen(
                 )
                 Text("Esto se muestra a la IA al inicio de cada conversación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                BoxSectionLabel("Etiquetas")
+                NexoSectionLabel("Etiquetas")
                 Text(
                     "Toca una etiqueta para añadirla o quitarla; también puedes escribir otras nuevas.",
                     style = MaterialTheme.typography.bodySmall,
@@ -209,8 +209,8 @@ fun ScenarioEditorScreen(
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
 
-                BoxSectionLabel("Participantes (${participants.size})")
-                BoxActionCard(
+                NexoSectionLabel("Participantes (${participants.size})")
+                NexoActionCard(
                     icon = Icons.Rounded.Groups,
                     title = if (participants.isEmpty()) "Elegir personajes de la biblioteca" else "Cambiar personajes",
                     subtitle = if (participants.isEmpty()) "Añade al menos un personaje para dar vida a la escena"
@@ -223,15 +223,15 @@ fun ScenarioEditorScreen(
                     dashed = participants.isEmpty(),
                 )
 
-                BoxSectionLabel("Opciones de escena")
-                BoxActionCard(
+                NexoSectionLabel("Opciones de escena")
+                NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
                     title = "Incluir narrador",
                     subtitle = "La IA también puede narrar el entorno, los eventos y las acciones",
                     onClick = { narrator = !narrator },
                     trailing = { Switch(checked = narrator, onCheckedChange = { narrator = it }) },
                 )
-                BoxActionCard(
+                NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
                     title = "Usar mi persona",
                     subtitle =
@@ -253,7 +253,7 @@ fun ScenarioEditorScreen(
                         )
                     },
                 )
-                BoxActionCard(
+                NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
                     title = "El modelo responde a mis mensajes",
                     subtitle =
@@ -262,7 +262,7 @@ fun ScenarioEditorScreen(
                     onClick = { replyToUser = !replyToUser },
                     trailing = { Switch(checked = replyToUser, onCheckedChange = { replyToUser = it }) },
                 )
-                BoxSectionLabel("Idioma de la escena")
+                NexoSectionLabel("Idioma de la escena")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SceneLanguage.choices.forEach { code ->
                         FilterChip(
@@ -277,7 +277,7 @@ fun ScenarioEditorScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                BoxSectionLabel("Turnos de grupo tras mi mensaje")
+                NexoSectionLabel("Turnos de grupo tras mi mensaje")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (0..3).forEach { n ->
                         FilterChip(

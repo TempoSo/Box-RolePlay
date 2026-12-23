@@ -302,7 +302,7 @@ fun SettingsDialog(
             }
           }
 
-          // Box: Biometric lock toggle
+          // Nexo: Biometric lock toggle
           val dbEncEnabled by BiometricEncryptionManager.isEnabledFlow.collectAsState()
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
@@ -338,7 +338,7 @@ fun SettingsDialog(
             }
           }
 
-          // Box: Allow screenshots toggle
+          // Nexo: Allow screenshots toggle
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               "Allow screenshots",
@@ -371,10 +371,10 @@ fun SettingsDialog(
             }
           }
 
-          // Box: Biometric database encryption toggle
+          // Nexo: Biometric database encryption toggle
           BiometricEncryptionSection(context)
 
-          // Box: Offline mode toggle
+          // Nexo: Offline mode toggle
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               "Offline mode",
@@ -404,7 +404,7 @@ fun SettingsDialog(
             }
           }
 
-          // Box: Privacy notice
+          // Nexo: Privacy notice
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
               "Privacy",
@@ -526,7 +526,7 @@ internal fun BiometricEncryptionSection(context: Context) {
     var statusText by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        BoxActionCard(
+        NexoActionCard(
             icon = Icons.Rounded.Fingerprint,
             title = "Cifrado de la base de datos con biometría",
             subtitle =

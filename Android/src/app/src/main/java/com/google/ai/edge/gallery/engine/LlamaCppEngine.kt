@@ -20,7 +20,7 @@ import kotlin.concurrent.withLock
 import kotlin.time.measureTime
 
 /**
- * Box: llama.cpp inference engine wrapper.
+ * Nexo: llama.cpp inference engine wrapper.
  * Provides the same lifecycle (load → generate → unload) as LiteRT
  * but backed by llama.cpp via the smollm JNI module.
  */
@@ -268,7 +268,7 @@ class LlamaCppEngine {
     }
 
     /**
-     * Box: Reset conversation while keeping the model loaded.
+     * Nexo: Reset conversation while keeping the model loaded.
      * Closes the current llama.cpp context and re-opens with the same params.
      * This clears the KV cache and chat history without reloading weights from disk.
      */

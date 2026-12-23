@@ -45,8 +45,8 @@ import com.google.ai.edge.gallery.data.downloads.LinkKind
 import com.google.ai.edge.gallery.data.downloads.LinkState
 import com.google.ai.edge.gallery.data.characters.HfFit
 import com.google.ai.edge.gallery.ui.common.FitBadge
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 
 private fun fmtSize(b: Long): String =
   when {
@@ -100,7 +100,7 @@ fun HfBrowserScreen(
       vision = vision,
     )
 
-  BoxScaffold(
+  NexoScaffold(
     title = "Hugging Face",
     subtitle = repo ?: "Busca modelos .gguf o pega un enlace",
     onBack = { if (repo != null) viewModel.closeRepo() else onBack() },
@@ -146,7 +146,7 @@ fun HfBrowserScreen(
           }
         } else {
           item {
-            BoxSectionLabel("Archivos")
+            NexoSectionLabel("Archivos")
             Text(
               "Tu teléfono tiene ${fmtSize(viewModel.ramBytes)} de RAM. Los modelos que caben con holgura salen marcados. Los \"mmproj\" son la visión.",
               style = MaterialTheme.typography.bodySmall,

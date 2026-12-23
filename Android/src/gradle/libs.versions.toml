@@ -40,12 +40,12 @@ kotlinReflect = "2.4.21"
 moshi = "1.15.2"
 ksp = "2.3.13"
 mlkit-genai-prompt = "1.0.0-beta5"  # Ref: https://developers.google.com/ml-kit/genai/prompt/android/get-started#configure-project
-# Box: Security & persistence
+# Nexo: Security & persistence
 biometric = "1.4.0-beta01"
 room = "2.8.5"
 sqlcipher = "4.20.0"
 sqlite = "2.4.0"
-# Box: Material 3 adaptive
+# Nexo: Material 3 adaptive
 material3AdaptiveNavSuite = "1.3.2"
 material3WindowSize = "1.3.2"
 
@@ -101,15 +101,15 @@ androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterfa
 moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshi" }
 moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
 mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkit-genai-prompt" }
-# Box: Biometric authentication
+# Nexo: Biometric authentication
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
-# Box: Encrypted Room database
+# Nexo: Encrypted Room database
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 sqlcipher-android = { group = "net.zetetic", name = "sqlcipher-android", version.ref = "sqlcipher" }
 sqlite = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "sqlite" }
-# Box: Material 3 adaptive navigation
+# Nexo: Material 3 adaptive navigation
 androidx-material3-adaptive-navigation-suite = { group = "androidx.compose.material3", name = "material3-adaptive-navigation-suite", version.ref = "material3AdaptiveNavSuite" }
 androidx-material3-window-size = { group = "androidx.compose.material3", name = "material3-window-size-class", version.ref = "material3WindowSize" }
 

@@ -120,7 +120,7 @@ object DiagFormat {
  */
 object DiagLog {
     private const val KEEP = 30
-    private const val PREFS = "box_diag"
+    private const val PREFS = "nexo_diag"
     private const val KEY = "enabled"
     @Volatile private var appContext: Context? = null
     private val seq = java.util.concurrent.atomic.AtomicInteger()

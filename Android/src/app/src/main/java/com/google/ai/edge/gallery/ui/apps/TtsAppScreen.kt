@@ -48,7 +48,7 @@ import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
 import com.google.ai.edge.gallery.tts.SupertonicVoices
 import com.google.ai.edge.gallery.tts.TtsModels
 import com.google.ai.edge.gallery.tts.VoiceStore
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsPanel
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +88,7 @@ fun TtsAppScreen(onBack: () -> Unit) {
         }
     LaunchedEffect(Unit) { TtsManager.currentCharacterId = "" }
 
-    BoxScaffold(title = "Texto a voz", subtitle = "PocketTTS, Kokoro y Supertonic · sin modelo de lenguaje", onBack = onBack) {
+    NexoScaffold(title = "Texto a voz", subtitle = "PocketTTS, Kokoro y Supertonic · sin modelo de lenguaje", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Lectura") })

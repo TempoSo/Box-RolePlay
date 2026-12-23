@@ -64,7 +64,7 @@ private const val ERROR_CARGA_MODELO = "El modelo sigue cargando"
 @OptIn(ExperimentalApi::class)
 open class LlmChatViewModelBase() : ChatViewModel() {
 
-  // Box: Chat persistence — will be injected by Hilt in concrete subclasses
+  // Nexo: Chat persistence — will be injected by Hilt in concrete subclasses
   override lateinit var chatRepository: ChatRepository
   private var currentConversationId: String? = null
   private val conversationMutex = Mutex()
@@ -403,7 +403,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 
   // ---------------------------------------------------------------------------------------------
   // Roleplay: prompt de sistema, historial y ventana deslizante de contexto.
-  // Box guardaba el prompt de sistema pero no se lo pasaba al modelo; aquí se aplica antes de cada
+  // Nexo guardaba el prompt de sistema pero no se lo pasaba al modelo; aquí se aplica antes de cada
   // respuesta. La ventana (como la de Layla) borra los mensajes más viejos cuando el contexto se
   // llena, para que el chat pueda seguir "infinito".
   // ---------------------------------------------------------------------------------------------
@@ -774,7 +774,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     chatRepository.getConversationById(conversationId)
 
   /**
-   * Box: Set the current conversation ID for continuing an existing conversation
+   * Nexo: Set the current conversation ID for continuing an existing conversation
    */
   fun setCurrentConversationId(conversationId: String) {
     currentConversationId = conversationId
@@ -783,7 +783,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   }
 
   /**
-   * Box: Look up the most recent conversation for a model (for auto-resume).
+   * Nexo: Look up the most recent conversation for a model (for auto-resume).
    */
   suspend fun getLatestConversationForModel(modelName: String): com.google.ai.edge.gallery.data.local.entities.Conversation? {
     return try {
@@ -795,7 +795,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   }
 
   /**
-   * Box: Load conversation history for continuing a conversation
+   * Nexo: Load conversation history for continuing a conversation
    */
   suspend fun loadConversationHistory(conversationId: String): List<com.google.ai.edge.gallery.data.local.entities.Message>? {
     val repo = chatRepository ?: return null
@@ -808,7 +808,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   }
 
   /**
-   * Box: Persist a user message to the encrypted database.
+   * Nexo: Persist a user message to the encrypted database.
    */
   private fun persistUserMessage(model: Model, content: String) {
     val repo = chatRepository ?: return
@@ -860,7 +860,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   }
 
   /**
-   * Box: Persist an assistant response to the encrypted database.
+   * Nexo: Persist an assistant response to the encrypted database.
    */
   private fun persistAssistantMessage(
     model: Model,
@@ -976,7 +976,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       setInProgress(true)
       setPreparing(true)
 
-      // Box: Persist user message to encrypted DB
+      // Nexo: Persist user message to encrypted DB
       if (persistInput && input.isNotEmpty()) {
         persistUserMessage(model, input)
       }
@@ -1286,7 +1286,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
                 setInProgress(false)
                 onDone()
 
-                // Box: Persist assistant response to encrypted DB
+                // Nexo: Persist assistant response to encrypted DB
                 val assistantMsg = getLastMessageWithTypeAndSide(model, ChatMessageType.TEXT, ChatSide.AGENT)
                 if (!callStopped &&
                   (isRoleplayChat || com.google.ai.edge.gallery.tts.TtsManager.voiceMode) &&

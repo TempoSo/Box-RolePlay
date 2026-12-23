@@ -8,14 +8,14 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Box: Encrypted local audit log for security events.
+ * Nexo: Encrypted local audit log for security events.
  * Logs biometric auth attempts, security violations, etc.
  * No network — everything stays on device. meow
  */
 object SecurityAuditLog {
 
-    private const val TAG = "BoxAuditLog"
-    private const val LOG_FILE = "box_security_audit.log"
+    private const val TAG = "NexoAuditLog"
+    private const val LOG_FILE = "nexo_security_audit.log"
     private const val MAX_LOG_SIZE = 512 * 1024 // 512 KB max
 
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)

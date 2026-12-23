@@ -155,7 +155,7 @@ fun ChatView(
       if (conversationId != null) {
         conversationId
       } else if (autoResumeConversation) {
-        // Box: no reanudar por accidente un chat de Roleplay al abrir un modelo desde la lista de
+        // Nexo: no reanudar por accidente un chat de Roleplay al abrir un modelo desde la lista de
         // modelos ("Probar modelo" / "Open"). Un chat de personaje solo se abre desde Roleplay,
         // que pasa conversationId de forma explícita; así "Probar modelo" empieza limpio en vez
         // de volver al personaje que estaba activo.
@@ -264,9 +264,9 @@ fun ChatView(
   }
 
   Scaffold(
-    // Box: Security — filterTouchesWhenObscured prevents tapjacking attacks
+    // Nexo: Security — filterTouchesWhenObscured prevents tapjacking attacks
     modifier = modifier.semantics {
-      // Box: Mark chat content as sensitive (Android 16+)
+      // Nexo: Mark chat content as sensitive (Android 16+)
       // This prevents accessibility services from reading sensitive chat data
     },
     topBar = {

@@ -46,8 +46,8 @@ import com.google.ai.edge.gallery.data.characters.EnginePreset
 import com.google.ai.edge.gallery.data.characters.EnginePresetStore
 import com.google.ai.edge.gallery.data.characters.LastEnginePerf
 import com.google.ai.edge.gallery.data.characters.MmprojFiles
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,7 +91,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
             }
         }
 
-    BoxScaffold(
+    NexoScaffold(
         title = "Rendimiento del motor",
         subtitle = "Hilos, batch, Flash Attention, caché KV y visión · solo modelos GGUF",
         onBack = onBack,
@@ -281,7 +281,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
 
 @Composable
 private fun Section(title: String) {
-    BoxSectionLabel(title)
+    NexoSectionLabel(title)
 }
 
 @Composable

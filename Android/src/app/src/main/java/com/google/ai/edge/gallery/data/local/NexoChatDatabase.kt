@@ -23,7 +23,7 @@ import com.google.ai.edge.gallery.security.SecurityUtils
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /**
- * Box: Encrypted Room database for chat history persistence.
+ * Nexo: Encrypted Room database for chat history persistence.
  * Uses SQLCipher for at-rest encryption with a key derived from device Keystore.
  */
 @Database(
@@ -34,7 +34,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     version = 9,
     exportSchema = false
 )
-abstract class BoxChatDatabase : RoomDatabase() {
+abstract class NexoChatDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun messageDao(): MessageDao
     abstract fun characterDao(): CharacterDao
@@ -43,7 +43,7 @@ abstract class BoxChatDatabase : RoomDatabase() {
     abstract fun memoryGraphDao(): MemoryGraphDao
 
     companion object {
-        private const val DB_NAME = "box_chat.db"
+        private const val DB_NAME = "nexo_chat.db"
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -181,15 +181,15 @@ abstract class BoxChatDatabase : RoomDatabase() {
         }
 
         @Volatile
-        private var INSTANCE: BoxChatDatabase? = null
+        private var INSTANCE: NexoChatDatabase? = null
 
-        fun getInstance(context: Context): BoxChatDatabase {
+        fun getInstance(context: Context): NexoChatDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
             }
         }
 
-        private fun buildDatabase(context: Context): BoxChatDatabase {
+        private fun buildDatabase(context: Context): NexoChatDatabase {
             // Load SQLCipher native libraries
             System.loadLibrary("sqlcipher")
 
@@ -198,7 +198,7 @@ abstract class BoxChatDatabase : RoomDatabase() {
 
             return Room.databaseBuilder(
                 context.applicationContext,
-                BoxChatDatabase::class.java,
+                NexoChatDatabase::class.java,
                 DB_NAME
             )
                 .openHelperFactory(factory)

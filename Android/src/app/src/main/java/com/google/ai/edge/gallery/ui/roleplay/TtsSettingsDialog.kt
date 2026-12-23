@@ -74,13 +74,13 @@ import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.ui.common.chat.VoiceVisualizer
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 import java.io.File
 
 /** Ajustes de voz en pantalla completa (se abre desde Roleplay y desde Ajustes de Configuración). */
 @Composable
 fun TtsSettingsScreen(onBack: () -> Unit) {
-    BoxScaffold(
+    NexoScaffold(
         title = "Texto a voz",
         subtitle = "Modelos de voz, voces y lectura automática",
         onBack = onBack,

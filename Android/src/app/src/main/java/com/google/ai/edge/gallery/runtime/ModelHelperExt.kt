@@ -28,7 +28,7 @@ val Model.runtimeHelper: LlmModelHelper
     if (this.runtimeType == RuntimeType.AICORE) {
       return AICoreModelHelper
     }
-    // Box: Route GGUF models through llama.cpp engine
+    // Nexo: Route GGUF models through llama.cpp engine
     // For imported models, downloadFileName includes the IMPORTS_DIR prefix, so extract just the filename
     val fileNameToCheck = if (imported && downloadFileName.startsWith("$IMPORTS_DIR/")) {
       downloadFileName.substringAfter("$IMPORTS_DIR/")

@@ -56,8 +56,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.local.entities.CharacterMemory
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
-import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
+import com.google.ai.edge.gallery.ui.home.NexoSectionLabel
 import com.google.ai.edge.gallery.ui.home.relativeTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -273,7 +273,7 @@ fun MemoryScreen(
   val current = characters.firstOrNull { it.id == selected }
   val shown = memories.filter { query.isBlank() || it.content.contains(query, true) }
 
-  BoxScaffold(title = "Memoria a largo plazo", subtitle = "Ver y editar lo que recuerda cada personaje", onBack = onBack) {
+  NexoScaffold(title = "Memoria a largo plazo", subtitle = "Ver y editar lo que recuerda cada personaje", onBack = onBack) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
       if (characters.isEmpty()) {
         Text("Aún no hay personajes.", modifier = Modifier.padding(16.dp))
@@ -308,7 +308,7 @@ fun MemoryScreen(
           )
         }
         item {
-          BoxSectionLabel("Ajustes por personaje")
+          NexoSectionLabel("Ajustes por personaje")
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Usar memoria con este personaje", Modifier.weight(1f))
             Switch(checked = enabled, onCheckedChange = { enabled = it; store.setMemoryEnabled(selected, it) })
@@ -317,7 +317,7 @@ fun MemoryScreen(
             Text("Recopilar recuerdos automáticamente", Modifier.weight(1f))
             Switch(checked = auto, onCheckedChange = { auto = it; store.setAutoMemory(selected, it) })
           }
-          BoxSectionLabel("Recuerdos sin procesar (${rawNotes.size})")
+          NexoSectionLabel("Recuerdos sin procesar (${rawNotes.size})")
           Text(
             note ?: "Notas ligeras que se guardan al instante mientras chateas. Cada una ya nace como recuerdo estructurado y suma nodos al grafo; «Consolidar» las destila, re-resume los recuerdos antiguos y elimina todas las notas, incluidas las 2 puente.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

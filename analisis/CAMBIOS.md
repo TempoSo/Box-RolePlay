@@ -1,4 +1,4 @@
-﻿# 📓 Registro de cambios — Box RolePlay
+﻿# 📓 Registro de cambios — Nexo
 
 > **Documento vivo para continuidad de memoria** entre sesiones de trabajo (humano, Claude, OpenCode u otros agentes).
 >
@@ -19,7 +19,7 @@
 - **Qué es:** fork de [Box](https://github.com/jegly/Box) de jegly (que deriva de Google AI Edge Gallery) reorientado a **roleplay con IA 100 % local** (personajes, escenas multipersonaje, memoria a largo plazo, TTS por personaje).
 - **Base del fork: Box 1.0.12** (commit `8d6503a8`). El README upstream que venía en el repo era el de la 3.5.7: sus funciones posteriores (Box Assist, Nano Hub, upscale, música, Bonsai/FLUX, MCP…) **NO están en este código**.
 - **Ramas:** solo `main` (estable) y `desarrollo` (única rama de pruebas; ahí se pulsa todo lo pendiente antes de fusionarlo a `main`). No crear ramas nuevas por fase. La antigua `modelos-unificados` ya se fusionó en `desarrollo` y se borró (2026-12-02).
-- **Nombre de la app:** "Nexo" (antes "Box RolePlay"); se instala con el paquete `com.temposo.nexo`. El código Java sigue bajo `com.box.gallery` / `com.google.ai.edge.gallery` (no se renombran paquetes fuente), pero la identidad visible y el `applicationId` son propios.
+- **Nombre de la app:** "Nexo" (antes "Box RolePlay"); se instala con el paquete `com.temposo.nexo`. El código fuente usa `com.google.ai.edge.gallery` (base heredada de Google AI Edge Gallery) y `com.temposo.nexo` para `GalleryApplication` y `MainActivity`; ya no quedan paquetes, rutas, prefs ni recursos con la marca antigua. El nombre histórico del fork solo se conserva en el README, en `AGENTS.md`, en el historial de git y en los registros antiguos de este archivo.
 - **Convenciones:** commits y documentación en **español**, sin tildes en muchos commits históricos. Los submódulos (`llama.cpp`, `stable-diffusion.cpp`, `whisper.cpp`) son obligatorios al clonar.
 - **Historia previa:** el trabajo roleplay empezó con parches "roleplay fase 2→8" (personas, contexto, muestreo, motor, memoria, lorebook, biblioteca, voz base, especulativa) y continuó con la estructura actual de fases 1–6 y A–E2 (ver git log).
 
@@ -27,11 +27,11 @@
 
 | Área | Ruta (desde `Android/src/app/src/main/java/com/google/ai/edge/gallery/`) |
 |---|---|
-| Inicio, apps fijadas, Configuración, Rendimiento, Inferencia | `ui/home/Box*Screen.kt` |
+| Inicio, apps fijadas, Configuración, Rendimiento, Inferencia | `ui/home/Nexo*Screen.kt` |
 | Personajes, escenas, motores guardados, diálogo Rendimiento | `ui/roleplay/` |
 | Apps independientes (voz, visión, benchmark…) | `ui/apps/` |
 | Memoria a largo plazo | `ui/memory/` + `data/local/` (DAO/entidades) |
-| Navegación (rutas `box_apps`, `box_app_bench`…) | `ui/navigation/GalleryNavGraph.kt` |
+| Navegación (rutas `nexo_apps`, `nexo_app_bench`…) | `ui/navigation/GalleryNavGraph.kt` |
 | Motor GGUF (llama.cpp) | `engine/LlamaCppEngine.kt` |
 | Puente modelos GGUF (singleton `object`) | `runtime/LlamaCppModelHelper.kt` |
 | TTS Pocket / Kokoro / Supertonic (sherpa-onnx) | `tts/` |
@@ -41,6 +41,38 @@
 ---
 
 ## 📝 Registro
+
+### 2026-12-23 — Sin rastro de «Box» en el código, paquetes, rutas y datos internos
+
+- **Rama**: `desarrollo`.
+- **Contexto**: tras unificar la marca visible, el usuario pidió quitar todo rastro de «Box» del proyecto; el fork solo debe quedar documentado en el README y en el historial de git.
+- **Qué**:
+  - **Paquete de entrada**: `com.box.gallery` desaparece; `GalleryApplication` y `MainActivity` pasan a `com.temposo.nexo` (`Android/src/app/src/main/java/com/temposo/nexo/`), actualizando `AndroidManifest.xml`, `FcmMessagingService.kt` y `DownloadWorker.kt`. El manifiesto del worker usa `com.temposo.nexo.worker`.
+  - **Base de datos y migración**: `BoxChatDatabase` pasa a `NexoChatDatabase` y `box_chat.db` a `nexo_chat.db`. Se añade `LegacyDataMigration.kt`, que al arrancar copia las prefs antiguas a `nexo_settings`, `nexo_db_enc`, `nexo_security` y `nexo_diag`, renombra la base cifrada (con `-wal`/`-shm`/`-journal`) y el log de auditoría a `nexo_security_audit.log`. Los nombres heredados van codificados en Base64 para no reintroducir la marca; la migración es idempotente y no borra datos nuevos.
+  - **Claves biométricas**: alias `nexo_db_enc_key` y `nexo_biometric_key`; si existe la clave heredada del cifrado biométrico, `BiometricEncryptionManager` la usa como respaldo para descifrar y la elimina al desactivar el cifrado.
+  - **Identificadores internos**: `Box*` → `Nexo*` en pantallas y componentes (`NexoHomeScreen`, `NexoDrawer`, `NexoSettingsScreen`, `NexoInferenceScreen`, `NexoSplashScreen`, `NexoApps`, `NexoScaffold`, `NexoActionCard`, `NexoSectionLabel`, `NexoAvatar`, `NexoAppRegistry`/`NexoAppIds`/`NexoApp`…), renombrando también los archivos y actualizando todas las importaciones.
+  - **Rutas y recursos**: rutas de navegación `box_*` → `nexo_*` (`GalleryNavGraph.kt`); `ic_box_mascot` → `ic_nexo_mascot` e `ic_box_foreground` → `ic_nexo_foreground`; temas/comentarios y textos de desarrollador actualizados a Nexo (sin tocar los `Box` de Compose ni los genéricos de CSS/HTML).
+  - **Logs y preferencias**: tags `BoxLog`/`BoxLogcat`/`BoxMemLog`/`BoxAuditLog`/`BoxSecurity`/`BoxLlamaCppModelHelper` → `Nexo*`; prefs `box_*` → `nexo_*`; filtro de ruido de logcat actualizado a `NexoLog` y `com\.temposo\.nexo`.
+  - **Documentación**: `Android/README.md` y `skills/README.md` actualizados a Nexo. Se conserva la atribución al fork en `README.md`, `README_EN.md`, `AGENTS.md` y las entradas históricas de `analisis/CAMBIOS.md`. El nombre del artefacto del workflow de GitHub Actions queda pendiente porque el token actual de `gh` no tiene permiso `workflow`.
+  - No se tocan los submódulos (`llama.cpp`, `whisper.cpp`, `stable-diffusion.cpp`) ni `analisis/PRUEBAS.md`; los archivos ajenos con CRLF preexistente quedan fuera del commit.
+- **Archivos**:
+  - `Android/README.md`, `skills/README.md`, `analisis/CAMBIOS.md`.
+  - `Android/src/app/build.gradle.kts`, `Android/src/gradle/libs.versions.toml`.
+  - `Android/src/app/src/main/AndroidManifest.xml`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/worker/AndroidManifest.xml`.
+  - `Android/src/app/src/main/java/com/temposo/nexo/GalleryApplication.kt` (antes `com/box/gallery/GalleryApplication.kt`), `Android/src/app/src/main/java/com/temposo/nexo/MainActivity.kt` (antes `com/box/gallery/MainActivity.kt`).
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/LegacyDataMigration.kt`, `data/local/NexoChatDatabase.kt` (antes `BoxChatDatabase.kt`), `data/local/ChatRepository.kt`, `data/local/entities/RoleplayCharacter.kt`, `data/local/entities/UserPersona.kt`, `di/DatabaseModule.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/DiagLog.kt`, `LogLineFilter.kt`, `PersistentLog.kt`, `RoleplaySettingsStore.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/engine/InferenceEngineType.kt`, `LlamaCppEngine.kt`; `runtime/LlamaCppModelHelper.kt`, `runtime/ModelHelperExt.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/security/AppLockManager.kt`, `BiometricEncryptionManager.kt`, `BiometricHelper.kt`, `OfflineMode.kt`, `SecurityAuditLog.kt`, `SecurityUtils.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/FcmMessagingService.kt`, `worker/DownloadWorker.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/NexoApps.kt` (antes `BoxApps.kt`), `BenchmarkAppScreen.kt`, `CharacterStoreScreen.kt`, `SttAppScreen.kt`, `TtsAppScreen.kt`, `VisionScreen.kt`, `VoiceStudioScreen.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatView.kt`, `ui/downloads/DownloadsScreen.kt`, `ui/llmchat/LlmChatViewModel.kt`, `ui/memory/MemoryScreen.kt`, `ui/modelmanager/GlobalModelManager.kt`, `ui/modelmanager/HfBrowserScreen.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoHomeScreen.kt` (antes `BoxHomeScreen.kt`), `NexoDrawer.kt` (antes `BoxDrawer.kt`), `NexoSettingsScreen.kt` (antes `BoxSettingsScreen.kt`), `NexoInferenceScreen.kt` (antes `BoxInferenceScreen.kt`), `HomeScreen.kt`, `SettingsDialog.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/splash/NexoSplashScreen.kt` (antes `BoxSplashScreen.kt`), `ui/theme/Theme.kt`, `ui/navigation/GalleryNavGraph.kt`.
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/EnginePerfDialog.kt`, `RoleplaySettingsDialog.kt`, `SamplerDialog.kt`, `TtsSettingsDialog.kt`, `ui/scenarios/ScenarioScreens.kt`.
+  - `Android/src/app/src/main/res/drawable/ic_nexo_mascot.xml` (antes `ic_box_mascot.xml`), `ic_nexo_foreground.xml` (antes `ic_box_foreground.xml`), `ic_launcher_background.xml`, `ic_launcher_foreground.xml`; `Android/src/app/src/main/res/xml/network_security_config.xml`.
+- **Por qué**: dejar solo identidad y rutas Nexo en el código, permitiendo actualizar desde la versión anterior sin perder chats, personajes, ajustes ni el cifrado biométrico.
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease --offline` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 (576.444.053 B, MD5 `c4cce87f4f02929c846c007a7040dbdf`, etiqueta `Nexo`, manifiesto con `com.temposo.nexo.*`, sin `testOnly`). Pendiente de confirmar en el Xiaomi que conserva datos al instalar sobre la versión anterior.
 
 ### 2026-12-23 — Marca visible unificada como «Nexo» (sin «Box RolePlay»)
 

@@ -66,7 +66,7 @@ data class DrawerGroup(
 )
 
 @HiltViewModel
-class BoxDrawerViewModel @Inject constructor(
+class NexoDrawerViewModel @Inject constructor(
   private val chatRepository: ChatRepository,
   characterRepository: CharacterRepository,
   personaRepository: PersonaRepository,
@@ -103,7 +103,7 @@ fun relativeTime(ts: Long, now: Long = System.currentTimeMillis()): String {
 }
 
 @Composable
-fun BoxAvatar(path: String, name: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
+fun NexoAvatar(path: String, name: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
   val bmp = remember(path) { if (path.isBlank()) null else runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
   if (bmp != null) {
     Image(bmp, name, Modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
@@ -116,13 +116,13 @@ fun BoxAvatar(path: String, name: String, size: androidx.compose.ui.unit.Dp = 40
 
 /** Contenido del cajón lateral (estilo Layla): buscar chats, personajes, apps, chats por personaje y persona. */
 @Composable
-fun BoxDrawerContent(
+fun NexoDrawerContent(
   onCharacters: () -> Unit,
   onApps: () -> Unit,
   onMemory: () -> Unit,
   onSettings: () -> Unit,
   onOpenConversation: (Conversation) -> Unit,
-  viewModel: BoxDrawerViewModel = hiltViewModel(),
+  viewModel: NexoDrawerViewModel = hiltViewModel(),
 ) {
   val groups by viewModel.groups.collectAsState()
   val persona by viewModel.personaName.collectAsState()
@@ -155,7 +155,7 @@ fun BoxDrawerContent(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          BoxAvatar(g.avatarPath, g.name)
+          NexoAvatar(g.avatarPath, g.name)
           Text(g.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
           Text("${g.chats.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -172,7 +172,7 @@ fun BoxDrawerContent(
       }
     }
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      BoxAvatar("", persona, 44.dp)
+      NexoAvatar("", persona, 44.dp)
       Column(Modifier.weight(1f)) {
         Text(persona, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Persona", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

@@ -9,7 +9,7 @@ import java.util.UUID
  * (SillyTavern / Layla). Las listas se guardan como texto JSON para no necesitar TypeConverters;
  * data/characters/CharacterMappers.kt convierte desde y hacia CharacterCard.
  *
- * Si cambias columnas aquí, añade la migración en BoxChatDatabase.
+ * Si cambias columnas aquí, añade la migración en NexoChatDatabase.
  */
 @Entity(tableName = "characters")
 data class RoleplayCharacter(

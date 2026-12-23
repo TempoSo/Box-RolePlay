@@ -48,14 +48,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.NexoScaffold
 
 /**
- * Una mini-app de Box: funciona por sí sola (voz, visión, transcripción, benchmark…)
- * o combinada dentro de Roleplay. Para añadir una app nueva basta agregarla a [BoxAppRegistry]
+ * Una mini-app de Nexo: funciona por sí sola (voz, visión, transcripción, benchmark…)
+ * o combinada dentro de Roleplay. Para añadir una app nueva basta agregarla a [NexoAppRegistry]
  * y manejar su id en la navegación (GalleryNavGraph, `onOpenApp`).
  */
-data class BoxApp(
+data class NexoApp(
     val id: String,
     val name: String,
     val description: String,
@@ -64,7 +64,7 @@ data class BoxApp(
     val colorB: Color,
 )
 
-object BoxAppIds {
+object NexoAppIds {
     const val ROLEPLAY = "roleplay"
     const val SCENARIOS = "scenarios"
     const val CHAT = "chat"
@@ -80,39 +80,39 @@ object BoxAppIds {
     const val HISTORY = "history"
 }
 
-object BoxAppRegistry {
-    val all: List<BoxApp> = listOf(
-        BoxApp(BoxAppIds.ROLEPLAY, "Personajes", "Habla 1 a 1 con voz, visión y memoria", Icons.Rounded.Forum, Color(0xFF7B52E0), Color(0xFF2E2F7A)),
-        BoxApp(BoxAppIds.SCENARIOS, "Roleplay", "Escenas con varios personajes: tú controlas a uno", Icons.Rounded.Groups, Color(0xFFE05297), Color(0xFF7A2E55)),
-        BoxApp(BoxAppIds.STORE, "Tienda de personajes", "Descarga tarjetas de Chub y otras fuentes (NSFW opcional)", Icons.Rounded.Storefront, Color(0xFFF59E0B), Color(0xFF92400E)),
-        BoxApp(BoxAppIds.CHAT, "Chat libre", "Conversa directo con el modelo", Icons.Rounded.Chat, Color(0xFF3B82F6), Color(0xFF1E3A8A)),
-        BoxApp(BoxAppIds.TTS, "Texto a voz", "Pocket TTS y Kokoro por separado: escribe y escucha", Icons.Rounded.RecordVoiceOver, Color(0xFF2DD4BF), Color(0xFF0F766E)),
-        BoxApp(BoxAppIds.VOICE_STUDIO, "Voice Studio", "Estudio de voz: graba, edita, efectos, A/B/C/D, tomas y biblioteca (solo audio)", Icons.Rounded.Mic, Color(0xFFA78BFA), Color(0xFF5B21B6)),
-        BoxApp(BoxAppIds.VISION, "Visión", "Describe y pregunta sobre imágenes", Icons.Rounded.RemoveRedEye, Color(0xFFF97316), Color(0xFF9A3412)),
-        BoxApp(BoxAppIds.IMAGE_GEN, "Generador de imágenes", "Crea imágenes en tu teléfono", Icons.Rounded.Image, Color(0xFFEC4899), Color(0xFF9D174D)),
-        BoxApp(BoxAppIds.STT, "Voz a texto", "Dictado en vivo, archivos de audio y modelos de voz (Whisper y Kroko)", Icons.Rounded.Subtitles, Color(0xFF8B5CF6), Color(0xFF4C1D95)),
-        BoxApp(BoxAppIds.PROMPT_LAB, "Laboratorio de prompts", "Prueba prompts de una sola vez", Icons.Rounded.Science, Color(0xFFEAB308), Color(0xFF854D0E)),
-        BoxApp(BoxAppIds.BENCHMARK, "Benchmark de modelos", "Mide la velocidad de tus modelos", Icons.Rounded.Speed, Color(0xFFEF4444), Color(0xFF7F1D1D)),
-        BoxApp(BoxAppIds.MODELS, "Modelos", "Catálogo de recomendados, descargas, importar y borrar", Icons.Rounded.Memory, Color(0xFF06B6D4), Color(0xFF155E75)),
-        BoxApp(BoxAppIds.HISTORY, "Historial", "Tus conversaciones anteriores", Icons.Rounded.History, Color(0xFF64748B), Color(0xFF1E293B)),
+object NexoAppRegistry {
+    val all: List<NexoApp> = listOf(
+        NexoApp(NexoAppIds.ROLEPLAY, "Personajes", "Habla 1 a 1 con voz, visión y memoria", Icons.Rounded.Forum, Color(0xFF7B52E0), Color(0xFF2E2F7A)),
+        NexoApp(NexoAppIds.SCENARIOS, "Roleplay", "Escenas con varios personajes: tú controlas a uno", Icons.Rounded.Groups, Color(0xFFE05297), Color(0xFF7A2E55)),
+        NexoApp(NexoAppIds.STORE, "Tienda de personajes", "Descarga tarjetas de Chub y otras fuentes (NSFW opcional)", Icons.Rounded.Storefront, Color(0xFFF59E0B), Color(0xFF92400E)),
+        NexoApp(NexoAppIds.CHAT, "Chat libre", "Conversa directo con el modelo", Icons.Rounded.Chat, Color(0xFF3B82F6), Color(0xFF1E3A8A)),
+        NexoApp(NexoAppIds.TTS, "Texto a voz", "Pocket TTS y Kokoro por separado: escribe y escucha", Icons.Rounded.RecordVoiceOver, Color(0xFF2DD4BF), Color(0xFF0F766E)),
+        NexoApp(NexoAppIds.VOICE_STUDIO, "Voice Studio", "Estudio de voz: graba, edita, efectos, A/B/C/D, tomas y biblioteca (solo audio)", Icons.Rounded.Mic, Color(0xFFA78BFA), Color(0xFF5B21B6)),
+        NexoApp(NexoAppIds.VISION, "Visión", "Describe y pregunta sobre imágenes", Icons.Rounded.RemoveRedEye, Color(0xFFF97316), Color(0xFF9A3412)),
+        NexoApp(NexoAppIds.IMAGE_GEN, "Generador de imágenes", "Crea imágenes en tu teléfono", Icons.Rounded.Image, Color(0xFFEC4899), Color(0xFF9D174D)),
+        NexoApp(NexoAppIds.STT, "Voz a texto", "Dictado en vivo, archivos de audio y modelos de voz (Whisper y Kroko)", Icons.Rounded.Subtitles, Color(0xFF8B5CF6), Color(0xFF4C1D95)),
+        NexoApp(NexoAppIds.PROMPT_LAB, "Laboratorio de prompts", "Prueba prompts de una sola vez", Icons.Rounded.Science, Color(0xFFEAB308), Color(0xFF854D0E)),
+        NexoApp(NexoAppIds.BENCHMARK, "Benchmark de modelos", "Mide la velocidad de tus modelos", Icons.Rounded.Speed, Color(0xFFEF4444), Color(0xFF7F1D1D)),
+        NexoApp(NexoAppIds.MODELS, "Modelos", "Catálogo de recomendados, descargas, importar y borrar", Icons.Rounded.Memory, Color(0xFF06B6D4), Color(0xFF155E75)),
+        NexoApp(NexoAppIds.HISTORY, "Historial", "Tus conversaciones anteriores", Icons.Rounded.History, Color(0xFF64748B), Color(0xFF1E293B)),
     )
 
     /** Apps fijadas en el inicio (en este orden). */
-    val pinned: List<String> = listOf(BoxAppIds.ROLEPLAY, BoxAppIds.SCENARIOS, BoxAppIds.TTS, BoxAppIds.VISION)
+    val pinned: List<String> = listOf(NexoAppIds.ROLEPLAY, NexoAppIds.SCENARIOS, NexoAppIds.TTS, NexoAppIds.VISION)
 
-    fun byId(id: String): BoxApp? = all.firstOrNull { it.id == id }
+    fun byId(id: String): NexoApp? = all.firstOrNull { it.id == id }
 
     /**
      * Apps visibles en el grid. El generador de imágenes y el laboratorio de prompts quedan
      * ocultos (pero sus tareas y rutas siguen existiendo) mientras no se trabajen.
      */
-    val visible: List<BoxApp> =
-      all.filterNot { it.id == BoxAppIds.IMAGE_GEN || it.id == BoxAppIds.PROMPT_LAB }
+    val visible: List<NexoApp> =
+      all.filterNot { it.id == NexoAppIds.IMAGE_GEN || it.id == NexoAppIds.PROMPT_LAB }
 }
 
 /** Icono de app: cuadrado redondeado con degradado y el símbolo en blanco. */
 @Composable
-fun BoxAppIcon(app: BoxApp, size: androidx.compose.ui.unit.Dp = 84.dp) {
+fun NexoAppIcon(app: NexoApp, size: androidx.compose.ui.unit.Dp = 84.dp) {
     Box(
         Modifier.size(size)
             .clip(RoundedCornerShape(size * 0.24f))
@@ -124,12 +124,12 @@ fun BoxAppIcon(app: BoxApp, size: androidx.compose.ui.unit.Dp = 84.dp) {
 }
 
 @Composable
-fun BoxAppTile(app: BoxApp, onClick: () -> Unit, iconSize: androidx.compose.ui.unit.Dp = 84.dp) {
+fun NexoAppTile(app: NexoApp, onClick: () -> Unit, iconSize: androidx.compose.ui.unit.Dp = 84.dp) {
     Column(
         Modifier.clickable(onClick = onClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        BoxAppIcon(app, iconSize)
+        NexoAppIcon(app, iconSize)
         Spacer(Modifier.height(8.dp))
         Text(
             app.name,
@@ -143,12 +143,12 @@ fun BoxAppTile(app: BoxApp, onClick: () -> Unit, iconSize: androidx.compose.ui.u
 
 /** Pantalla "Apps": cuadrícula con búsqueda; cada app se abre por separado. */
 @Composable
-fun BoxAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
+fun NexoAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
-    val shown = BoxAppRegistry.visible.filter {
+    val shown = NexoAppRegistry.visible.filter {
         query.isBlank() || it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
     }
-    BoxScaffold(title = "Apps", subtitle = "Cada app funciona sola; Roleplay las junta todas", onBack = onBack) {
+    NexoScaffold(title = "Apps", subtitle = "Cada app funciona sola; Roleplay las junta todas", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query,
@@ -169,7 +169,7 @@ fun BoxAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
                 modifier = Modifier.weight(1f),
             ) {
                 items(shown, key = { it.id }) { app ->
-                    BoxAppTile(app, onClick = { onOpenApp(app.id) }, iconSize = 92.dp)
+                    NexoAppTile(app, onClick = { onOpenApp(app.id) }, iconSize = 92.dp)
                 }
             }
         }

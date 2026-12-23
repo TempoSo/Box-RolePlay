@@ -40,7 +40,7 @@ import kotlinx.coroutines.withContext
 
 /** Configuración: cada fila abre su pantalla o su ajuste. */
 @Composable
-fun BoxSettingsScreen(
+fun NexoSettingsScreen(
   onBack: () -> Unit,
   onOpenInference: () -> Unit,
   activeModelIsGguf: Boolean = false,
@@ -114,17 +114,17 @@ fun BoxSettingsScreen(
     showTts -> TtsSettingsScreen(onBack = { showTts = false })
     showSampler -> SamplerScreen(onBack = { showSampler = false })
     showPerf -> EnginePerfScreen(onBack = { showPerf = false })
-    else -> BoxScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
+    else -> NexoScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.Memory,
         title = "Configuración de inferencia",
         subtitle = "Modelo, visión, personas y motores guardados",
         onClick = onOpenInference,
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.RecordVoiceOver,
         title = "Configuración de texto a voz",
         subtitle = "Modelos de voz (Pocket TTS, Kokoro), voces y lectura automática",
@@ -133,13 +133,13 @@ fun BoxSettingsScreen(
       // Muestreo y rendimiento solo se aplican a modelos GGUF (llama.cpp): con un LiteRT-LM activo
       // no tienen efecto, así que se ocultan igual que «Visión LLM (solo GGUF)» en Inferencia.
       if (activeModelIsGguf) {
-        BoxActionCard(
+        NexoActionCard(
           icon = Icons.Rounded.Tune,
           title = "Muestreo",
           subtitle = "Temperatura, Min-P, XTC, DRY y ajustes guardados",
           onClick = { showSampler = true },
         )
-        BoxActionCard(
+        NexoActionCard(
           icon = Icons.Rounded.Speed,
           title = "Rendimiento del motor",
           subtitle = "Hilos, batch, flash attention y visión",
@@ -147,8 +147,8 @@ fun BoxSettingsScreen(
         )
       }
 
-      BoxSectionLabel("Soporte y datos")
-      BoxActionCard(
+      NexoSectionLabel("Soporte y datos")
+      NexoActionCard(
         icon = Icons.Rounded.Backup,
         title = "Copia de seguridad",
         subtitle = status ?: "Personajes, recuerdos, personas, presets y escenas en un .zip (sin chats)",
@@ -173,7 +173,7 @@ fun BoxSettingsScreen(
           }
         },
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.Backup,
         title = "Restaurar copia",
         subtitle = restoreStatus ?: "Elige qué recuperar de un .zip (fusiona sin perder tus cambios) o importa una tarjeta .json/.png",
@@ -181,7 +181,7 @@ fun BoxSettingsScreen(
           restoreLauncher.launch(arrayOf("application/zip", "application/json", "image/png"))
         },
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.BugReport,
         title = "Exportar logs",
         subtitle = "Para reportar errores: log de las últimas sesiones, equipo, último cierre y modo diagnóstico",
@@ -189,14 +189,14 @@ fun BoxSettingsScreen(
           scope.launch(Dispatchers.IO) { runCatching { LogExporter.share(context) } }
         },
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.Delete,
         title = "Borrar registros guardados",
         subtitle = clearLogsStatus
           ?: "Limpia las sesiones de log y el diagnóstico anterior sin borrar chats ni modelos (para pruebas limpias)",
         onClick = { showClearLogs = true },
       )
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.BugReport,
         title = "Modo diagnóstico",
         subtitle = "Guarda en el log el prompt exacto, la respuesta cruda, los tokens/s y por qué paró cada respuesta (últimas 30). Incluye tus chats: revisa el reporte antes de compartirlo.",
@@ -214,11 +214,11 @@ fun BoxSettingsScreen(
           )
         },
       )
-      // Ajustes originales de Box, recuperados: privacidad y cifrado.
+      // Ajustes originales de Nexo, recuperados: privacidad y cifrado.
       var screenshotsOn by remember {
         mutableStateOf(com.google.ai.edge.gallery.security.AppLockManager.isScreenshotsEnabled())
       }
-      BoxActionCard(
+      NexoActionCard(
         icon = Icons.Rounded.BugReport,
         title = "Permitir capturas de pantalla",
         subtitle = "Deja que la app salga en capturas y grabaciones. Desactivado por defecto por privacidad.",

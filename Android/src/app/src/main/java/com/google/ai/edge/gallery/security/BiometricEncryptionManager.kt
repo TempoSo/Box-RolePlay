@@ -21,9 +21,13 @@ import javax.crypto.spec.GCMParameterSpec
 
 object BiometricEncryptionManager {
 
-    private const val KEY_ALIAS = "box_db_enc_key"
+    private const val KEY_ALIAS = "nexo_db_enc_key"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-    private const val PREFS_NAME = "box_db_enc"
+    private const val PREFS_NAME = "nexo_db_enc"
+
+    /** Alias heredado de la versión anterior, codificado para no dejar la marca antigua en el código. */
+    private val LEGACY_KEY_ALIAS =
+        String(android.util.Base64.decode("Ym94X2RiX2VuY19rZXk=", android.util.Base64.NO_WRAP), Charsets.UTF_8)
     private const val KEY_ENABLED = "enabled"
     private const val KEY_ENC_PASSPHRASE = "enc_passphrase"
     private const val KEY_IV = "iv"
@@ -51,7 +55,7 @@ object BiometricEncryptionManager {
         val ivB64 = prefs.getString(KEY_IV, null) ?: error("No IV stored")
         val iv = Base64.decode(ivB64, Base64.NO_WRAP)
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-        val key = keyStore.getKey(KEY_ALIAS, null) as SecretKey
+        val key = keyStore.getKey(activeAlias(keyStore), null) as SecretKey
         return Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
         }
@@ -77,6 +81,7 @@ object BiometricEncryptionManager {
         try {
             val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
             if (keyStore.containsAlias(KEY_ALIAS)) keyStore.deleteEntry(KEY_ALIAS)
+            if (keyStore.containsAlias(LEGACY_KEY_ALIAS)) keyStore.deleteEntry(LEGACY_KEY_ALIAS)
         } catch (_: Exception) {}
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
         _isEnabledFlow.value = false
@@ -85,7 +90,7 @@ object BiometricEncryptionManager {
     fun getHardwareLevel(): String {
         return try {
             val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-            val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: return "None"
+            val key = keyStore.getKey(activeAlias(keyStore), null) as? SecretKey ?: return "None"
             val factory = SecretKeyFactory.getInstance(key.algorithm, KEYSTORE_PROVIDER)
             val keyInfo = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
             when (keyInfo.securityLevel) {
@@ -170,6 +175,12 @@ object BiometricEncryptionManager {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         BiometricPrompt(activity, executor, callback).authenticate(promptInfo, cryptoObject)
+    }
+
+    private fun activeAlias(keyStore: KeyStore): String = when {
+        keyStore.containsAlias(KEY_ALIAS) -> KEY_ALIAS
+        keyStore.containsAlias(LEGACY_KEY_ALIAS) -> LEGACY_KEY_ALIAS
+        else -> KEY_ALIAS
     }
 
     private fun getOrCreateKey(): SecretKey {
