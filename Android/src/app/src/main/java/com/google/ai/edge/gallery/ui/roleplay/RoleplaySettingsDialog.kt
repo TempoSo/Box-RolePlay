@@ -60,7 +60,7 @@ fun RoleplaySettingsDialog(
                 Text("Modelo para los chats de personaje", style = MaterialTheme.typography.titleSmall)
                 if (availableModels.isEmpty()) {
                     Text(
-                        "No hay modelos descargados. Descarga o importa uno desde Box y vuelve aquí.",
+                        "No hay modelos descargados. Descarga o importa uno desde Modelos y vuelve aquí.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

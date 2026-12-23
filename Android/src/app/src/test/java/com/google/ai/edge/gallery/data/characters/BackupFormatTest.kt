@@ -92,6 +92,7 @@ class BackupFormatTest {
     @Test fun manifestListsSections() {
         val m = BackupFormat.manifest(listOf(BackupSection.CHARACTERS, BackupSection.SCENES), 7)
         assertTrue(m.contains("\"characters\"") && m.contains("\"scenes\"") && m.contains("\"version\":2"))
+        assertTrue(m.contains("\"app\":\"nexo\""))
     }
 
     // BUG-042: un backup recién exportado debe reconocerse como idéntico (si no, se duplicaría solo).

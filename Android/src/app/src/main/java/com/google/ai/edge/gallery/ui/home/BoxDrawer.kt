@@ -130,7 +130,7 @@ fun BoxDrawerContent(
   var expanded by remember { mutableStateOf<String?>(null) }
 
   Column(Modifier.fillMaxWidth().fillMaxHeight().padding(top = 16.dp)) {
-    Text("Box RolePlay", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+    Text("Nexo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     OutlinedTextField(
       value = query, onValueChange = { query = it },
       placeholder = { Text("Buscar chats") },

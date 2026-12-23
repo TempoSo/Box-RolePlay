@@ -81,7 +81,7 @@ class ChatHistoryViewModel @Inject constructor(
                 val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
                 val conversations = chatRepository.getAllConversationsSync()
                 val sb = StringBuilder()
-                sb.appendLine("Box Chat Export")
+                sb.appendLine("Nexo Chat Export")
                 sb.appendLine("Exported: ${fmt.format(Date())}")
                 sb.appendLine("Total conversations: ${conversations.size}")
                 sb.appendLine("=".repeat(72))
@@ -99,7 +99,7 @@ class ChatHistoryViewModel @Inject constructor(
                     }
                     sb.appendLine("=".repeat(72))
                 }
-                val fileName = "box_chat_export_${System.currentTimeMillis()}.txt"
+                val fileName = "nexo_chat_export_${System.currentTimeMillis()}.txt"
                 val saved = saveToDownloads(context, fileName, sb.toString())
                 withContext(Dispatchers.Main) {
                     if (saved) Toast.makeText(context, "Saved to Downloads/$fileName", Toast.LENGTH_LONG).show()
@@ -118,7 +118,7 @@ class ChatHistoryViewModel @Inject constructor(
             try {
                 val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
                 val sb = StringBuilder()
-                sb.appendLine("Box Chat Export")
+                sb.appendLine("Nexo Chat Export")
                 sb.appendLine("Conversation: ${conversation.title}")
                 if (conversation.modelName.isNotEmpty()) sb.appendLine("Model: ${conversation.modelName}")
                 sb.appendLine("Exported: ${fmt.format(Date())}")
@@ -131,7 +131,7 @@ class ChatHistoryViewModel @Inject constructor(
                     sb.appendLine()
                 }
                 val safeName = conversation.title.replace(Regex("[^a-zA-Z0-9]"), "_").take(30)
-                val fileName = "box_${safeName}_${System.currentTimeMillis()}.txt"
+                val fileName = "nexo_${safeName}_${System.currentTimeMillis()}.txt"
                 val saved = saveToDownloads(context, fileName, sb.toString())
                 withContext(Dispatchers.Main) {
                     if (saved) Toast.makeText(context, "Saved to Downloads/$fileName", Toast.LENGTH_LONG).show()

@@ -411,7 +411,7 @@ fun SettingsDialog(
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Box is a privacy-focused fork of Google AI Edge Gallery. " +
+              "Nexo is a privacy-focused fork of Google AI Edge Gallery. " +
                 "Chat history is encrypted with SQLCipher. " +
                 "Biometric authentication protects app access. " +
                 "Not affiliated with Google.",
@@ -453,7 +453,7 @@ fun SettingsDialog(
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              "Box fork version: v1.0.1",
+              "Nexo version: v1.0.1",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

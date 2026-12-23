@@ -89,7 +89,7 @@ object BackupFormat {
 
     fun manifest(sections: Collection<BackupSection>, createdAt: Long): String =
         buildJsonObject {
-            put("app", "box-roleplay")
+            put("app", "nexo")
             put("version", VERSION)
             put("createdAt", createdAt)
             put("sections", buildJsonArray { sections.forEach { add(JsonPrimitive(it.id)) } })

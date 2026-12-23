@@ -7,7 +7,7 @@ import java.net.URL
 /** HTTP mínimo para las tiendas de personajes (HttpURLConnection, sin dependencias nuevas). */
 object StoreHttp {
   const val MAX_BYTES = 25 * 1024 * 1024
-  private const val UA = "BoxRolePlay/1.0 (Android)"
+  private const val UA = "Nexo/1.0 (Android)"
 
   class HttpError(val code: Int, message: String) : Exception(message)
 

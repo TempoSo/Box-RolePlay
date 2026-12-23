@@ -167,7 +167,7 @@ object LogExporter {
     fun buildReport(context: Context): String {
         val sb = StringBuilder()
         val pkg = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
-        sb.appendLine("=== Box RolePlay: reporte de logs ===")
+        sb.appendLine("=== Nexo: reporte de logs ===")
         sb.appendLine("Fecha: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
         sb.appendLine("App: ${context.packageName} v${pkg?.versionName} (${pkg?.longVersionCode})")
         sb.appendLine("Equipo: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
@@ -228,14 +228,14 @@ object LogExporter {
     fun share(context: Context) {
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val name = "box-log-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
+        val name = "nexo-log-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
         val file = File(dir, name).apply { writeText(buildReport(context)) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         val send =
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "Logs de Box RolePlay")
+                putExtra(Intent.EXTRA_SUBJECT, "Logs de Nexo")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         context.startActivity(Intent.createChooser(send, "Enviar logs").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

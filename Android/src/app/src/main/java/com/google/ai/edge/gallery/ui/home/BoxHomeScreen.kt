@@ -214,7 +214,7 @@ fun BoxHomeScreen(
   ) {
     Spacer(Modifier.height(28.dp))
     Text(
-      "BOX ROLEPLAY",
+      "NEXO",
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       letterSpacing = androidx.compose.ui.unit.TextUnit(3f, androidx.compose.ui.unit.TextUnitType.Sp),

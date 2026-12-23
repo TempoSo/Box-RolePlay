@@ -11,7 +11,7 @@ import java.net.URL
  * añadir dependencias. Las descargas se reanudan: el archivo parcial se guarda como "<nombre>.part".
  */
 object HfClient {
-    private const val UA = "BoxRolePlay/1.0 (Android)"
+    private const val UA = "Nexo/1.0 (Android)"
     private const val MAX_REDIRECTS = 5
 
     /** GET que sigue redirecciones a mano (el CDN de descargas está en otro dominio). */

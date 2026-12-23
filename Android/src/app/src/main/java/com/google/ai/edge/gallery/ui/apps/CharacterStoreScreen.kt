@@ -131,7 +131,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
       title = { Text("Contenido para adultos") },
       text = {
         Text(
-          "Se mostrarán tarjetas marcadas como NSFW (+18) por sus autores. Son contenido de terceros, sin revisar por Box. " +
+          "Se mostrarán tarjetas marcadas como NSFW (+18) por sus autores. Son contenido de terceros, sin revisar por Nexo. " +
             "Actívalo solo si eres mayor de edad."
         )
       },

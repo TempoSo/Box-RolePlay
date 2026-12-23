@@ -42,6 +42,21 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Marca visible unificada como «Nexo» (sin «Box RolePlay»)
+
+- **Rama**: `desarrollo`.
+- **Contexto**: al probar el APK en el Xiaomi seguía apareciendo «BOX ROLEPLAY» en la cabecera de la pantalla de inicio y «Box RolePlay» en el cajón lateral, además de restos en archivos exportados y avisos.
+- **Qué**:
+  - **Inicio y cajón lateral** (`BoxHomeScreen.kt`, `BoxDrawer.kt`): la cabecera centrada pasa de «BOX ROLEPLAY» a «NEXO» y el título del cajón de «Box RolePlay» a «Nexo».
+  - **Archivos generados** (`BoxSettingsScreen.kt`, `RoleplayScreens.kt`, `BackupFormat.kt`, `ChatHistoryViewModel.kt`, `LogExporter.kt`): la copia de seguridad se llama `nexo-copia.zip` y su manifiesto usa `"app":"nexo"`; la exportación de chats usa «Nexo Chat Export» y nombres `nexo_chat_export_…` / `nexo_<título>_…`; los logs se titulan «=== Nexo: reporte de logs ===», el asunto «Logs de Nexo» y el archivo `nexo-log-….txt`.
+  - **Avisos y textos** (`SettingsDialog.kt`, `CharacterStoreScreen.kt`, `RoleplaySettingsDialog.kt`, `OfflineMode.kt`): «Nexo is a privacy-focused fork…», «Nexo version: v1.0.1», «sin revisar por Nexo», «desde Modelos» y el mensaje de modo sin conexión usan Nexo.
+  - **User-Agent HTTP** (`HfClient.kt`, `StoreHttp.kt`): `Nexo/1.0 (Android)` en lugar de `BoxRolePlay/1.0 (Android)`.
+  - **Prueba** (`BackupFormatTest.kt`): comprueba que el manifiesto lleva `"app":"nexo"`.
+  - Se conservan sin cambios los identificadores internos (paquetes, rutas, prefs `box_*`, tags de log, recursos `ic_box_mascot`, etc.) y el nombre histórico del repositorio/README/workflow.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxHomeScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxDrawer.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxSettingsScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/BackupFormat.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/LogExporter.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/HfClient.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/store/StoreHttp.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/ChatHistoryViewModel.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/SettingsDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/CharacterStoreScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplaySettingsDialog.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/security/OfflineMode.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/BackupFormatTest.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: que toda la identidad visible de la app y lo que exporta/descarga sea «Nexo», sin restos de «Box RolePlay».
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 576.493.205 B, MD5 `2771835793d456b02411af9516799d4f`, etiqueta `Nexo`, sin `testOnly`). Sin tocar `analisis/PRUEBAS.md` ni los submódulos. Falta confirmar en el Xiaomi la cabecera «NEXO» y el cajón.
+
 ### 2026-12-23 — «Muestreo» sin «(presets)» e «Hilos de lectura» en Rendimiento
 
 - **Rama**: `desarrollo`.
