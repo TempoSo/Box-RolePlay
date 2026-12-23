@@ -530,6 +530,9 @@ constructor(
     return info.takeIf { File(MmprojFiles.dir(context), it.fileName).exists() }
   }
 
+  /** Borra un proyector de visión desde el gestor de mmproj de la app Modelos. */
+  fun deleteMmproj(fileName: String) = deleteProjectorFile(fileName)
+
   /**
    * Borra el archivo del proyector, devuelve su enlace del catálogo a «sin descargar» y, si era el
    * que usa el motor, lo deselecciona para que no quede apuntando a un archivo inexistente.

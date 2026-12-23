@@ -66,7 +66,7 @@ fun BoxInferenceScreen(
   selectedModel: String?,
   onSelectModel: (String) -> Unit,
   onAddModel: () -> Unit,
-  onOpenHf: () -> Unit = {},
+  onOpenCatalog: () -> Unit = {},
   onBack: () -> Unit,
   viewModel: RoleplayViewModel = hiltViewModel(),
 ) {
@@ -85,6 +85,8 @@ fun BoxInferenceScreen(
   var presetName by remember { mutableStateOf("") }
   var note by remember { mutableStateOf<String?>(null) }
   val personas by viewModel.personas.collectAsState()
+  val effectiveModelName = selectedModel ?: models.firstOrNull()?.name
+  val selectedIsGguf = models.firstOrNull { it.name == effectiveModelName }?.isGguf() == true
 
   val mmprojPicker =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -98,7 +100,13 @@ fun BoxInferenceScreen(
             mmprojFiles = MmprojFiles.list(context)
             mmproj = name
             perfStore.save(perfStore.load().copy(mmproj = name))
-            note = "Visión lista: $name. Vuelve a cargar el modelo para aplicarla."
+            note =
+              if (!name.contains("mmproj", ignoreCase = true)) {
+                "Aviso: «$name» no lleva «mmproj» en el nombre; comprueba que es un proyector. " +
+                  "Visión lista; recarga el modelo para aplicarla."
+              } else {
+                "Visión lista: $name. Vuelve a cargar el modelo para aplicarla."
+              }
           }
         }
       }
@@ -220,9 +228,9 @@ fun BoxInferenceScreen(
       }
       BoxActionCard(
         icon = Icons.Rounded.Download,
-        title = "Descargar de Hugging Face",
-        subtitle = "Busca modelos .gguf y descárgalos directo al teléfono",
-        onClick = onOpenHf,
+        title = "Descargar modelos",
+        subtitle = "Abre el catálogo de Modelos: recomendados, ajuste a tu RAM y Hugging Face",
+        onClick = onOpenCatalog,
       )
       BoxActionCard(
         icon = Icons.Rounded.Add,
@@ -262,35 +270,43 @@ fun BoxInferenceScreen(
         )
       }
 
-      BoxSectionLabel("Visión LLM")
-      BoxActionCard(
-        icon = Icons.Rounded.Add,
-        title = if (importing) "Importando…" else "Añadir modelo de visión",
-        subtitle = "Proyector multimodal (mmproj .gguf) que combine con tu modelo GGUF",
-        onClick = { if (!importing) mmprojPicker.launch(arrayOf("*/*")) },
-        dashed = true,
-      )
-      BoxActionCard(
-        icon = Icons.Rounded.RemoveRedEye,
-        title = "Sin visión",
-        subtitle = "El modelo solo lee texto",
-        onClick = {
-          mmproj = ""
-          perfStore.save(perfStore.load().copy(mmproj = ""))
-        },
-        selected = mmproj.isBlank(),
-      )
-      mmprojFiles.forEach { f ->
+      if (selectedIsGguf) {
+        BoxSectionLabel("Visión LLM (solo GGUF)")
+        BoxActionCard(
+          icon = Icons.Rounded.Add,
+          title = if (importing) "Importando…" else "Añadir proyector de visión (mmproj)",
+          subtitle = "Solo GGUF: debe coincidir en familia y tamaño con el modelo (p. ej., Gemma 4 E4B F16)",
+          onClick = { if (!importing) mmprojPicker.launch(arrayOf("*/*")) },
+          dashed = true,
+        )
         BoxActionCard(
           icon = Icons.Rounded.RemoveRedEye,
-          title = f,
-          subtitle = "Debe ser de la misma familia y tamaño que el modelo",
+          title = "Sin visión",
+          subtitle = "El modelo solo lee texto",
           onClick = {
-            mmproj = f
-            perfStore.save(perfStore.load().copy(mmproj = f))
-            note = "Visión elegida. Vuelve a cargar el modelo para aplicarla."
+            mmproj = ""
+            perfStore.save(perfStore.load().copy(mmproj = ""))
           },
-          selected = f == mmproj,
+          selected = mmproj.isBlank(),
+        )
+        mmprojFiles.forEach { f ->
+          BoxActionCard(
+            icon = Icons.Rounded.RemoveRedEye,
+            title = f,
+            subtitle = "Debe ser de la misma familia y tamaño que el modelo",
+            onClick = {
+              mmproj = f
+              perfStore.save(perfStore.load().copy(mmproj = f))
+              note = "Visión elegida. Vuelve a cargar el modelo para aplicarla."
+            },
+            selected = f == mmproj,
+          )
+        }
+        Text(
+          "También puedes importar, elegir y borrar proyectores en Modelos → Mis modelos.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
         )
       }
 

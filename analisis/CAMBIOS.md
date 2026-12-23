@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Configuración de inferencia redirigida y gestor de mmproj en Modelos
+
+- **Rama**: `desarrollo`.
+- **Contexto**: al revisar la pantalla de Configuración de inferencia se detectó que «Descargar de Hugging Face» se saltaba el catálogo de recomendados, que la sección de visión aparecía también para modelos LiteRT-LM (que ya llevan la visión integrada) y que la importación/selección de proyectores `mmproj` solo existía en Configuración de inferencia, Rendimiento y la app Visión, no en el gestor de modelos.
+- **Qué**:
+  - **Botones de Configuración de inferencia** (`BoxInferenceScreen.kt`, `GalleryNavGraph.kt`): «Descargar de Hugging Face» pasa a llamarse «Descargar modelos» y abre la pestaña **Catálogo** de la app Modelos (`modelsRoute(tab = MODELS_TAB_CATALOG)`), donde están los recomendados con ajuste a RAM y el buscador de Hugging Face. «Añadir modelo personalizado» sigue abriendo la importación local (`startImport = true`).
+  - **Sección de visión solo para GGUF** (`BoxInferenceScreen.kt`): el bloque «Visión LLM» se muestra únicamente cuando el modelo seleccionado es GGUF (se oculta en LiteRT-LM); se renombra a «Añadir proyector de visión (mmproj)», se explica que debe coincidir en familia y tamaño, se avisa si el archivo importado no contiene «mmproj» en el nombre y se indica que también se gestionan en Modelos.
+  - **Gestor de mmproj en Modelos → Mis modelos** (`GlobalModelManager.kt`, `MmprojManagerDialog.kt`): nueva tarjeta «Gestionar proyectores de visión» con el número de proyectores disponibles y el activo. Abre un diálogo donde se elige «Sin visión» o un proyector, se importa un `.gguf` local (aviso si el nombre no lleva `mmproj`), se borra con confirmación (si era el activo, se deselecciona) y se puede saltar a buscar proyectores en Hugging Face.
+  - **Borrado desde el gestor** (`ModelManagerViewModel.kt`): se expone `deleteMmproj(fileName)` reutilizando el borrado existente que además devuelve el enlace del catálogo a «sin descargar» si correspondía.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/BoxInferenceScreen.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`, `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/MmprojManagerDialog.kt` (nuevo), `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`, `analisis/CAMBIOS.md`.
+- **Por qué**: que conseguir modelos desde Configuración de inferencia lleve al catálogo con recomendados en vez de saltárselo; evitar mostrar visión en motores que no la necesitan; y centralizar en el gestor de modelos la importación, elección y borrado de proyectores de visión sueltos.
+- **Verificación**: `./gradlew :app:testDebugUnitTest` en verde (**82 suites, 566 pruebas, 0 fallos**); APK release arm64 compilado (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 576.509.589 B, MD5 `f75070396ef596b366424dc7477d3858`, sin `testOnly`). Sin tocar `analisis/PRUEBAS.md` ni los submódulos. Falta confirmar en el Xiaomi la redirección al catálogo, la sección de visión solo en GGUF y el gestor de mmproj en Modelos.
+
 ### 2026-12-23 — Paginación centrada, personajes paginados, orden del catálogo, Mobile Actions oculto e historial en tres líneas
 
 - **Rama**: `desarrollo`.

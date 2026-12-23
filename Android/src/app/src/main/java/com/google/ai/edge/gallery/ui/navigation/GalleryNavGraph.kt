@@ -445,7 +445,7 @@ fun GalleryNavHost(
           selected = it
         },
         onAddModel = { navController.navigate(modelsRoute(startImport = true)) },
-        onOpenHf = { navController.navigate(ROUTE_HF) },
+        onOpenCatalog = { navController.navigate(modelsRoute(tab = MODELS_TAB_CATALOG)) },
         onBack = { navController.navigateUp() },
       )
     }

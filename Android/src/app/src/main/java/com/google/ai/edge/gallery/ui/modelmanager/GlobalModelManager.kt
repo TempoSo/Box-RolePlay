@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.rounded.ListAlt
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -99,6 +100,8 @@ import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.characters.EnginePerfStore
+import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.data.downloads.ResidueKind
 import com.google.ai.edge.gallery.data.downloads.ResidueReport
@@ -106,6 +109,8 @@ import com.google.ai.edge.gallery.proto.ImportedModel
 import com.google.ai.edge.gallery.ui.common.TaskIcon
 import com.google.ai.edge.gallery.ui.common.modelitem.ModelItem
 import com.google.ai.edge.gallery.ui.downloads.DownloadsCatalog
+import com.google.ai.edge.gallery.ui.home.BoxActionCard
+import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
 import kotlin.text.endsWith
 import kotlin.text.lowercase
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +164,9 @@ fun GlobalModelManager(
   // Residuos del almacenamiento (descargas a medias, modelos huérfanos, proyectores sin modelo).
   var residues by remember { mutableStateOf(ResidueReport(emptyList())) }
   var showResiduesDialog by remember { mutableStateOf(false) }
+  // Gestor de proyectores de visión (mmproj) importados o descargados con el catálogo.
+  var showMmprojManager by remember { mutableStateOf(false) }
+  var mmprojRefresh by remember { mutableIntStateOf(0) }
 
   val promoId = "gm4_banner"
   var showPromo by remember { mutableStateOf(false) }
@@ -402,6 +410,28 @@ fun GlobalModelManager(
             onEditModel = if (model.isLlm) ({ updated: Model -> modelToEdit = updated }) else null,
           )
         }
+
+        item(key = "mmproj_manager") {
+          val mmprojFiles = remember(mmprojRefresh) { MmprojFiles.list(context) }
+          val activeMmproj = remember(mmprojRefresh) { EnginePerfStore(context).load().mmproj }
+          Column(Modifier.padding(top = 12.dp)) {
+            BoxSectionLabel("Proyectores de visión (mmproj)")
+            BoxActionCard(
+              icon = Icons.Rounded.RemoveRedEye,
+              title = "Gestionar proyectores de visión",
+              subtitle =
+                when {
+                  mmprojFiles.isEmpty() ->
+                    "Sin proyectores importados. Solo para visión en modelos GGUF."
+                  activeMmproj.isBlank() ->
+                    "${mmprojFiles.size} disponible(s) · Ninguno activo (solo texto)"
+                  else ->
+                    "${mmprojFiles.size} disponible(s) · Activo: $activeMmproj"
+                },
+              onClick = { showMmprojManager = true },
+            )
+          }
+        }
       }
 
       SnackbarHost(
@@ -562,6 +592,22 @@ fun GlobalModelManager(
         viewModel.saveModelOverrides(model, overrides)
         modelToEdit = null
         scope.launch { snackbarHostState.showSnackbar("Cambios guardados") }
+      },
+    )
+  }
+
+  // Gestor de proyectores de visión (mmproj).
+  if (showMmprojManager) {
+    MmprojManagerDialog(
+      onDismiss = {
+        showMmprojManager = false
+        mmprojRefresh++
+      },
+      onDeleteProjector = { viewModel.deleteMmproj(it) },
+      onSearchHf = {
+        showMmprojManager = false
+        mmprojRefresh++
+        onSearchHf()
       },
     )
   }
