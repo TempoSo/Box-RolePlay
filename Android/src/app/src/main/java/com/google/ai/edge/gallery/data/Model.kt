@@ -312,10 +312,21 @@ data class Model(
     val baseDir =
       listOf(context.getExternalFilesDir(null)?.absolutePath ?: "", normalizedName, version)
         .joinToString(File.separator)
-    return if (this.isZip && this.unzipDir.isNotEmpty()) {
-      listOf(baseDir, this.unzipDir).joinToString(File.separator)
+    if (this.isZip && this.unzipDir.isNotEmpty()) {
+      return listOf(baseDir, this.unzipDir).joinToString(File.separator)
+    }
+    val normalPath = listOf(baseDir, fileName).joinToString(File.separator)
+    // Los modelos recomendados (allowlist) descargados desde el catálogo viven en __imports.
+    // Si no están en su ruta clásica, se usa el archivo del catálogo para no duplicarlos.
+    val catalogName = fileName.substringAfterLast('/')
+    val catalogCandidate =
+      File(context.getExternalFilesDir(null), "$IMPORTS_DIR${File.separator}$catalogName")
+    val isMainFile =
+      fileName == downloadFileName || catalogName == downloadFileName.substringAfterLast('/')
+    return if (isMainFile && !File(normalPath).exists() && catalogCandidate.exists()) {
+      catalogCandidate.absolutePath
     } else {
-      listOf(baseDir, fileName).joinToString(File.separator)
+      normalPath
     }
   }
 
@@ -378,3 +389,6 @@ data class ModelDownloadStatus(
 
 val EMPTY_MODEL: Model =
   Model(name = "empty", downloadFileName = "empty.tflite", url = "", sizeInBytes = 0L)
+
+/** True si el archivo del modelo es un GGUF (llama.cpp). */
+fun Model.isGguf(): Boolean = downloadFileName.endsWith(".gguf", ignoreCase = true)

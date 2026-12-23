@@ -103,10 +103,11 @@ object BoxAppRegistry {
     fun byId(id: String): BoxApp? = all.firstOrNull { it.id == id }
 
     /**
-     * Apps visibles en el grid. El generador de imágenes queda oculto (pero su tarea y su ruta
-     * siguen existiendo) mientras no se trabaje en él.
+     * Apps visibles en el grid. El generador de imágenes y el laboratorio de prompts quedan
+     * ocultos (pero sus tareas y rutas siguen existiendo) mientras no se trabajen.
      */
-    val visible: List<BoxApp> = all.filterNot { it.id == BoxAppIds.IMAGE_GEN }
+    val visible: List<BoxApp> =
+      all.filterNot { it.id == BoxAppIds.IMAGE_GEN || it.id == BoxAppIds.PROMPT_LAB }
 }
 
 /** Icono de app: cuadrado redondeado con degradado y el símbolo en blanco. */

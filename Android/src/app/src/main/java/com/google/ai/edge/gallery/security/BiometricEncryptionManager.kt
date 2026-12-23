@@ -107,12 +107,12 @@ object BiometricEncryptionManager {
         val cipher = try {
             getEncryptCipher()
         } catch (e: Exception) {
-            onError(-1, "Failed to prepare encryption: ${e.message}")
+            onError(-1, "No se pudo preparar el cifrado: ${e.message}")
             return
         }
         showPrompt(
             activity = activity,
-            subtitle = "Authenticate to enable database encryption",
+            subtitle = "Autentícate para activar el cifrado de la base de datos",
             cryptoObject = BiometricPrompt.CryptoObject(cipher),
             onSuccess = { result -> result.cryptoObject?.cipher?.let(onSuccess) },
             onFailure = onFailure,
@@ -130,12 +130,12 @@ object BiometricEncryptionManager {
         val cipher = try {
             getDecryptCipher(context)
         } catch (e: Exception) {
-            onError(-1, "Failed to prepare decryption: ${e.message}")
+            onError(-1, "No se pudo preparar el descifrado: ${e.message}")
             return
         }
         showPrompt(
             activity = activity,
-            subtitle = "Authenticate to decrypt your chats",
+            subtitle = "Autentícate para descifrar tus chats",
             cryptoObject = BiometricPrompt.CryptoObject(cipher),
             onSuccess = { result -> result.cryptoObject?.cipher?.let(onSuccess) },
             onFailure = onFailure,
@@ -157,7 +157,7 @@ object BiometricEncryptionManager {
                 onSuccess(result)
             }
             override fun onAuthenticationFailed() {
-                onFailure(-1, "Authentication failed")
+                onFailure(-1, "Autenticación fallida")
             }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 onError(errorCode, errString)
@@ -166,7 +166,7 @@ object BiometricEncryptionManager {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
             .setSubtitle(subtitle)
-            .setNegativeButtonText("Cancel")
+            .setNegativeButtonText("Cancelar")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         BiometricPrompt(activity, executor, callback).authenticate(promptInfo, cryptoObject)

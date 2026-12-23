@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
@@ -524,19 +525,36 @@ internal fun BiometricEncryptionSection(context: Context) {
     var showDisableDialog by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-        Text(
-            "Biometric database encryption",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-        )
-        Text(
-            "Protect the database key with biometrics. If your biometrics change, you may lose access to chat history.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BoxActionCard(
+            icon = Icons.Rounded.Fingerprint,
+            title = "Cifrado de la base de datos con biometría",
+            subtitle =
+                if (isEnabled) {
+                    "Activo: la clave de chats y personajes está protegida con tu huella o rostro."
+                } else {
+                    "Protege la clave de chats y personajes con tu huella o rostro. Si cambias tu " +
+                        "biometría, podrías perder el acceso al historial."
+                },
+            onClick = {
+                statusText = ""
+                if (isEnabled) showDisableDialog = true else showEnableDialog = true
+            },
+            trailing = {
+                androidx.compose.material3.Switch(
+                    checked = isEnabled,
+                    onCheckedChange = {
+                        statusText = ""
+                        if (it) showEnableDialog = true else showDisableDialog = true
+                    },
+                )
+            },
         )
         if (isEnabled && hardwareLevel.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     if (hardwareLevel == "StrongBox") Icons.Rounded.Security else Icons.Rounded.Shield,
                     contentDescription = null,
@@ -544,7 +562,7 @@ internal fun BiometricEncryptionSection(context: Context) {
                     modifier = Modifier.padding(end = 4.dp),
                 )
                 Text(
-                    "Protected by $hardwareLevel",
+                    "Protección de la clave: $hardwareLevel",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -553,25 +571,9 @@ internal fun BiometricEncryptionSection(context: Context) {
         if (statusText.isNotEmpty()) {
             Text(
                 statusText,
+                modifier = Modifier.padding(start = 8.dp, top = 2.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (isEnabled) "Enabled" else "Disabled",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            androidx.compose.material3.Switch(
-                checked = isEnabled,
-                onCheckedChange = {
-                    statusText = ""
-                    if (it) showEnableDialog = true else showDisableDialog = true
-                },
             )
         }
     }
@@ -579,13 +581,14 @@ internal fun BiometricEncryptionSection(context: Context) {
     if (showEnableDialog) {
         AlertDialog(
             onDismissRequest = { showEnableDialog = false },
-            title = { Text("Enable biometric encryption?") },
+            title = { Text("¿Activar el cifrado con biometría?") },
             text = {
                 Text(
-                    "Your database key will be encrypted with your biometrics. " +
-                    "If you change or remove your biometrics, you will lose access to your chat history.\n\n" +
-                    "Biometric lock will be disabled automatically (database encryption already protects app access).\n\n" +
-                    "Export important chats before enabling."
+                    "La clave de la base de datos se cifrará con tu biometría. " +
+                        "Si cambias o quitas tu biometría, perderás el acceso al historial de chats.\n\n" +
+                        "El bloqueo biométrico de la app se desactivará automáticamente (el cifrado de " +
+                        "la base de datos ya protege el acceso).\n\n" +
+                        "Exporta tus chats importantes antes de activarlo."
                 )
             },
             confirmButton = {
@@ -604,15 +607,15 @@ internal fun BiometricEncryptionSection(context: Context) {
                             // Biometric lock is redundant when DB encryption is active — disable it.
                             com.google.ai.edge.gallery.security.AppLockManager.setBiometricLockEnabled(context, false)
                         },
-                        onFailure = { _, _ -> statusText = "Authentication failed" },
-                        onError = { _, msg -> statusText = msg.toString() },
+                        onFailure = { _, _ -> statusText = "Autenticación fallida" },
+                        onError = { _, msg -> statusText = "No se pudo activar: $msg" },
                     )
                 }) {
-                    Text("Enable")
+                    Text("Activar")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEnableDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showEnableDialog = false }) { Text("Cancelar") }
             },
         )
     }
@@ -620,8 +623,8 @@ internal fun BiometricEncryptionSection(context: Context) {
     if (showDisableDialog) {
         AlertDialog(
             onDismissRequest = { showDisableDialog = false },
-            title = { Text("Disable biometric encryption?") },
-            text = { Text("Authenticate to confirm. The database key will be stored without biometric protection.") },
+            title = { Text("¿Desactivar el cifrado con biometría?") },
+            text = { Text("Autentícate para confirmar. La clave de la base de datos se guardará sin protección biométrica.") },
             confirmButton = {
                 TextButton(onClick = {
                     showDisableDialog = false
@@ -637,15 +640,15 @@ internal fun BiometricEncryptionSection(context: Context) {
                             isEnabled = false
                             hardwareLevel = ""
                         },
-                        onFailure = { _, _ -> statusText = "Authentication failed" },
-                        onError = { _, msg -> statusText = msg.toString() },
+                        onFailure = { _, _ -> statusText = "Autenticación fallida" },
+                        onError = { _, msg -> statusText = "No se pudo desactivar: $msg" },
                     )
                 }) {
-                    Text("Disable")
+                    Text("Desactivar")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDisableDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDisableDialog = false }) { Text("Cancelar") }
             },
         )
     }

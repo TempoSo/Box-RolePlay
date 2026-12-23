@@ -2,15 +2,17 @@ package com.google.ai.edge.gallery.ui.roleplay
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,18 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import com.google.ai.edge.gallery.data.characters.SamplerMode
 import com.google.ai.edge.gallery.data.characters.SamplerPresets
 import com.google.ai.edge.gallery.data.characters.SamplerSettings
 import com.google.ai.edge.gallery.data.characters.SamplerSettingsStore
+import com.google.ai.edge.gallery.ui.home.BoxScaffold
 
 /**
- * Ajustes de muestreo (solo modelos GGUF). Los modos Default/Creative/Precise traen valores fijos;
- * al tocar cualquier número se pasa a Custom y esos valores se guardan.
+ * Ajustes de muestreo en pantalla completa (solo modelos GGUF). Los modos
+ * Default/Creative/Precise traen valores fijos; al tocar cualquier número se pasa a Custom y esos
+ * valores se guardan al momento.
  */
 @Composable
-fun SamplerDialog(onDismiss: () -> Unit) {
+fun SamplerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { SamplerSettingsStore(context) }
     var mode by remember { mutableStateOf(store.mode()) }
@@ -39,62 +42,68 @@ fun SamplerDialog(onDismiss: () -> Unit) {
     val shown = SamplerPresets.resolve(mode, custom)
     var named by remember { mutableStateOf(store.namedPresets()) }
 
-    // Cambiar un número convierte el modo actual en Custom, partiendo de sus valores.
-    fun edit(change: (SamplerSettings) -> SamplerSettings) {
-        custom = change(shown)
-        mode = SamplerMode.CUSTOM
+    fun persist(newMode: SamplerMode, newCustom: SamplerSettings?) {
+        mode = newMode
+        custom = newCustom
+        store.save(newMode, newCustom)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Muestreo (GGUF)") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Controla qué tan creativa o repetitiva es la respuesta. Los cambios se aplican en el siguiente mensaje. LiteRT usa sus propios ajustes del modelo.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                val items =
-                    SamplerMode.entries.filter { it != SamplerMode.CUSTOM }.map { PresetBarItem("mode:${it.id}", it.label, deletable = false) } +
-                        named.keys.map { PresetBarItem("named:$it", it) }
-                // Custom ya no es una ficha: es el estado de «valores tocados a mano».
-                val selectedKey =
-                    if (mode != SamplerMode.CUSTOM) "mode:${mode.id}"
-                    else named.entries.firstOrNull { it.value == shown }?.let { "named:${it.key}" }
-                PresetBar(
-                    items = items,
-                    selectedKey = selectedKey,
-                    statusText = items.firstOrNull { it.key == selectedKey }?.let { "Usando «${it.label}»" }
-                        ?: "Valores personalizados (sin guardar). Toca «Nuevo» para guardarlos.",
-                    onPick = { key ->
-                        if (key.startsWith("mode:")) mode = SamplerMode.fromId(key.removePrefix("mode:"))
-                        else named[key.removePrefix("named:")]?.let { custom = it; mode = SamplerMode.CUSTOM }
-                    },
-                    onDelete = { key -> store.deleteNamedPreset(key.removePrefix("named:")); named = store.namedPresets() },
-                    onNew = { name -> store.saveNamedPreset(name, shown); named = store.namedPresets() },
-                )
-                NumField("Temperatura", shown.temperature) { v -> edit { it.copy(temperature = v) } }
-                NumField("Rango de temp. dinámica (0 = fija)", shown.dynTempRange) { v -> edit { it.copy(dynTempRange = v) } }
-                IntField("Top-K (0 = off)", shown.topK) { v -> edit { it.copy(topK = v) } }
-                NumField("Top-P (1 = off)", shown.topP) { v -> edit { it.copy(topP = v) } }
-                NumField("Min-P (0 = off)", shown.minP) { v -> edit { it.copy(minP = v) } }
-                NumField("XTC probabilidad (0 = off)", shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
-                NumField("XTC umbral", shown.xtcThreshold) { v -> edit { it.copy(xtcThreshold = v) } }
-                NumField("Penalización de repetición (1 = off)", shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
-                IntField("Repetición: últimos N tokens", shown.repeatLastN) { v -> edit { it.copy(repeatLastN = v) } }
-                NumField("DRY multiplicador (0 = off)", shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
-                NumField("DRY base", shown.dryBase) { v -> edit { it.copy(dryBase = v) } }
-                IntField("DRY longitud permitida", shown.dryAllowedLength) { v -> edit { it.copy(dryAllowedLength = v) } }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                store.save(mode, custom)
-                onDismiss()
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+    // Cambiar un número convierte el modo actual en Custom, partiendo de sus valores.
+    fun edit(change: (SamplerSettings) -> SamplerSettings) {
+        persist(SamplerMode.CUSTOM, change(shown))
+    }
+
+    BoxScaffold(
+        title = "Muestreo",
+        subtitle = "Temperatura, Min-P, XTC, DRY y tus presets · solo modelos GGUF",
+        onBack = onBack,
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "Controla qué tan creativa o repetitiva es la respuesta. Los cambios se aplican en el siguiente mensaje. LiteRT usa sus propios ajustes del modelo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val items =
+                SamplerMode.entries.filter { it != SamplerMode.CUSTOM }.map { PresetBarItem("mode:${it.id}", it.label, deletable = false) } +
+                    named.keys.map { PresetBarItem("named:$it", it) }
+            // Custom ya no es una ficha: es el estado de «valores tocados a mano».
+            val selectedKey =
+                if (mode != SamplerMode.CUSTOM) "mode:${mode.id}"
+                else named.entries.firstOrNull { it.value == shown }?.let { "named:${it.key}" }
+            PresetBar(
+                items = items,
+                selectedKey = selectedKey,
+                statusText = items.firstOrNull { it.key == selectedKey }?.let { "Usando «${it.label}»" }
+                    ?: "Valores personalizados (sin guardar). Toca «Nuevo» para guardarlos.",
+                onPick = { key ->
+                    if (key.startsWith("mode:")) {
+                        persist(SamplerMode.fromId(key.removePrefix("mode:")), custom)
+                    } else {
+                        named[key.removePrefix("named:")]?.let { persist(SamplerMode.CUSTOM, it) }
+                    }
+                },
+                onDelete = { key -> store.deleteNamedPreset(key.removePrefix("named:")); named = store.namedPresets() },
+                onNew = { name -> store.saveNamedPreset(name, shown); named = store.namedPresets() },
+            )
+            NumField("Temperatura", shown.temperature) { v -> edit { it.copy(temperature = v) } }
+            NumField("Rango de temp. dinámica (0 = fija)", shown.dynTempRange) { v -> edit { it.copy(dynTempRange = v) } }
+            IntField("Top-K (0 = off)", shown.topK) { v -> edit { it.copy(topK = v) } }
+            NumField("Top-P (1 = off)", shown.topP) { v -> edit { it.copy(topP = v) } }
+            NumField("Min-P (0 = off)", shown.minP) { v -> edit { it.copy(minP = v) } }
+            NumField("XTC probabilidad (0 = off)", shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
+            NumField("XTC umbral", shown.xtcThreshold) { v -> edit { it.copy(xtcThreshold = v) } }
+            NumField("Penalización de repetición (1 = off)", shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
+            IntField("Repetición: últimos N tokens", shown.repeatLastN) { v -> edit { it.copy(repeatLastN = v) } }
+            NumField("DRY multiplicador (0 = off)", shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
+            NumField("DRY base", shown.dryBase) { v -> edit { it.copy(dryBase = v) } }
+            IntField("DRY longitud permitida", shown.dryAllowedLength) { v -> edit { it.copy(dryAllowedLength = v) } }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
 }
 
 @Composable

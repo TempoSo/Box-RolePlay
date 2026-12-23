@@ -29,11 +29,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.data.characters.LogExporter
-import com.google.ai.edge.gallery.ui.roleplay.EnginePerfDialog
+import com.google.ai.edge.gallery.ui.roleplay.EnginePerfScreen
 import com.google.ai.edge.gallery.ui.roleplay.RestoreBackupDialog
 import com.google.ai.edge.gallery.ui.roleplay.RoleplayViewModel
-import com.google.ai.edge.gallery.ui.roleplay.SamplerDialog
-import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsDialog
+import com.google.ai.edge.gallery.ui.roleplay.SamplerScreen
+import com.google.ai.edge.gallery.ui.roleplay.TtsSettingsScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 fun BoxSettingsScreen(
   onBack: () -> Unit,
   onOpenInference: () -> Unit,
+  activeModelIsGguf: Boolean = false,
   viewModel: RoleplayViewModel = hiltViewModel(),
 ) {
   val context = LocalContext.current
@@ -79,9 +80,6 @@ fun BoxSettingsScreen(
     )
   }
 
-  if (showTts) TtsSettingsDialog(onDismiss = { showTts = false })
-  if (showSampler) SamplerDialog(onDismiss = { showSampler = false })
-  if (showPerf) EnginePerfDialog(onDismiss = { showPerf = false })
   if (showClearLogs) {
     AlertDialog(
       onDismissRequest = { showClearLogs = false },
@@ -112,7 +110,11 @@ fun BoxSettingsScreen(
     )
   }
 
-  BoxScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
+  when {
+    showTts -> TtsSettingsScreen(onBack = { showTts = false })
+    showSampler -> SamplerScreen(onBack = { showSampler = false })
+    showPerf -> EnginePerfScreen(onBack = { showPerf = false })
+    else -> BoxScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
@@ -128,18 +130,22 @@ fun BoxSettingsScreen(
         subtitle = "Modelos de voz (Pocket TTS, Kokoro), voces y lectura automática",
         onClick = { showTts = true },
       )
-      BoxActionCard(
-        icon = Icons.Rounded.Tune,
-        title = "Muestreo (presets)",
-        subtitle = "Temperatura, Min-P, XTC, DRY y tus presets",
-        onClick = { showSampler = true },
-      )
-      BoxActionCard(
-        icon = Icons.Rounded.Speed,
-        title = "Rendimiento del motor",
-        subtitle = "Hilos, batch, flash attention y visión",
-        onClick = { showPerf = true },
-      )
+      // Muestreo y rendimiento solo se aplican a modelos GGUF (llama.cpp): con un LiteRT-LM activo
+      // no tienen efecto, así que se ocultan igual que «Visión LLM (solo GGUF)» en Inferencia.
+      if (activeModelIsGguf) {
+        BoxActionCard(
+          icon = Icons.Rounded.Tune,
+          title = "Muestreo (presets)",
+          subtitle = "Temperatura, Min-P, XTC, DRY y tus presets",
+          onClick = { showSampler = true },
+        )
+        BoxActionCard(
+          icon = Icons.Rounded.Speed,
+          title = "Rendimiento del motor",
+          subtitle = "Hilos, batch, flash attention y visión",
+          onClick = { showPerf = true },
+        )
+      }
 
       BoxSectionLabel("Soporte y datos")
       BoxActionCard(
@@ -230,8 +236,9 @@ fun BoxSettingsScreen(
           )
         },
       )
-      Column(Modifier.padding(vertical = 8.dp)) { BiometricEncryptionSection(context) }
+      BiometricEncryptionSection(context)
       androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 24.dp))
     }
+  }
   }
 }

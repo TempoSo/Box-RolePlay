@@ -11,13 +11,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +46,8 @@ import com.google.ai.edge.gallery.data.characters.EnginePreset
 import com.google.ai.edge.gallery.data.characters.EnginePresetStore
 import com.google.ai.edge.gallery.data.characters.LastEnginePerf
 import com.google.ai.edge.gallery.data.characters.MmprojFiles
+import com.google.ai.edge.gallery.ui.home.BoxScaffold
+import com.google.ai.edge.gallery.ui.home.BoxSectionLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,7 +59,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EnginePerfDialog(onDismiss: () -> Unit) {
+fun EnginePerfScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { EnginePerfStore(context) }
     var s by remember { mutableStateOf(store.load()) }
@@ -88,14 +91,15 @@ fun EnginePerfDialog(onDismiss: () -> Unit) {
             }
         }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rendimiento (GGUF)") },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+    BoxScaffold(
+        title = "Rendimiento del motor",
+        subtitle = "Hilos, batch, Flash Attention, caché KV y visión · solo modelos GGUF",
+        onBack = onBack,
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
                 Text(
                     "Se aplican al volver a cargar el modelo. Solo afectan a modelos GGUF.",
                     style = MaterialTheme.typography.bodySmall,
@@ -257,21 +261,23 @@ fun EnginePerfDialog(onDismiss: () -> Unit) {
                             "${"%.2f".format(st.generationTokensPerSecond)} t/s",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(onClick = { update(EnginePerfSettings()) }) { Text("Restablecer") }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = onBack) { Text("Listo") }
+                }
+                Spacer(Modifier.padding(bottom = 20.dp))
             }
-        },
-        dismissButton = { TextButton(onClick = { update(EnginePerfSettings()) }) { Text("Restablecer") } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } },
-    )
+    }
 }
 
 @Composable
 private fun Section(title: String) {
-    Text(
-        title.uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 6.dp),
-    )
+    BoxSectionLabel(title)
 }
 
 @Composable

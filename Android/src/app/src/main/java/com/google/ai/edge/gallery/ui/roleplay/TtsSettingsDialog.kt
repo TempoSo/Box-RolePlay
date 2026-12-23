@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,17 +74,24 @@ import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.ui.common.chat.VoiceVisualizer
+import com.google.ai.edge.gallery.ui.home.BoxScaffold
 import java.io.File
 
-/** Ajustes de voz en un diálogo (se abre desde Roleplay y desde Ajustes de Box). */
+/** Ajustes de voz en pantalla completa (se abre desde Roleplay y desde Ajustes de Configuración). */
 @Composable
-fun TtsSettingsDialog(onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Voz") },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { TtsSettingsPanel() } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } },
-    )
+fun TtsSettingsScreen(onBack: () -> Unit) {
+    BoxScaffold(
+        title = "Texto a voz",
+        subtitle = "Modelos de voz, voces y lectura automática",
+        onBack = onBack,
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        ) {
+            TtsSettingsPanel()
+            Spacer(Modifier.height(24.dp))
+        }
+    }
 }
 
 /**

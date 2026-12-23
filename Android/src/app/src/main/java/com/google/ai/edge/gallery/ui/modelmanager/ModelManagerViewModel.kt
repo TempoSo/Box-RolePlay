@@ -468,10 +468,23 @@ constructor(
       if (alsoDeleteProjector) projectorFor(model)?.takeIf { it.canDelete } else null
 
     modelOverridesStore.clear(model.name)
+    val catalogFileName = model.downloadFileName.substringAfterLast('/')
     if (model.imported) {
       deleteFilesFromImportDir(model.downloadFileName)
     } else {
       deleteDirFromExternalFilesDir(model.normalizedName)
+      // Los modelos recomendados descargados desde el catálogo viven en `__imports`.
+      if (catalogFileName.isNotBlank()) {
+        deleteFilesFromImportDir("$IMPORTS_DIR${File.separator}$catalogFileName")
+      }
+    }
+    // Si quedó un registro antiguo del mismo archivo como importado, se elimina también.
+    if (!model.imported && catalogFileName.isNotBlank()) {
+      val stored = dataStoreRepository.readImportedModels()
+      val cleaned = stored.filterNot { it.fileName.equals(catalogFileName, ignoreCase = true) }
+      if (cleaned.size != stored.size) {
+        dataStoreRepository.saveImportedModels(importedModels = cleaned)
+      }
     }
     // Si el archivo venía del catálogo, la tarjeta tiene que dejar de decir «Instalado».
     markCatalogLinkAsDeleted(model)
@@ -839,10 +852,56 @@ constructor(
     readModelAllowlistFromAssets() ?: readModelAllowlistFromDisk()
   }
 
+  /** Nombres de archivo (en minúsculas) de los modelos recomendados del allowlist. */
+  private val allowlistFileNames: Set<String> by lazy {
+    allowlistForDownloads?.models?.map { it.modelFile.lowercase() }?.toSet() ?: emptySet()
+  }
+
+  /**
+   * True si el archivo corresponde a un modelo del allowlist (recomendado). Esos archivos los usa
+   * el modelo oficial —aunque se hayan descargado desde el catálogo a `__imports`— y no deben
+   * registrarse como un modelo importado extra (antes salían duplicados y el recomendado parecía
+   * no instalado, p. ej. en «Entender audio»).
+   */
+  private fun isAllowlistModelFile(fileName: String): Boolean =
+    fileName.isNotBlank() && fileName.lowercase() in allowlistFileNames
+
+  /** Marca como instalado el modelo recomendado cuyo archivo está en `__imports`. */
+  private fun markAllowlistFileInstalled(fileName: String, sizeBytes: Long) {
+    val matching =
+      uiState.value.tasks.flatMap { it.models }.filter {
+        it.downloadFileName.substringAfterLast('/').equals(fileName, ignoreCase = true)
+      }
+    if (matching.isEmpty()) return
+    val statuses = uiState.value.modelDownloadStatus.toMutableMap()
+    matching.forEach { model ->
+      statuses[model.name] =
+        ModelDownloadStatus(
+          status = ModelDownloadStatusType.SUCCEEDED,
+          receivedBytes = sizeBytes,
+          totalBytes = sizeBytes,
+        )
+    }
+    uiState.value.tasks.forEach { it.updateTrigger.value = System.currentTimeMillis() }
+    _uiState.update {
+      it.copy(
+        modelDownloadStatus = statuses,
+        modelImportingUpdateTrigger = System.currentTimeMillis(),
+      )
+    }
+  }
+
   fun syncDownloadLinks() {
     val store = com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
     store.attach(context)
-    val known = dataStoreRepository.readImportedModels().map { it.fileName }.toSet()
+    // Limpia registros antiguos de archivos recomendados que se hubieran guardado como importados.
+    val storedImported = dataStoreRepository.readImportedModels()
+    val cleanedImported =
+      storedImported.filterNot { isAllowlistModelFile(it.fileName) }
+    if (cleanedImported.size != storedImported.size) {
+      dataStoreRepository.saveImportedModels(importedModels = cleanedImported)
+    }
+    val known = cleanedImported.map { it.fileName }.toSet()
     // Los modelos oficiales (LiteRT) traen su ajuste fino en el allowlist: mismos tokens máximos,
     // topK/topP/temperatura, visión, audio y «pensamiento» que si se descargaran desde el catálogo
     // de la app. Los GGUF siguen con el ajuste genérico.
@@ -856,6 +915,11 @@ constructor(
           it.fileName !in known
       }
       .forEach { link ->
+        if (isAllowlistModelFile(link.fileName)) {
+          // El archivo ya es el del modelo recomendado: se marca instalado en lugar de duplicarlo.
+          markAllowlistFileInstalled(link.fileName, link.sizeBytes)
+          return@forEach
+        }
         val allowed = allowedByFile[link.fileName.lowercase()]
         val tuning = allowed?.defaultConfig
         // CPU primero: el acelerador por defecto es el primer elemento de la lista. Los modelos
@@ -951,6 +1015,13 @@ constructor(
 
   fun addImportedLlmModel(info: ImportedModel) {
     Log.d(TAG, "adding imported llm model: $info")
+
+    // Si el archivo es el de un modelo recomendado (p. ej. importado a mano), el allowlist ya lo
+    // representa y lee el archivo de `__imports`: no se crea un modelo importado duplicado.
+    if (isAllowlistModelFile(info.fileName)) {
+      markAllowlistFileInstalled(info.fileName, info.fileSize)
+      return
+    }
 
     // Create model.
     val model = createModelFromImportedModelInfo(info = info)
@@ -1537,6 +1608,11 @@ constructor(
     // Load imported models.
     // distinctBy: evita entradas repetidas si el mismo archivo se importó varias veces.
     for (importedModel in dataStoreRepository.readImportedModels().distinctBy { it.fileName }) {
+      // Los archivos de modelos recomendados los representa el allowlist; si quedó un registro
+      // antiguo de cuando se descargaron desde el catálogo, no se añade como extra duplicado.
+      if (isAllowlistModelFile(importedModel.fileName)) {
+        continue
+      }
       Log.d(TAG, "stored imported model: $importedModel")
 
       // Create model.
@@ -1839,10 +1915,15 @@ constructor(
     val modelRelativePath =
       listOf(model.normalizedName, model.version, model.downloadFileName)
         .joinToString(File.separator)
+    val catalogFileName = model.downloadFileName.substringAfterLast('/')
+    // Los modelos recomendados descargados desde el catálogo viven en `__imports/<archivo>`.
+    val inImportsDir =
+      catalogFileName.isNotEmpty() &&
+        isFileInExternalFilesDir(listOf(IMPORTS_DIR, catalogFileName).joinToString(File.separator))
     val downloadedFileExists =
       model.downloadFileName.isNotEmpty() &&
         ((model.localModelFilePathOverride.isEmpty() &&
-          isFileInExternalFilesDir(modelRelativePath)) ||
+          (isFileInExternalFilesDir(modelRelativePath) || inImportsDir)) ||
           (model.localModelFilePathOverride.isNotEmpty() &&
             File(model.localModelFilePathOverride).exists()))
 

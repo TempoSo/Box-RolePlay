@@ -294,9 +294,9 @@ fun RoleplayScreen(
                 settingsStore.setDefaultModel(it)
                 defaultModel = it
             },
-            onOpenSampler = { showSampler = true },
-            onOpenEnginePerf = { showEnginePerf = true },
-            onOpenTts = { showTts = true },
+            onOpenSampler = { showSettings = false; showSampler = true },
+            onOpenEnginePerf = { showSettings = false; showEnginePerf = true },
+            onOpenTts = { showSettings = false; showTts = true },
             onBackup = {
                 scope.launch {
                     runCatching {
@@ -319,15 +319,15 @@ fun RoleplayScreen(
     }
 
     if (showSampler) {
-        SamplerDialog(onDismiss = { showSampler = false })
+        SamplerScreen(onBack = { showSampler = false })
     }
 
     if (showEnginePerf) {
-        EnginePerfDialog(onDismiss = { showEnginePerf = false })
+        EnginePerfScreen(onBack = { showEnginePerf = false })
     }
 
     if (showTts) {
-        TtsSettingsDialog(onDismiss = { showTts = false })
+        TtsSettingsScreen(onBack = { showTts = false })
     }
 
     if (showPersonas) {

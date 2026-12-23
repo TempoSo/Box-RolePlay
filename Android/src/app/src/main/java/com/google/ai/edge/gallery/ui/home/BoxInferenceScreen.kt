@@ -48,11 +48,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.EnginePerfStore
+import com.google.ai.edge.gallery.data.isGguf
 import com.google.ai.edge.gallery.data.characters.MmprojFiles
 import com.google.ai.edge.gallery.ui.roleplay.PersonaManagerDialog
 import com.google.ai.edge.gallery.ui.roleplay.RoleplayViewModel
-
-private fun Model.isGguf() = downloadFileName.endsWith(".gguf", ignoreCase = true)
 
 /**
  * Configuración de inferencia: se elige aquí lo que usan todos los chats (modelo, visión y

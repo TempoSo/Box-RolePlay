@@ -71,6 +71,7 @@ import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.isLegacyTasks
+import com.google.ai.edge.gallery.data.isGguf
 import com.google.ai.edge.gallery.firebaseAnalytics
 import com.google.ai.edge.gallery.ui.common.ErrorDialog
 import com.google.ai.edge.gallery.ui.common.ModelPageAppBar
@@ -419,9 +420,24 @@ fun GalleryNavHost(
     }
 
     composable(route = ROUTE_SETTINGS) {
+      val settingsContext = LocalContext.current
+      val settingsState by modelManagerViewModel.uiState.collectAsState()
+      val settingsStore =
+        remember { com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(settingsContext) }
+      val settingsModels =
+        modelManagerViewModel.getTaskById(BuiltInTaskId.LLM_CHAT)?.models
+          ?.filter {
+            settingsState.modelDownloadStatus[it.name]?.status ==
+              com.google.ai.edge.gallery.data.ModelDownloadStatusType.SUCCEEDED
+          }
+          ?.distinctBy { it.name } ?: emptyList()
+      val activeModel =
+        settingsModels.firstOrNull { it.name == settingsStore.defaultModel() }
+          ?: settingsModels.firstOrNull()
       com.google.ai.edge.gallery.ui.home.BoxSettingsScreen(
         onBack = { navController.navigateUp() },
         onOpenInference = { navController.navigate(ROUTE_INFERENCE) },
+        activeModelIsGguf = activeModel?.isGguf() == true,
       )
     }
 
