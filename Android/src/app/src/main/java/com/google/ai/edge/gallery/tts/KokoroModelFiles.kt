@@ -118,4 +118,11 @@ object KokoroVoices {
 
   /** Voz por defecto: Dora (español) si el modelo es multilingüe; si no, la primera. */
   fun defaultSid(numSpeakers: Int): Int = if (numSpeakers >= MULTILANG_COUNT) 28 else 0
+
+  /** Código de idioma que espera espeak/sherpa: vacío para inglés y chino (van con lexicon). */
+  fun engineLangForCode(langCode: String?): String =
+    when (langCode) {
+      null, "", "en-us", "zh" -> ""
+      else -> langCode
+    }
 }

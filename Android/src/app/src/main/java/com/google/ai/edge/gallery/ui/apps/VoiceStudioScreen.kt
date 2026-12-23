@@ -88,6 +88,9 @@ import com.google.ai.edge.gallery.tts.VoiceRecorder
 import com.google.ai.edge.gallery.tts.VoiceScript
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.tts.WavWriter
+import com.google.ai.edge.gallery.tts.KokoroModelFiles
+import com.google.ai.edge.gallery.tts.KokoroVoiceMix
+import com.google.ai.edge.gallery.tts.KokoroVoices
 import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
 import com.google.ai.edge.gallery.tts.PocketPktv
 import com.google.ai.edge.gallery.tts.SupertonicVoiceStyle
@@ -645,6 +648,77 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             refresh()
             Toast.makeText(context, "Voz MediaPipe importada al modelo activo.", Toast.LENGTH_SHORT).show()
           }
+        }
+      }
+    }
+
+  val importKokoro =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      scope.launch {
+        val model = TtsModels.active(context)?.takeIf { it.type == TtsModelType.KOKORO && it.complete }
+        if (model == null) {
+          importStatus = "Activa un modelo Kokoro completo antes de importar una mezcla."
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          return@launch
+        }
+        val files = KokoroModelFiles.resolve(model.dir)
+        if (files == null) {
+          importStatus = "El modelo Kokoro está incompleto."
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          return@launch
+        }
+        val display =
+          runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+              ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+          }.getOrNull()
+        val json =
+          withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+          }
+        if (json == null) {
+          importStatus = "No se pudo leer el archivo."
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          return@launch
+        }
+        val available = KokoroVoices.available(KokoroModelFiles.estimatedVoices(model.dir))
+        val preparado =
+          withContext(Dispatchers.IO) {
+            runCatching {
+              val recipe = KokoroVoiceMix.parseJson(json, available)
+              val bytes = KokoroVoiceMix.mezclarDesdeArchivo(files.voices, recipe)
+              recipe to bytes
+            }
+          }
+        val par = preparado.getOrNull()
+        if (par == null) {
+          importStatus = preparado.exceptionOrNull()?.message ?: "No se pudo leer el JSON de mezcla Kokoro."
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          return@launch
+        }
+        val (recipe, bytes) = par
+        val name =
+          importName.trim().ifBlank {
+            recipe.name.ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Mezcla Kokoro") }
+          }
+        val notes = importNotes.trim().ifBlank { "Mezcla Kokoro: ${recipe.summary()}" }
+        val saved =
+          withContext(Dispatchers.IO) {
+            store.addKokoroMix(bytes, recipe.langCode, name, parseTags(importTags), notes)
+          }
+        if (saved == null) {
+          importStatus = store.lastNotes.joinToString(" ").ifBlank { "No se pudo guardar la mezcla Kokoro." }
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+        } else {
+          TtsManager.release()
+          if (importUseDefault) setDefault(saved.ref)
+          importName = ""
+          importTags = ""
+          importNotes = ""
+          importStatus = "Mezcla Kokoro guardada: ${saved.name} · ${recipe.summary()}"
+          refresh()
+          Toast.makeText(context, "Mezcla Kokoro importada a la biblioteca.", Toast.LENGTH_SHORT).show()
         }
       }
     }
@@ -1236,6 +1310,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                             val sample =
                               when (voice.engine) {
                                 Voice.ENGINE_SUPERTONIC -> SupertonicVoices.sample(defaultVoiceStore.supertonicLang())
+                                Voice.ENGINE_KOKORO -> KokoroVoices.sample(TtsVoiceRef.kokoroFileLang(voice.ref).orEmpty())
                                 else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
                               }
                             TtsManager.speakAs(context, sample, voiceRef)
@@ -1346,6 +1421,22 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               modifier = Modifier.fillMaxWidth(),
             ) { Text("Elegir JSON o voice.bin de Supertonic") }
             HorizontalDivider()
+            val activeKokoro = TtsModels.active(context)
+            Text("Kokoro · mezcla de voces (NO clona)", style = MaterialTheme.typography.titleSmall)
+            Text(
+              if (activeKokoro?.type == TtsModelType.KOKORO && activeKokoro.complete)
+                "Kokoro no clona un WAV: crea una voz nueva mezclando los vectores de estilo de voces ya existentes del modelo activo (por ejemplo 70 % Dora + 30 % Alex). Formato JSON: {\"voices\": {\"ef_dora\": 0.7, \"em_alex\": 0.3}}; las voces deben ser del mismo idioma."
+              else
+                "Kokoro no clona voces: mezcla voces ya existentes del modelo. Activa primero un modelo Kokoro completo para importar un JSON de mezcla.",
+              style = MaterialTheme.typography.bodySmall,
+              color = if (activeKokoro?.type == TtsModelType.KOKORO) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            )
+            OutlinedButton(
+              onClick = { importKokoro.launch(arrayOf("*/*")) },
+              enabled = activeKokoro?.type == TtsModelType.KOKORO && activeKokoro.complete,
+              modifier = Modifier.fillMaxWidth(),
+            ) { Text("Elegir JSON de mezcla Kokoro") }
+            HorizontalDivider()
             val activeMedia = TtsModels.active(context)
             Text("Pocket MediaPipe · voz lateral PKTV", style = MaterialTheme.typography.titleSmall)
             Text(
@@ -1414,6 +1505,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           onClick = {
             val ref = if (voice.isWav()) store.pathOf(voice.id) else voice.ref
             store.delete(voice.id)
+            if (voice.engine == Voice.ENGINE_KOKORO) TtsManager.release()
             if (defaultPath == ref) setDefault(null)
             if (playing == "voice:${voice.id}") {
               player.stop()

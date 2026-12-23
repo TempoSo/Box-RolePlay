@@ -42,6 +42,19 @@
 
 ## 📝 Registro
 
+### 2026-12-22 — Kokoro: importación de mezclas de voces existentes (no clona WAV)
+
+- **Rama**: `desarrollo`.
+- **Contexto**: el usuario preguntó si se podían añadir/clonar voces en Kokoro y pidió añadir la importación dejando claro que Kokoro no clona sino que mezcla voces ya existentes.
+- **Qué**:
+  - **Mezcla pura** (`KokoroVoiceMix.kt`): nuevo formato JSON de mezcla `{"name":"Dora suave","voices":{"ef_dora":0.7,"em_alex":0.3}}` (también acepta `sid` numérico). Valida que las voces existan en el modelo activo, que los pesos sean positivos y que todas sean del mismo idioma; normaliza los pesos y calcula el vector de estilo de 522.240 B (510×256 float32) a partir del `voices.bin` base. Nunca usa un WAV de referencia ni un encoder de clonación.
+  - **Biblioteca y motor** (`VoiceLibrary.kt`, `VoiceStore.kt`, `TtsVoiceRef.kt`, `KokoroCustomVoices.kt`, `TtsManager.kt`): nueva referencia `kokoro_file:<lang>|<ruta>`, motor `Voice.ENGINE_KOKORO` («Kokoro (mezcla de voces existentes)»), guardado en `files/tts/voices/kokoro/<id>.bin`. `KokoroCustomVoices.ensureMerged` construye un `voices.bin` derivado (voces oficiales del modelo + mezclas propias al final, con firma para no reescribir si no cambia) sin tocar el `voices.bin` original; `TtsManager` lo usa para el motor Kokoro y resuelve el `sid` de la mezcla.
+  - **UI** (`VoiceStudioScreen.kt`, `TtsSettingsDialog.kt`, `TtsAppScreen.kt`): nueva sección «Kokoro · mezcla de voces (NO clona)» en Voice Studio > Importar con botón para elegir el JSON, explicación del formato y nota explícita de que no clona voces; las mezclas se listan como «Mezclas propias (no clonan; mezclan voces Kokoro)» en ajustes y voz de personaje, se pueden probar/escoger/predeterminar y se muestran en «Texto a voz»; al borrarlas se elimina el vector y se invalida el motor.
+  - **Pruebas** (`KokoroVoiceMixTest.kt`): parseo/normalización, rechazo de voces desconocidas/otro idioma/pesos inválidos, mezcla lineal, lectura por `sid`, referencia `kokoro_file` y concatenación base+mezclas.
+- **Archivos**: `Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/KokoroVoiceMix.kt` (nuevo), `.../tts/KokoroCustomVoices.kt` (nuevo), `.../tts/VoiceLibrary.kt`, `.../tts/VoiceStore.kt`, `.../tts/TtsVoiceRef.kt`, `.../tts/KokoroModelFiles.kt`, `.../tts/SherpaKokoroEngine.kt`, `.../tts/TtsManager.kt`, `.../ui/apps/VoiceStudioScreen.kt`, `.../ui/roleplay/TtsSettingsDialog.kt`, `.../ui/apps/TtsAppScreen.kt`, `Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/KokoroVoiceMixTest.kt` (nuevo), `analisis/CAMBIOS.md`.
+- **Por qué**: permitir voces Kokoro personalizadas sin prometer clonación inexistente: se combinan voces oficiales del modelo para obtener timbres nuevos y se importan/protegen como cualquier otra voz de la biblioteca.
+- **Verificación**: `:app:testDebugUnitTest` en verde (**82 suites, 565 pruebas, 0 fallos**) y APK release arm64 compilado e instalado en el Motorola. Pendiente probar en Xiaomi la importación de una mezcla y escucharla.
+
 ### 2026-12-22 — Llamada: al reanudar tras una pausa ya no espera otra frase; reproduce cada frase en cuanto está lista
 
 - **Rama**: `desarrollo`.

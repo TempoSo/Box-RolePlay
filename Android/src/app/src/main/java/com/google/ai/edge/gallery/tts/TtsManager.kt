@@ -238,6 +238,21 @@ object TtsManager {
           toast(app, "El modelo Kokoro está incompleto.")
           return null
         }
+        // Voz Kokoro propia (mezcla de voces existentes): kokoro_file:<lang>|<ruta>.
+        val custom =
+          candidates.firstOrNull {
+            TtsVoiceRef.isKokoroFile(it) &&
+              TtsVoiceRef.kokoroFilePath(it)?.let(::File)?.isFile == true
+          }
+        if (custom != null) {
+          return Inputs(
+            TtsModelType.KOKORO,
+            custom,
+            null,
+            files,
+            lang = TtsVoiceRef.kokoroFileLang(custom).orEmpty(),
+          )
+        }
         val ref =
           candidates.firstOrNull { TtsVoiceRef.isKokoro(it) }
             ?: settings.kokoroDefaultSid().takeIf { it >= 0 }?.let { TtsVoiceRef.kokoro(it) }
@@ -508,12 +523,42 @@ object TtsManager {
   ): Ready {
     return if (inputs.type == TtsModelType.KOKORO) {
       val kf = inputs.kokoroFiles!!
-      val estVoices = KokoroModelFiles.estimatedVoices(kf.voices.parentFile!!)
-      val sid = TtsVoiceRef.kokoroSid(inputs.voiceRef) ?: KokoroVoices.defaultSid(estVoices)
-      val lang = SherpaKokoroEngine.langFor(KokoroVoices.byIndex(sid))
+      val baseVoices = kf.voices
+      val baseCount = KokoroModelFiles.estimatedVoices(baseVoices.parentFile!!)
+      // Si hay mezclas Kokoro propias en la biblioteca, el motor usa un voices.bin derivado:
+      // voces oficiales del modelo + vectores mezclados al final. El original no se toca.
+      val merged =
+        runCatching {
+          KokoroCustomVoices.ensureMerged(
+            app,
+            TtsModels.activeId(app),
+            baseVoices,
+          )
+        }.getOrNull()
+      val voicesFile = merged?.file ?: baseVoices
+      val customFile = TtsVoiceRef.kokoroFilePath(inputs.voiceRef)?.let(::File)
+      val customIndex =
+        if (customFile != null) {
+          merged?.customFiles?.indexOfFirst { it.absolutePath == customFile.absolutePath } ?: -1
+        } else -1
+      val customLang = TtsVoiceRef.kokoroFileLang(inputs.voiceRef)
+      val useCustom = customIndex >= 0 && customLang != null
+      val sid =
+        if (useCustom) baseCount + customIndex
+        else TtsVoiceRef.kokoroSid(inputs.voiceRef) ?: KokoroVoices.defaultSid(baseCount)
+      val langCode =
+        if (useCustom) customLang!!
+        else KokoroVoices.byIndex(sid)?.langCode.orEmpty()
+      val lang = KokoroVoices.engineLangForCode(langCode)
+      val chinese = langCode == "zh"
+      if (useCustom && customFile != null && !customFile.isFile) {
+        Log.w(TAG, "Mezcla Kokoro no encontrada: ${customFile.absolutePath}; se usa la voz por defecto")
+      }
       // El diccionario IPA va en assets; se lee una sola vez, antes de generar el primer trozo.
       if (lang == "es") KokoroPhonemizer.initialize(app)
-      val key = "kokoro|${kf.model.absolutePath}|$lang|${KokoroVoices.byIndex(sid)?.langCode == "zh"}|t$engineThreads"
+      val key =
+        "kokoro|${kf.model.absolutePath}|${voicesFile.absolutePath}|${voicesFile.length()}|" +
+          "${voicesFile.lastModified()}|$lang|$chinese|t$engineThreads"
       val existing = kokoroEngine
       val eng: SherpaKokoroEngine =
         if (existing != null && engineKey == key) existing
@@ -522,7 +567,8 @@ object TtsManager {
           mediaPipeEngine?.release(); mediaPipeEngine = null
           supertonicEngine?.release(); supertonicEngine = null
           existing?.release()
-          SherpaKokoroEngine(kf, engineThreads, lang, KokoroVoices.byIndex(sid)?.langCode == "zh").also {
+          val engineFiles = if (voicesFile == baseVoices) kf else kf.copy(voices = voicesFile)
+          SherpaKokoroEngine(engineFiles, engineThreads, lang, chinese).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Kokoro cargado en ${System.currentTimeMillis() - t0} ms")
@@ -530,6 +576,9 @@ object TtsManager {
             engineKey = key
           }
         }
+      if (useCustom) {
+        Log.i(TAG, "Kokoro: usando mezcla personalizada (sid=$sid, lang=$langCode)")
+      }
       Ready(eng.sampleRate) { chunk, _, cb -> eng.generate(chunk, sid, speed, cb) }
     } else if (inputs.type == TtsModelType.MEDIAPIPE) {
       val model = inputs.mediaPipeModel!!

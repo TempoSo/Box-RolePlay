@@ -219,7 +219,7 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     when (active?.type) {
                         TtsModelType.POCKET -> "Pocket TTS: clona una muestra de voz; usa pasos y voz propia."
                         TtsModelType.MEDIAPIPE -> "Pocket MediaPipe: voces integradas y laterales PKTV; voces completas y sin pasos."
-                        TtsModelType.KOKORO -> "Kokoro: voces incluidas; sin pasos ni clonación de voz."
+                        TtsModelType.KOKORO -> "Kokoro: 54 voces incluidas; sin pasos. No clona voces: admite mezclas de voces existentes."
                         TtsModelType.SUPERTONIC -> "Supertonic: voces incluidas, 31 idiomas y estilos propios importables (JSON/voice.bin)."
                         else -> "Instala un modelo para ver sus funciones."
                     },
@@ -232,19 +232,48 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                 if (isKokoro && active != null) {
                     val numVoices = KokoroModelFiles.estimatedVoices(active.dir)
                     val all = KokoroVoices.available(numVoices)
-                    val shownSid = if (kokoroSid >= 0) kokoroSid else KokoroVoices.defaultSid(numVoices)
+                    val currentDefault = store.defaultVoicePath()
+                    val customSelected = currentDefault?.takeIf { TtsVoiceRef.isKokoroFile(it) }
+                    val shownSid =
+                        if (customSelected != null) -1
+                        else if (kokoroSid >= 0) kokoroSid
+                        else KokoroVoices.defaultSid(numVoices)
                     Text("Voz", style = MaterialTheme.typography.titleSmall)
                     KokoroVoiceList(
                         voices = all,
                         selectedSid = shownSid,
                         filter = voiceFilter,
                         onFilter = { voiceFilter = it },
-                        onSelect = { store.setKokoroDefaultSid(it); kokoroSid = it },
+                        onSelect = {
+                            store.setKokoroDefaultSid(it)
+                            kokoroSid = it
+                            if (TtsVoiceRef.isKokoroFile(store.defaultVoicePath())) {
+                                store.setDefaultVoicePath(null)
+                            }
+                            refresh++
+                        },
                         onPreview = { v ->
                             TtsManager.currentCharacterId = ""
                             TtsManager.speakAs(context, "\"" + KokoroVoices.sample(v.langCode) + "\"", TtsVoiceRef.kokoro(v.sid))
                         },
                     )
+                    val importedKokoro = voices.filter { it.engine == Voice.ENGINE_KOKORO }
+                    if (importedKokoro.isNotEmpty()) {
+                        Text("Mezclas propias (no clonan; mezclan voces Kokoro)", style = MaterialTheme.typography.titleSmall)
+                        VoiceOptionList(
+                            options = importedKokoro.map { it.ref to (it.name + " · Kokoro (mezcla)") },
+                            selected = customSelected,
+                            onSelect = { ref ->
+                                store.setDefaultVoicePath(ref)
+                                refresh++
+                            },
+                            onPreview = { ref ->
+                                TtsManager.currentCharacterId = ""
+                                val lang = TtsVoiceRef.kokoroFileLang(ref).orEmpty()
+                                TtsManager.speakAs(context, KokoroVoices.sample(lang), ref)
+                            },
+                        )
+                    }
                 } else if (isSupertonic && active != null) {
                     Text("Voz", style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -725,6 +754,8 @@ fun CharacterVoiceRow(characterId: String) {
         if (activeModel?.type == TtsModelType.KOKORO) {
             var filter by remember { mutableStateOf("") }
             val voices = KokoroVoices.available(KokoroModelFiles.estimatedVoices(activeModel.dir))
+            val importedKokoro = remember(refresh) { VoiceStore(context).all().filter { it.engine == Voice.ENGINE_KOKORO } }
+            val customSelected = current?.takeIf { TtsVoiceRef.isKokoroFile(it) }
             AlertDialog(
                 onDismissRequest = { showVoices = false; refresh++ },
                 title = { Text("Voz del personaje") },
@@ -732,7 +763,7 @@ fun CharacterVoiceRow(characterId: String) {
                     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         KokoroVoiceList(
                             voices = voices,
-                            selectedSid = TtsVoiceRef.kokoroSid(current),
+                            selectedSid = if (customSelected != null) -1 else TtsVoiceRef.kokoroSid(current),
                             filter = filter,
                             onFilter = { filter = it },
                             onSelect = { store.setCharacterVoicePath(characterId, TtsVoiceRef.kokoro(it)); refresh++ },
@@ -741,6 +772,19 @@ fun CharacterVoiceRow(characterId: String) {
                                 TtsManager.speakAs(context, "\"" + KokoroVoices.sample(v.langCode) + "\"", TtsVoiceRef.kokoro(v.sid))
                             },
                         )
+                        if (importedKokoro.isNotEmpty()) {
+                            Text("Mezclas propias (no clonan; mezclan voces Kokoro)", style = MaterialTheme.typography.titleSmall)
+                            VoiceOptionList(
+                                options = importedKokoro.map { it.ref to (it.name + " · Kokoro (mezcla)") },
+                                selected = customSelected,
+                                onSelect = { ref -> store.setCharacterVoicePath(characterId, ref); refresh++ },
+                                onPreview = { ref ->
+                                    TtsManager.currentCharacterId = ""
+                                    val lang = TtsVoiceRef.kokoroFileLang(ref).orEmpty()
+                                    TtsManager.speakAs(context, KokoroVoices.sample(lang), ref)
+                                },
+                            )
+                        }
                     }
                 },
                 confirmButton = { TextButton(onClick = { showVoices = false; refresh++ }) { Text("Listo") } },
@@ -832,6 +876,7 @@ fun CharacterVoiceRow(characterId: String) {
             return@Column
         }
         val kokoroSid = TtsVoiceRef.kokoroSid(current)
+        val kokoroFile = TtsVoiceRef.kokoroFilePath(current)
         val supertonicSid = TtsVoiceRef.supertonicSid(current)
         val supertonicFile = TtsVoiceRef.supertonicFilePath(current)
         val mediaPipeId = TtsVoiceRef.mediapipeId(current)
@@ -844,6 +889,9 @@ fun CharacterVoiceRow(characterId: String) {
                 supertonicSid != null -> "Voz propia: Supertonic #$supertonicSid" +
                     (TtsVoiceRef.supertonicLang(current)?.let { " · $it" } ?: "")
                 mediaPipeId != null -> "Voz propia: Pocket MediaPipe · $mediaPipeId"
+                kokoroFile != null ->
+                    "Voz propia: Kokoro (mezcla) · " +
+                        (VoiceStore(context).all().firstOrNull { it.ref == current }?.name ?: File(kokoroFile).name)
                 kokoroSid != null -> "Voz propia: " + (KokoroVoices.byIndex(kokoroSid)?.let { "${it.displayName} (${it.subtitle})" } ?: "Kokoro #$kokoroSid")
                 current != null -> "Voz propia: " + (VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == current }?.name ?: File(current).name)
                 else -> "Usa la voz predeterminada de Roleplay."

@@ -21,6 +21,7 @@ import java.util.UUID
 class VoiceStore(private val context: Context) {
     private val dir = TtsFiles.voicesDir(context)
     private val supertonicDir = File(dir, "supertonic").apply { mkdirs() }
+    private val kokoroDir = File(dir, "kokoro").apply { mkdirs() }
     private val file = File(dir.parentFile, "voices.json")
 
     /** Avisos de la última limpieza/importación (ruido, saturación, duración…). */
@@ -30,8 +31,9 @@ class VoiceStore(private val context: Context) {
     fun pathOf(id: String): String = File(dir, "$id.wav").absolutePath
 
     fun supertonicPathOf(id: String): String = File(supertonicDir, "$id.bin").absolutePath
+    fun kokoroPathOf(id: String): String = File(kokoroDir, "$id.bin").absolutePath
 
-    /** Archivo real de la voz (WAV, estilo Supertonic o lateral MediaPipe), o null si no existe. */
+    /** Archivo real de la voz (WAV, estilo Supertonic, lateral MediaPipe o mezcla Kokoro), o null. */
     fun fileFor(v: Voice): File? =
         when (v.engine) {
             Voice.ENGINE_SUPERTONIC ->
@@ -43,6 +45,8 @@ class VoiceStore(private val context: Context) {
                     .map { File(MediaPipePocketModelFiles.voicesDir(it.dir), "$id.bin") }
                     .firstOrNull { it.isFile }
             }
+            Voice.ENGINE_KOKORO ->
+                TtsVoiceRef.kokoroFilePath(v.ref)?.let(::File)?.takeIf { it.isFile }
             else -> File(pathOf(v.id)).takeIf { it.isFile }
         }
 
@@ -184,6 +188,43 @@ class VoiceStore(private val context: Context) {
         return voice
     }
 
+    /**
+     * Guarda una mezcla de voces Kokoro ya calculada (vector de 522.240 B, 510×256 float32) en la
+     * biblioteca. No clona: el vector sale de combinar voces oficiales del modelo activo.
+     */
+    @Synchronized
+    fun addKokoroMix(
+        bytes: ByteArray,
+        langCode: String,
+        name: String,
+        tags: Collection<String>,
+        notes: String = "",
+    ): Voice? {
+        lastNotes = emptyList()
+        if (bytes.size != KokoroVoiceMix.VOICE_BYTES) {
+            lastNotes = listOf("La mezcla Kokoro no tiene el tamaño esperado (${KokoroVoiceMix.VOICE_BYTES} bytes).")
+            return null
+        }
+        val current = all()
+        val id = UUID.randomUUID().toString()
+        val dest = File(kokoroDir, "$id.bin")
+        dest.writeBytes(bytes)
+        val voice =
+            Voice(
+                id = id,
+                name = VoiceLibrary.uniqueName(current, name),
+                tags = VoiceLibrary.cleanTags(tags),
+                createdAt = System.currentTimeMillis(),
+                durationMs = 0L,
+                score = 0,
+                notes = notes.trim(),
+                engine = Voice.ENGINE_KOKORO,
+                ref = TtsVoiceRef.kokoroFile(dest.absolutePath, langCode),
+            )
+        file.writeText(VoiceLibrary.encode(current + voice))
+        return voice
+    }
+
     /** Cambia nombre, etiquetas o notas de una voz ya guardada. */
     @Synchronized
     fun update(id: String, name: String, tags: Collection<String>, notes: String) {
@@ -212,6 +253,8 @@ class VoiceStore(private val context: Context) {
                             .filter { it.type == TtsModelType.MEDIAPIPE }
                             .forEach { File(MediaPipePocketModelFiles.voicesDir(it.dir), "$vId.bin").delete() }
                     }
+                Voice.ENGINE_KOKORO ->
+                    TtsVoiceRef.kokoroFilePath(voice.ref)?.let(::File)?.delete()
                 else -> {
                     File(pathOf(id)).delete()
                     File(dir, "$id.src").delete()

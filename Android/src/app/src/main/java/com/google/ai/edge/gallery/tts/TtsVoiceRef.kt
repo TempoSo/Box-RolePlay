@@ -9,6 +9,7 @@ import java.io.File
  */
 object TtsVoiceRef {
   private const val KOKORO = "kokoro:"
+  private const val KOKORO_FILE = "kokoro_file:"
   private const val SUPERTONIC = "supertonic:"
   private const val SUPERTONIC_FILE = "supertonic_file:"
   private const val MEDIAPIPE = "mediapipe:"
@@ -19,6 +20,29 @@ object TtsVoiceRef {
     ref?.takeIf { it.startsWith(KOKORO) }?.removePrefix(KOKORO)?.toIntOrNull()?.takeIf { it >= 0 }
 
   fun isKokoro(ref: String?): Boolean = kokoroSid(ref) != null
+
+  /** Voz Kokoro personalizada (mezcla de voces existentes): `kokoro_file:<lang>|<ruta>`. */
+  fun kokoroFile(path: String, langCode: String): String =
+    "$KOKORO_FILE${langCode.trim().lowercase()}|${path.trim()}"
+
+  fun kokoroFilePath(ref: String?): String? =
+    ref
+      ?.takeIf { it.startsWith(KOKORO_FILE) }
+      ?.removePrefix(KOKORO_FILE)
+      ?.substringAfter('|', "")
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+
+  fun kokoroFileLang(ref: String?): String? =
+    ref
+      ?.takeIf { it.startsWith(KOKORO_FILE) }
+      ?.removePrefix(KOKORO_FILE)
+      ?.substringBefore('|')
+      ?.trim()
+      ?.lowercase()
+      ?.takeIf { it.isNotEmpty() }
+
+  fun isKokoroFile(ref: String?): Boolean = kokoroFilePath(ref) != null
 
   fun supertonic(sid: Int, lang: String = ""): String =
     "$SUPERTONIC$sid" + if (lang.isBlank()) "" else "@${lang.lowercase()}"
@@ -60,6 +84,8 @@ object TtsVoiceRef {
   fun typeOf(ref: String?): TtsModelType? =
     when {
       isKokoro(ref) -> TtsModelType.KOKORO
+      isKokoroFile(ref) ->
+        kokoroFilePath(ref)?.let(::File)?.takeIf { it.exists() }?.let { TtsModelType.KOKORO }
       isSupertonic(ref) -> TtsModelType.SUPERTONIC
       isSupertonicFile(ref) ->
         supertonicFilePath(ref)?.let(::File)?.takeIf { it.exists() }?.let { TtsModelType.SUPERTONIC }

@@ -35,11 +35,7 @@ class SherpaKokoroEngine(
         .getOrDefault(false)
 
     /** Idioma de la voz; "" para inglés (EE. UU.) y chino, que van con los lexicon del modelo. */
-    fun langFor(voice: KokoroVoice?): String =
-      when (voice?.langCode) {
-        null, "en-us", "zh" -> ""
-        else -> voice.langCode
-      }
+    fun langFor(voice: KokoroVoice?): String = KokoroVoices.engineLangForCode(voice?.langCode)
   }
 
   private fun cls(name: String): Class<*> = Class.forName(pkg + name)

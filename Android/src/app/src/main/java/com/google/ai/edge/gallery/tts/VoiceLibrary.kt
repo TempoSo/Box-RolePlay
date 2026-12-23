@@ -23,21 +23,23 @@ data class Voice(
     val score: Int = 0,
     /** Observaciones del usuario sobre esta voz. */
     val notes: String = "",
-    /** Motor de la voz: "pocket" (WAV clonable), "supertonic" (estilo) o "mediapipe" (lateral PKTV). */
+    /** Motor de la voz: "pocket" (WAV clonable), "supertonic" (estilo), "mediapipe" (PKTV) o "kokoro" (mezcla). */
     val engine: String = ENGINE_POCKET,
-    /** Referencia de voz para motores sin WAV (`supertonic_file:…` o `mediapipe:<id>`). */
+    /** Referencia de voz para motores sin WAV (`supertonic_file:…`, `mediapipe:<id>` o `kokoro_file:…`). */
     val ref: String = "",
 ) {
     companion object {
         const val ENGINE_POCKET = "pocket"
         const val ENGINE_SUPERTONIC = "supertonic"
         const val ENGINE_MEDIAPIPE = "mediapipe"
+        const val ENGINE_KOKORO = "kokoro"
     }
 
     fun engineLabel(): String =
         when (engine) {
             ENGINE_SUPERTONIC -> "Supertonic"
             ENGINE_MEDIAPIPE -> "Pocket MediaPipe"
+            ENGINE_KOKORO -> "Kokoro (mezcla de voces existentes)"
             else -> "Pocket Sherpa"
         }
 

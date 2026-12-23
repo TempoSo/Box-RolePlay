@@ -133,9 +133,16 @@ fun TtsAppScreen(onBack: () -> Unit) {
                                         else voiceStore.all().firstOrNull { voiceStore.pathOf(it.id) == path }?.name ?: File(path).name
                                     }
                                     TtsModelType.KOKORO -> {
-                                        val sid = store.kokoroDefaultSid()
-                                        if (sid < 0) "Automática"
-                                        else KokoroVoices.byIndex(sid)?.displayName?.let { "$it" } ?: "Voz $sid"
+                                        val def = store.defaultVoicePath()
+                                        val custom =
+                                            if (TtsVoiceRef.isKokoroFile(def))
+                                                voiceStore.all().firstOrNull { it.ref == def }?.name ?: "Mezcla Kokoro"
+                                            else null
+                                        custom ?: run {
+                                            val sid = store.kokoroDefaultSid()
+                                            if (sid < 0) "Automática"
+                                            else KokoroVoices.byIndex(sid)?.displayName?.let { "$it" } ?: "Voz $sid"
+                                        }
                                     }
                                     TtsModelType.SUPERTONIC -> {
                                         val lang = store.supertonicLang()
