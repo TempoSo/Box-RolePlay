@@ -7,10 +7,17 @@ import org.junit.Test
 
 class StorePagerTest {
   @Test fun ventanaAlrededorDeLaActual() {
-    assertEquals(listOf(1, 2, 3, 4, null, 141), StorePager.items(1, 141, true))
+    // Con más de 7 páginas la ventana es siempre de 7 elementos para que la barra no se mueva.
+    assertEquals(listOf(1, 2, 3, 4, 5, null, 141), StorePager.items(1, 141, true))
     assertEquals(listOf(1, null, 6, 7, 8, null, 141), StorePager.items(7, 141, true))
-    assertEquals(listOf(1, null, 138, 139, 140, 141), StorePager.items(140, 141, true))
+    assertEquals(listOf(1, null, 137, 138, 139, 140, 141), StorePager.items(140, 141, true))
     assertEquals(listOf(1, 2, 3, 4, 5), StorePager.items(3, 5, true))
+    for (p in 1..500) {
+      val items = StorePager.items(p, 500, true)
+      assertEquals(7, items.size)
+      assertEquals(1, items.first())
+      assertEquals(500, items.last())
+    }
   }
 
   @Test fun sinTotalMuestraHastaLaSiguiente() {

@@ -230,6 +230,10 @@ class ChatRepository @Inject constructor(
 
     fun getAllConversations(): Flow<List<Conversation>> = conversationDao.getAllConversations()
 
+    /** Personajes (con su avatar) para pintar las carátulas del historial. */
+    fun observeCharacters(): Flow<List<com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter>> =
+        characterDao.getAll()
+
     suspend fun getAllConversationsSync(): List<Conversation> = conversationDao.getAllConversationsSync()
 
     fun getConversationsByTask(taskType: String): Flow<List<Conversation>> =

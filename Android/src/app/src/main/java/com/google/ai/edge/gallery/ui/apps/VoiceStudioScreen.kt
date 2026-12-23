@@ -346,6 +346,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var importUseDefault by remember { mutableStateOf(true) }
   var importStatus by remember { mutableStateOf("") }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
+  val activeTtsModel = TtsModels.active(context)
+  val activeTtsType = activeTtsModel?.type
+  val activeTtsReady = activeTtsModel?.complete == true
   val takes = remember { mutableStateListOf<Take>() }
   val undo = remember { mutableStateListOf<StudioSample>() }
   val stopFlag = remember { AtomicBoolean(false) }
@@ -579,6 +582,12 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
       if (uri == null) return@rememberLauncherForActivityResult
       scope.launch {
+        val model = TtsModels.active(context)?.takeIf { it.type == TtsModelType.SUPERTONIC && it.complete }
+        if (model == null) {
+          importStatus = "Activa un modelo Supertonic 3 completo antes de importar un estilo."
+          Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
+          return@launch
+        }
         val display =
           runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -1273,6 +1282,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             }
             shown.forEach { voice ->
               val voiceRef = if (voice.isWav()) store.pathOf(voice.id) else voice.ref
+              val requiredEngine = VoiceLibrary.modelType(voice)
+              val compatible = VoiceLibrary.compatibleWith(voice, activeTtsType, activeTtsReady)
               Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1290,6 +1301,14 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   )
                   if (voice.notes.isNotBlank()) {
                     Text(voice.notes, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                  }
+                  if (!compatible && !voice.isWav()) {
+                    Text(
+                      "Bloqueada: esta voz es de ${requiredEngine?.label ?: "otro motor"} y el modelo activo es " +
+                        "${activeTtsType?.label ?: "ninguno"}. Activa ${requiredEngine?.label ?: "su motor"} para probarla o predeterminarla.",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.error,
+                    )
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -1317,6 +1336,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                           }
                         }
                       },
+                      enabled = voice.isWav() || compatible,
                       modifier = Modifier.weight(1f),
                       contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     ) {
@@ -1349,6 +1369,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     } else {
                       OutlinedButton(
                         onClick = { setDefault(voiceRef) },
+                        enabled = compatible,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                       ) {
@@ -1411,13 +1432,19 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             }
             HorizontalDivider()
             Text("Supertonic 3 · estilo propio", style = MaterialTheme.typography.titleSmall)
+            val activeSuper = activeTtsModel
+            val superListo = activeSuper?.type == TtsModelType.SUPERTONIC && activeSuper.complete
             Text(
-              "Acepta un JSON de estilo de Supertonic 3 (style_ttl + style_dp) o un voice.bin de una sola voz. El JSON se convierte en el móvil a voice.bin (51.760 bytes) y se guarda en files/tts/voices/supertonic/; no duplica los ONNX. Para probarlo o asignarlo, activa un modelo Supertonic.",
+              if (superListo)
+                "Acepta un JSON de estilo de Supertonic 3 (style_ttl + style_dp) o un voice.bin de una sola voz. El JSON se convierte en el móvil a voice.bin (51.760 bytes) y se guarda en files/tts/voices/supertonic/; no duplica los ONNX. Para probarlo o asignarlo, activa un modelo Supertonic."
+              else
+                "Activa primero un modelo Supertonic 3 completo para importar un estilo propio. Así no se mezclan voces de otros motores (Kokoro, Pocket MediaPipe o Pocket Sherpa).",
               style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              color = if (superListo) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
             OutlinedButton(
               onClick = { importSupertonic.launch(arrayOf("*/*")) },
+              enabled = superListo,
               modifier = Modifier.fillMaxWidth(),
             ) { Text("Elegir JSON o voice.bin de Supertonic") }
             HorizontalDivider()

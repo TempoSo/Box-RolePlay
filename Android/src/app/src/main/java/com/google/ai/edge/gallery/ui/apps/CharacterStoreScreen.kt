@@ -304,19 +304,27 @@ private fun PageBar(
 ) {
   val items = StorePager.items(page, totalPages, hasMore)
   val canNext = if (totalPages != null) page < totalPages else hasMore
-  FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
+  // Fila fija y centrada: siete huecos compactos + flechas caben siempre en pantallas estrechas,
+  // así la barra no se parte en dos líneas ni se desplaza al cambiar de página.
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
     modifier = Modifier.fillMaxWidth(),
   ) {
-    IconButton(onClick = { onGo(page - 1) }, enabled = page > 1) { Icon(Icons.Rounded.ChevronLeft, "Anterior") }
+    IconButton(
+      onClick = { onGo(page - 1) },
+      enabled = page > 1,
+      modifier = Modifier.size(36.dp),
+    ) { Icon(Icons.Rounded.ChevronLeft, "Anterior") }
     items.forEach { p ->
       if (p == null) {
-        Text("…", Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.size(width = 18.dp, height = 34.dp), contentAlignment = Alignment.Center) {
+          Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+        }
       } else {
         val sel = p == page
         Box(
-          Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
+          Modifier.size(34.dp).clip(RoundedCornerShape(12.dp))
             .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             // Tocar la página actual abre el editor; las demás van directas.
             .clickable { if (sel) onEdit() else onGo(p) },
@@ -324,13 +332,18 @@ private fun PageBar(
         ) {
           Text(
             "$p",
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
             color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
     }
-    IconButton(onClick = { onGo(page + 1) }, enabled = canNext) { Icon(Icons.Rounded.ChevronRight, "Siguiente") }
+    IconButton(
+      onClick = { onGo(page + 1) },
+      enabled = canNext,
+      modifier = Modifier.size(36.dp),
+    ) { Icon(Icons.Rounded.ChevronRight, "Siguiente") }
   }
 }
 

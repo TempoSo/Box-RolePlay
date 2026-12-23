@@ -1,6 +1,8 @@
 package com.google.ai.edge.gallery.tts
 
 import java.io.File
+import java.text.Normalizer
+import java.util.Locale
 
 /** Voz de Pocket MediaPipe: las integradas del `.litertlm` o una lateral en `voices/<id>.bin`. */
 data class MediaPipeVoice(
@@ -32,6 +34,9 @@ object MediaPipePocketModelFiles {
   const val MODEL_FILE = "pocket_tts_es_int8.litertlm"
   const val VOICES_DIR = "voices"
   const val DEFAULT_VOICE = "lola"
+
+  /** Nombres visibles de las voces laterales: `<id>\t<nombre legible>` por línea. No lo lee el motor. */
+  private const val NAMES_FILE = "names.txt"
 
   private data class BuiltIn(val id: String, val language: String, val locale: String, val label: String = "")
 
@@ -123,17 +128,63 @@ object MediaPipePocketModelFiles {
   fun builtIn(modelDir: File): List<MediaPipeVoice> =
     builtInFor(modelFile(modelDir)).map { MediaPipeVoice(it.id, label(it), it.locale) }
 
+  private fun namesFile(modelDir: File): File = File(voicesDir(modelDir), NAMES_FILE)
+
+  private fun readNames(modelDir: File): MutableMap<String, String> {
+    val out = linkedMapOf<String, String>()
+    val file = namesFile(modelDir)
+    if (!file.isFile) return out
+    runCatching {
+      file.readLines().forEach { line ->
+        val i = line.indexOf('\t')
+        if (i > 0) out[line.substring(0, i)] = line.substring(i + 1)
+      }
+    }
+    return out
+  }
+
+  private fun writeName(modelDir: File, id: String, name: String) {
+    val clean = name.replace(Regex("[\\t\\r\\n]+"), " ").trim().ifEmpty { id }
+    val map = readNames(modelDir)
+    if (map[id] == clean) return
+    map[id] = clean
+    runCatching {
+      namesFile(modelDir).writeText(
+        map.entries.joinToString("\n") { (k, v) -> "$k\t$v" }
+      )
+    }
+  }
+
+  /** Guarda el nombre legible si aún no había uno para este id (migración de voces ya importadas). */
+  fun rememberDisplayName(modelDir: File, id: String, name: String) {
+    if (id.isBlank() || name.isBlank()) return
+    if (readNames(modelDir)[id].isNullOrBlank()) writeName(modelDir, id, name)
+  }
+
+  /** Borra el nombre visible asociado a una voz lateral eliminada. */
+  fun forgetDisplayName(modelDir: File, id: String) {
+    val map = readNames(modelDir)
+    if (map.remove(id) != null) {
+      runCatching {
+        if (map.isEmpty()) namesFile(modelDir).delete()
+        else namesFile(modelDir).writeText(map.entries.joinToString("\n") { (k, v) -> "$k\t$v" })
+      }
+    }
+  }
+
   fun voices(modelDir: File): List<MediaPipeVoice> {
     val model = modelFile(modelDir)
     val lang = model?.name?.let(::languageOf)
     val baseLocale = builtInFor(model).firstOrNull()?.locale ?: "en-US"
+    val names = readNames(modelDir)
     val laterals =
       voicesDir(modelDir)
         .listFiles { f -> f.isFile && f.name.endsWith(".bin", ignoreCase = true) }
         ?.sortedBy { it.name }
         ?.map { f ->
           val id = f.nameWithoutExtension
-          MediaPipeVoice(id, "$id · lateral", baseLocale, lateral = true, builtIn = false)
+          val shown = names[id]?.takeIf { it.isNotBlank() } ?: id
+          MediaPipeVoice(id, "$shown · lateral", baseLocale, lateral = true, builtIn = false)
         }
         .orEmpty()
     return builtIn(modelDir) + laterals
@@ -156,14 +207,27 @@ object MediaPipePocketModelFiles {
   /** Compatibilidad con llamadas antiguas: todas las voces conocidas sin un modelo concreto. */
   fun builtIn(): List<MediaPipeVoice> = MULTILINGUAL.map { MediaPipeVoice(it.id, label(it), it.locale) }
 
-  /** Id de voz seguro para nombre de archivo. */
+  /** Id de voz seguro para nombre de archivo, sin tildes ni ñ (p. ej. «Tañita» → «tanita»). */
   fun voiceIdFromName(name: String): String {
-    val base = name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+    val ascii =
+      Normalizer.normalize(name, Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase(Locale.ROOT)
+    val base = ascii.replace(Regex("[^a-z0-9]+"), "_").trim('_')
     return if (base.isEmpty()) "voz" else base.take(40)
   }
 
-  /** Copia una voz lateral PKTV al modelo (devuelve su id) o lanza si no es válida. */
-  fun importLateral(modelDir: File, bytes: ByteArray, wantedId: String): String {
+  /**
+   * Copia una voz lateral PKTV al modelo (devuelve su id seguro) o lanza si no es válida. El nombre
+   * visible ([displayName]) se guarda aparte en `voices/names.txt` para no perder tildes ni ñ en el
+   * selector aunque el archivo use un id ASCII.
+   */
+  fun importLateral(
+    modelDir: File,
+    bytes: ByteArray,
+    wantedId: String,
+    displayName: String = wantedId,
+  ): String {
     PocketPktv.validate(bytes)?.let { error(it) }
     val dir = voicesDir(modelDir)
     val base = voiceIdFromName(wantedId)
@@ -174,6 +238,7 @@ object MediaPipePocketModelFiles {
       n++
     }
     File(dir, "$id.bin").writeBytes(bytes)
+    writeName(modelDir, id, displayName.ifBlank { wantedId })
     return id
   }
 }

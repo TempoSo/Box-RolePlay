@@ -213,6 +213,19 @@ object TtsManager {
       toast(app, "Falta un modelo de voz: descárgalo o impórtalo en «Ajustes de voz».")
       return null
     }
+    // Una prueba explícita de la biblioteca no puede usar una voz de otro motor: antes se
+    // reproducía en silencio la voz por defecto del motor activo y parecía que la elegida fallaba.
+    voiceOverride?.let { override ->
+      val overrideType = TtsVoiceRef.typeOf(override)
+      if (overrideType != active.type) {
+        toast(
+          app,
+          "Esa voz es de ${overrideType?.label ?: "otro motor"} y el modelo activo es ${active.type.label}. " +
+            "Activa un modelo ${overrideType?.label ?: "compatible"} para usarla.",
+        )
+        return null
+      }
+    }
     val candidates = listOf(voiceOverride, settings.characterVoicePath(currentCharacterId), settings.defaultVoicePath())
     when (active.type) {
       TtsModelType.SUPERTONIC -> {

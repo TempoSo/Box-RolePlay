@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.data.local.ChatRepository
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import com.google.ai.edge.gallery.data.local.entities.Message
+import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.ui.common.chat.ChatMessage
 import com.google.ai.edge.gallery.ui.common.chat.ChatMessageText
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -37,6 +39,12 @@ class ChatHistoryViewModel @Inject constructor(
     val conversations: StateFlow<List<Conversation>> = chatRepository
         .getAllConversations()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Personajes por id para resolver la carátula de cada chat. */
+    val characters: StateFlow<Map<String, RoleplayCharacter>> = chatRepository
+        .observeCharacters()
+        .map { list -> list.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _selectedMessages = MutableStateFlow<List<Message>>(emptyList())
     val selectedMessages: StateFlow<List<Message>> = _selectedMessages.asStateFlow()

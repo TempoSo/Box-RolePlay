@@ -12,8 +12,9 @@ object StorePager {
     total?.takeIf { it > 0 }?.let { ((it + pageSize - 1) / pageSize).coerceIn(1, MAX_PAGES) }
 
   /**
-   * Elementos de la barra: números de página y `null` por cada «…». Con [totalPages] conocido: 1, la
-   * ventana alrededor de [current] y la última. Sin total: de 1 a [current] (+ la siguiente si [hasMore]).
+   * Elementos de la barra: números de página y `null` por cada «…». Con [totalPages] conocido y más
+   * de 7 páginas siempre devuelve 7 elementos (ventana fija: la barra no cambia de ancho ni se
+   * desplaza al avanzar). Sin total: de 1 a [current] (+ la siguiente si [hasMore]).
    */
   fun items(current: Int, totalPages: Int?, hasMore: Boolean): List<Int?> {
     val cur = current.coerceAtLeast(1)
@@ -23,19 +24,11 @@ object StorePager {
     }
     val last = totalPages.coerceAtLeast(1)
     if (last <= 7) return (1..last).toList()
-    val set = sortedSetOf(1, last, cur, cur - 1, cur + 1)
-    if (cur <= 3) set.addAll(1..4)
-    if (cur >= last - 2) set.addAll(last - 3..last)
-    val sorted = set.filter { it in 1..last }
-    val out = ArrayList<Int?>()
-    sorted.forEachIndexed { i, p ->
-      if (i > 0) {
-        val gap = p - sorted[i - 1]
-        if (gap == 2) out.add(sorted[i - 1] + 1) else if (gap > 2) out.add(null)
-      }
-      out.add(p)
+    return when {
+      cur <= 4 -> listOf(1, 2, 3, 4, 5, null, last)
+      cur >= last - 3 -> listOf(1, null, last - 4, last - 3, last - 2, last - 1, last)
+      else -> listOf(1, null, cur - 1, cur, cur + 1, null, last)
     }
-    return out
   }
 
   /** Página al azar distinta de [current]; con total desconocido, entre 1 y 50. */

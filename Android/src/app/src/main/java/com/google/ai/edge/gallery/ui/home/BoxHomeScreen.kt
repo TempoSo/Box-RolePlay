@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -138,6 +139,9 @@ fun BoxScaffold(
   onBack: () -> Unit,
   content: @Composable () -> Unit,
 ) {
+  // El botón atrás del teléfono en una mini-app vuelve siempre a la pantalla anterior (no deja que
+  // el sistema cierre la Activity y pinte la ventana encogiéndose).
+  BackHandler { onBack() }
   Scaffold(
     topBar = {
       TopAppBar(

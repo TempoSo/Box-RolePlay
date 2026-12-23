@@ -56,6 +56,15 @@ class VoiceStore(private val context: Context) {
         val alive = list.filter { fileFor(it) != null }
         var changed = alive.size != list.size
         list = alive
+        // Migración: voces laterales importadas antes de names.txt mostraban el id ASCII en vez del
+        // nombre real (p. ej. «ta_ita» en lugar de «Tañita»). Se conserva el nombre de la biblioteca.
+        list.filter { it.engine == Voice.ENGINE_MEDIAPIPE }.forEach { v ->
+          val vId = TtsVoiceRef.mediapipeId(v.ref) ?: return@forEach
+          TtsModels.list(context).filter { it.type == TtsModelType.MEDIAPIPE }.forEach { m ->
+            val bin = File(MediaPipePocketModelFiles.voicesDir(m.dir), "$vId.bin")
+            if (bin.isFile) MediaPipePocketModelFiles.rememberDisplayName(m.dir, vId, v.name)
+          }
+        }
         // Solo se incorporan WAV huérfanos de Pocket Sherpa (los archivos de otros motores no son WAV).
         val stems = dir.listFiles { f -> f.extension.equals("wav", true) }?.map { it.nameWithoutExtension }.orEmpty()
         VoiceLibrary.legacyVoices(list.map { it.id }.toSet(), stems).forEach { (id, name) ->
@@ -168,7 +177,9 @@ class VoiceStore(private val context: Context) {
         }
         val current = all()
         val id = UUID.randomUUID().toString()
-        val voiceId = runCatching { MediaPipePocketModelFiles.importLateral(model.dir, bytes, name) }.getOrElse {
+        val voiceId = runCatching {
+          MediaPipePocketModelFiles.importLateral(model.dir, bytes, name, displayName = name)
+        }.getOrElse {
             lastNotes = listOf(it.message ?: "No se pudo copiar la voz lateral.")
             return null
         }
@@ -251,7 +262,10 @@ class VoiceStore(private val context: Context) {
                     TtsVoiceRef.mediapipeId(voice.ref)?.let { vId ->
                         TtsModels.list(context)
                             .filter { it.type == TtsModelType.MEDIAPIPE }
-                            .forEach { File(MediaPipePocketModelFiles.voicesDir(it.dir), "$vId.bin").delete() }
+                            .forEach { m ->
+                                File(MediaPipePocketModelFiles.voicesDir(m.dir), "$vId.bin").delete()
+                                MediaPipePocketModelFiles.forgetDisplayName(m.dir, vId)
+                            }
                     }
                 Voice.ENGINE_KOKORO ->
                     TtsVoiceRef.kokoroFilePath(voice.ref)?.let(::File)?.delete()

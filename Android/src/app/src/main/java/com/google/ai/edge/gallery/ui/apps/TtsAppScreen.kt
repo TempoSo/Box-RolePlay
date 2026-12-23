@@ -216,7 +216,9 @@ fun TtsAppScreen(onBack: () -> Unit) {
                     }
                 1 ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        TtsSettingsPanel()
+                        // En «Texto a voz» (solo texto) no hay respuestas del modelo ni escritura en
+                        // streaming: los dos interruptores de chat se ocultan para no parecer averiados.
+                        TtsSettingsPanel(showChatPlayback = false)
                     }
             }
         }

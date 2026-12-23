@@ -91,7 +91,10 @@ fun TtsSettingsDialog(onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
+fun TtsSettingsPanel(
+    textArea: (@Composable () -> Unit)? = null,
+    showChatPlayback: Boolean = true,
+) {
     val context = LocalContext.current
     val store = remember { TtsSettingsStore(context) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -485,30 +488,39 @@ fun TtsSettingsPanel(textArea: (@Composable () -> Unit)? = null) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = live, enabled = autoRead, onCheckedChange = { live = it; store.setStreamWhileGenerating(it) })
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text("Hablar mientras se escribe", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Empieza con la primera frase completa. La voz y el modelo comparten procesador: la escritura puede ir algo más lenta.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                if (showChatPlayback) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = live, enabled = autoRead, onCheckedChange = { live = it; store.setStreamWhileGenerating(it) })
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Hablar mientras se escribe", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Empieza con la primera frase completa. La voz y el modelo comparten procesador: la escritura puede ir algo más lenta.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = autoRead, onCheckedChange = { autoRead = it; store.setAutoRead(it) })
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text("Leer cada respuesta automáticamente", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "También puedes pulsar el altavoz de cada mensaje.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = autoRead, onCheckedChange = { autoRead = it; store.setAutoRead(it) })
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("Leer cada respuesta automáticamente", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "También puedes pulsar el altavoz de cada mensaje.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                } else {
+                    Text(
+                        "«Hablar mientras se escribe» y «Leer cada respuesta automáticamente» son ajustes de Personajes y Chat libre. " +
+                            "En esta app la lectura empieza al pulsar «Leer».",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 OutlinedButton(
@@ -888,7 +900,13 @@ fun CharacterVoiceRow(characterId: String) {
                             ?: File(supertonicFile).name)
                 supertonicSid != null -> "Voz propia: Supertonic #$supertonicSid" +
                     (TtsVoiceRef.supertonicLang(current)?.let { " · $it" } ?: "")
-                mediaPipeId != null -> "Voz propia: Pocket MediaPipe · $mediaPipeId"
+                mediaPipeId != null ->
+                    "Voz propia: Pocket MediaPipe · " +
+                        (VoiceStore(context).all().firstOrNull { it.ref == current }?.name
+                            ?: activeModel?.dir?.let {
+                                MediaPipePocketModelFiles.find(it, mediaPipeId)?.label?.substringBefore(" · ")
+                            }
+                            ?: mediaPipeId)
                 kokoroFile != null ->
                     "Voz propia: Kokoro (mezcla) · " +
                         (VoiceStore(context).all().firstOrNull { it.ref == current }?.name ?: File(kokoroFile).name)

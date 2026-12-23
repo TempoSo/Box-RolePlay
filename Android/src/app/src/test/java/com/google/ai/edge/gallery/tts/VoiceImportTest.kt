@@ -33,11 +33,17 @@ class VoiceImportTest {
             assertEquals(listOf("lola"), builtIns)
             val id = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "Mi Voz Nueva")
             assertEquals("mi_voz_nueva", id)
+            val lateral = MediaPipePocketModelFiles.voices(dir).firstOrNull { it.id == id }
+            assertTrue(lateral != null && lateral.lateral && lateral.label.startsWith("Mi Voz Nueva"))
             assertTrue(File(MediaPipePocketModelFiles.voicesDir(dir), "$id.bin").isFile)
-            assertTrue(MediaPipePocketModelFiles.voices(dir).any { it.id == id && it.lateral })
             // Un segundo archivo con el mismo nombre no pisa el anterior.
             val id2 = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "Mi Voz Nueva")
             assertEquals("mi_voz_nueva_2", id2)
+            // El archivo usa un id ASCII seguro, pero el nombre visible conserva tildes y ñ.
+            val tanita = MediaPipePocketModelFiles.importLateral(dir, PocketPktv.build(2), "Tañita", "Tañita")
+            assertEquals("tanita", tanita)
+            assertEquals("Tañita · lateral", MediaPipePocketModelFiles.find(dir, tanita)?.label)
+            assertEquals("hector", MediaPipePocketModelFiles.voiceIdFromName("Héctor"))
         } finally {
             dir.deleteRecursively()
         }
@@ -122,5 +128,21 @@ class VoiceImportTest {
         assertTrue(TtsVoiceRef.isMediaPipe(ref))
         assertEquals(TtsModelType.MEDIAPIPE, TtsVoiceRef.typeOf(ref))
         assertNull(TtsVoiceRef.mediapipeId("kokoro:3"))
+    }
+
+    @Test fun vocesDeOtroMotorQuedanBloqueadas() {
+        val kokoro = Voice("k", "Mezcla", engine = Voice.ENGINE_KOKORO)
+        val supertonic = Voice("s", "Estilo", engine = Voice.ENGINE_SUPERTONIC)
+        val mediapipe = Voice("m", "Tañita", engine = Voice.ENGINE_MEDIAPIPE)
+        val pocket = Voice("p", "Muestra")
+        assertEquals(TtsModelType.KOKORO, VoiceLibrary.modelType(kokoro))
+        assertEquals(TtsModelType.SUPERTONIC, VoiceLibrary.modelType(supertonic))
+        assertEquals(TtsModelType.MEDIAPIPE, VoiceLibrary.modelType(mediapipe))
+        assertEquals(TtsModelType.POCKET, VoiceLibrary.modelType(pocket))
+        assertTrue(VoiceLibrary.compatibleWith(supertonic, TtsModelType.SUPERTONIC, true))
+        assertFalse(VoiceLibrary.compatibleWith(kokoro, TtsModelType.SUPERTONIC, true))
+        assertFalse(VoiceLibrary.compatibleWith(mediapipe, TtsModelType.SUPERTONIC, true))
+        assertFalse(VoiceLibrary.compatibleWith(supertonic, TtsModelType.SUPERTONIC, false))
+        assertFalse(VoiceLibrary.compatibleWith(supertonic, null, false))
     }
 }

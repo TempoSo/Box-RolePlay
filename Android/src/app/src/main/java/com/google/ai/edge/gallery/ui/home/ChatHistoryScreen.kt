@@ -1,6 +1,8 @@
 package com.google.ai.edge.gallery.ui.home
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +66,9 @@ import androidx.navigation.NavController
 import androidx.compose.ui.platform.LocalContext
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import com.google.ai.edge.gallery.data.local.entities.Message
+import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -77,6 +83,7 @@ fun ChatHistoryScreen(
 ) {
     val context = LocalContext.current
     val conversations by viewModel.conversations.collectAsState()
+    val characters by viewModel.characters.collectAsState()
     val selectedMessages by viewModel.selectedMessages.collectAsState()
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     var selectedConversation by remember { mutableStateOf<Conversation?>(null) }
@@ -95,12 +102,12 @@ fun ChatHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Chat History") },
+                title = { Text("Historial") },
                 navigationIcon = {
                     IconButton(onClick = navigateUp) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = "Volver"
                         )
                     }
                 },
@@ -111,16 +118,16 @@ fun ChatHistoryScreen(
                         }) {
                             Icon(
                                 if (searchQuery.isEmpty()) Icons.Rounded.Search else Icons.Rounded.Close,
-                                contentDescription = if (searchQuery.isEmpty()) "Search" else "Clear search"
+                                contentDescription = if (searchQuery.isEmpty()) "Buscar" else "Borrar búsqueda"
                             )
                         }
                         IconButton(onClick = { viewModel.exportAll(context) }) {
-                            Icon(Icons.Rounded.Download, contentDescription = "Export all chats")
+                            Icon(Icons.Rounded.Download, contentDescription = "Exportar todos los chats")
                         }
                         IconButton(onClick = { showDeleteAllDialog = true }) {
                             Icon(
                                 Icons.Rounded.DeleteSweep,
-                                contentDescription = "Delete all conversations"
+                                contentDescription = "Borrar todas las conversaciones"
                             )
                         }
                     }
@@ -148,12 +155,12 @@ fun ChatHistoryScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "No conversations yet",
+                        "Aún no hay conversaciones",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Start chatting with a model to see history here",
+                        "Empieza a chatear con un personaje o un modelo para verlo aquí",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
@@ -173,12 +180,12 @@ fun ChatHistoryScreen(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Search conversations…") },
+                            placeholder = { Text("Buscar conversaciones…") },
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                                        Icon(Icons.Rounded.Close, contentDescription = "Borrar")
                                     }
                                 }
                             },
@@ -195,7 +202,7 @@ fun ChatHistoryScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "No conversations match \"$searchQuery\"",
+                                "Ninguna conversación coincide con \"$searchQuery\"",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -236,7 +243,7 @@ fun ChatHistoryScreen(
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
                                 Text(
-                                    "Delete",
+                                    "Borrar",
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -246,6 +253,7 @@ fun ChatHistoryScreen(
                     ) {
                         ConversationCard(
                             conversation = conversation,
+                            character = characters[conversation.characterId],
                             onClick = {
                                 selectedConversation = conversation
                                 viewModel.loadMessages(conversation.id)
@@ -274,21 +282,21 @@ fun ChatHistoryScreen(
     if (showDeleteAllDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("Delete all conversations?") },
+            title = { Text("¿Borrar todas las conversaciones?") },
             text = {
-                Text("This will permanently delete all saved chat history. This cannot be undone.")
+                Text("Se borrará todo el historial guardado de forma permanente. No se puede deshacer.")
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteAll()
                     showDeleteAllDialog = false
                 }) {
-                    Text("Delete All", color = MaterialTheme.colorScheme.error)
+                    Text("Borrar todo", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancelar")
                 }
             },
         )
@@ -299,7 +307,7 @@ fun ChatHistoryScreen(
         var renameText by remember(conv.id) { mutableStateOf(conv.title) }
         AlertDialog(
             onDismissRequest = { conversationToRename = null },
-            title = { Text("Rename conversation") },
+            title = { Text("Renombrar conversación") },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -313,11 +321,11 @@ fun ChatHistoryScreen(
                     viewModel.renameConversation(conv, renameText)
                     conversationToRename = null
                 }, enabled = renameText.isNotBlank()) {
-                    Text("Rename")
+                    Text("Renombrar")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { conversationToRename = null }) { Text("Cancel") }
+                TextButton(onClick = { conversationToRename = null }) { Text("Cancelar") }
             },
         )
     }
@@ -336,11 +344,37 @@ fun ChatHistoryScreen(
 @Composable
 private fun ConversationCard(
     conversation: Conversation,
+    character: RoleplayCharacter?,
     onClick: () -> Unit,
     onRename: (Conversation) -> Unit,
     onContinueChat: (Conversation) -> Unit,
 ) {
-    val dateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("d MMM, H:mm", Locale.getDefault()) }
+    val avatarPath = character?.avatarPath.orEmpty()
+    val avatar = remember(avatarPath) {
+        if (avatarPath.isEmpty()) null
+        else runCatching {
+            val f = File(avatarPath)
+            if (!f.exists()) null
+            else {
+                // Muestra reducida para no cargar PNG completos en cada fila del historial.
+                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
+            }
+        }.getOrNull()
+    }
+    val count = conversation.messageCount
+    val countLabel =
+        when (count) {
+            0 -> "Sin mensajes"
+            1 -> "1 mensaje"
+            else -> "$count mensajes"
+        }
+    val initial =
+        character?.name?.take(1)?.takeIf { it.isNotBlank() }
+            ?: conversation.title.take(1).takeIf { it.isNotBlank() }
+            ?: conversation.modelName.take(1).takeIf { it.isNotBlank() }
+            ?: "B"
 
     Card(
         modifier = Modifier
@@ -355,7 +389,7 @@ private fun ConversationCard(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Avatar circle with model initial
+            // Carátula del personaje (o inicial si no tiene avatar).
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -363,12 +397,21 @@ private fun ConversationCard(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = conversation.modelName.take(1).uppercase().ifEmpty { "B" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Medium,
-                )
+                if (avatar != null) {
+                    Image(
+                        bitmap = avatar,
+                        contentDescription = character?.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = initial.uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -388,7 +431,7 @@ private fun ConversationCard(
                     ) {
                         Icon(
                             Icons.Rounded.DriveFileRenameOutline,
-                            contentDescription = "Rename",
+                            contentDescription = "Renombrar",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
@@ -396,7 +439,20 @@ private fun ConversationCard(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Row {
-                    if (conversation.modelName.isNotEmpty()) {
+                    if (character != null && character.name.isNotBlank()) {
+                        Text(
+                            text = character.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = " · ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (conversation.modelName.isNotEmpty()) {
                         Text(
                             text = conversation.modelName,
                             style = MaterialTheme.typography.bodySmall,
@@ -410,7 +466,7 @@ private fun ConversationCard(
                         )
                     }
                     Text(
-                        text = "${conversation.messageCount} messages",
+                        text = countLabel,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -432,7 +488,7 @@ private fun ConversationCard(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
-                        Text("Continue Chat")
+                        Text("Continuar chat")
                     }
                 }
             }
@@ -476,11 +532,11 @@ private fun MessageViewerSheet(
                 }
                 if (messages.isNotEmpty()) {
                     IconButton(onClick = { onExport(conversation, messages) }) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Export conversation")
+                        Icon(Icons.Rounded.Download, contentDescription = "Exportar conversación")
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar")
                 }
             }
 
@@ -495,7 +551,7 @@ private fun MessageViewerSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "Loading messages...",
+                        "Cargando mensajes…",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -525,7 +581,7 @@ private fun MessageBubble(message: Message) {
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
         Text(
-            text = if (isUser) "You" else "Assistant",
+            text = if (isUser) "Tú" else "Asistente",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),

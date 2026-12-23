@@ -50,6 +50,20 @@ data class Voice(
 object VoiceLibrary {
     val FIXED_TAGS = listOf("hombre", "mujer", "narrador", "personaje", "calmado", "enérgico", "grave", "suave", "robótico", "cálido")
 
+    /** Motor TTS al que pertenece una voz de la biblioteca; null si el valor no es conocido. */
+    fun modelType(voice: Voice): TtsModelType? =
+        when (voice.engine) {
+            Voice.ENGINE_POCKET -> TtsModelType.POCKET
+            Voice.ENGINE_SUPERTONIC -> TtsModelType.SUPERTONIC
+            Voice.ENGINE_MEDIAPIPE -> TtsModelType.MEDIAPIPE
+            Voice.ENGINE_KOKORO -> TtsModelType.KOKORO
+            else -> null
+        }
+
+    /** Solo se puede probar/predeterminar una voz si corresponde al motor TTS activo y está completo. */
+    fun compatibleWith(voice: Voice, active: TtsModelType?, activeComplete: Boolean): Boolean =
+        active != null && activeComplete && modelType(voice) == active
+
     /** «Mi voz.wav» -> «Mi voz» (el nombre propuesto al subir un archivo). */
     fun nameFromFileName(fileName: String?): String {
         val base = fileName.orEmpty().trim().substringAfterLast('/').substringBeforeLast('.', fileName.orEmpty().trim().substringAfterLast('/'))
