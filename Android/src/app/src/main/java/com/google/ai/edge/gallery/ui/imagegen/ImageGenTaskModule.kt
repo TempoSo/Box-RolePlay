@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private val SD_STEPS_CONFIG = NumberSliderConfig(
-    key = ConfigKey("sd_steps", "Steps"),
+    key = ConfigKey("sd_steps", "Pasos"),
     sliderMin = 1f,
     sliderMax = 50f,
     defaultValue = 20f,
@@ -33,7 +33,7 @@ private val SD_STEPS_CONFIG = NumberSliderConfig(
     needReinitialization = false,
 )
 private val SD_CFG_CONFIG = NumberSliderConfig(
-    key = ConfigKey("sd_cfg", "CFG Scale"),
+    key = ConfigKey("sd_cfg", "Escala CFG"),
     sliderMin = 1f,
     sliderMax = 20f,
     defaultValue = 7.5f,
@@ -64,18 +64,18 @@ private fun sdModel(
 class ImageGenTask @Inject constructor() : CustomTask {
     override val task: Task = Task(
         id = BuiltInTaskId.IMAGE_GEN,
-        label = "Image Gen",
+        label = "Generar imágenes",
         category = Category.IMAGE_GEN,
         icon = Icons.Outlined.AutoAwesome,
-        description = "Generate images from text prompts using on-device Stable Diffusion",
-        shortDescription = "On-device image generation",
+        description = "Genera imágenes a partir de indicaciones de texto con Stable Diffusion en el dispositivo",
+        shortDescription = "Generación de imágenes local",
         models = mutableListOf(
             sdModel(
                 name = "SD 1.5 Q4_0",
                 modelId = "second-state/stable-diffusion-v1-5-GGUF",
                 modelFile = "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
                 commitHash = "main",
-                description = "Stable Diffusion 1.5 Q4_0 quantization (~2.1 GB). Good balance of quality and size for on-device generation.",
+                description = "Cuantización Q4_0 de Stable Diffusion 1.5 (~2.1 GB). Buen equilibrio entre calidad y tamaño para generar en el dispositivo.",
                 sizeInBytes = 2_127_000_000L,
             ),
             sdModel(
@@ -83,7 +83,7 @@ class ImageGenTask @Inject constructor() : CustomTask {
                 modelId = "second-state/stable-diffusion-v1-5-GGUF",
                 modelFile = "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
                 commitHash = "main",
-                description = "Stable Diffusion 1.5 Q8_0 quantization (~4.0 GB). Higher quality on devices with sufficient RAM.",
+                description = "Cuantización Q8_0 de Stable Diffusion 1.5 (~4.0 GB). Mayor calidad en dispositivos con suficiente RAM.",
                 sizeInBytes = 4_028_000_000L,
             ),
         ),
@@ -104,7 +104,7 @@ class ImageGenTask @Inject constructor() : CustomTask {
                 model.instance = sd
                 onDone("")
             } else {
-                onDone("Failed to load Stable Diffusion model from $modelPath")
+                onDone("No se pudo cargar el modelo Stable Diffusion desde $modelPath")
             }
         }
     }

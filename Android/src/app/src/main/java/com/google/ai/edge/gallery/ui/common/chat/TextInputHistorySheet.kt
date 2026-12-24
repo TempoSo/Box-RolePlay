@@ -120,7 +120,7 @@ private fun SheetContent(
   Column {
     Box(contentAlignment = Alignment.CenterEnd) {
       Text(
-        "Text input history",
+        "Historial de entradas",
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
         textAlign = TextAlign.Center,
@@ -176,8 +176,8 @@ private fun SheetContent(
   if (showConfirmDeleteDialog) {
     AlertDialog(
       onDismissRequest = { showConfirmDeleteDialog = false },
-      title = { Text("Clear history?") },
-      text = { Text("Are you sure you want to clear the history? This action cannot be undone.") },
+      title = { Text("¿Borrar historial?") },
+      text = { Text("¿Seguro que quieres borrar el historial? Esta acción no se puede deshacer.") },
       confirmButton = {
         Button(
           onClick = {

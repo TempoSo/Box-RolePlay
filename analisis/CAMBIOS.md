@@ -42,6 +42,118 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Traducción integral al español y catálogo de idiomas (español por defecto + inglés)
+
+- **Rama**: `desarrollo`.
+- **Contexto**: el usuario pidió traducir toda la app al español (quedaban textos, diálogos, opciones y avisos en inglés heredados de Box/Google) y dejar preparado el catálogo de idiomas para añadir más adelante; además se intentó dejar el inglés funcionando como segundo idioma.
+- **Qué**:
+  - **Recursos de texto**: `values/strings.xml` pasa a español como idioma por defecto (315 `string` + 6 `plurals`, todos traducidos salvo la marca `Nexo`/`IA`). Se crea `values-en/strings.xml` con el mismo catálogo en inglés y `res/xml/locales_config.xml` (`es`, `en`), declarado en `AndroidManifest.xml` con `android:localeConfig`.
+  - **Pantallas y componentes Kotlin**: traducidas al español las cadenas visibles que quedaban en inglés en inicio, ajustes, ajustes de inferencia/TTS, rol, escenarios, memoria, historial, apps (voz, visión, diccionario, benchmark, tienda de personajes, estudio de voz), modelos/importación, chat, laboratorio de indicaciones, Whisper, generación de imágenes, tareas personalizadas, permisos biométricos y notificaciones de descarga. Términos visibles como *Roleplay*, *Lorebook*, *Voice Studio*, *Prompt*, *benchmark*, *Apps*, *logs* o *streaming* se adaptaron a español («juego de rol», «Mundo», «Estudio de voz», «indicación», «pruebas de rendimiento», «aplicaciones», «registros», «en tiempo real»). Se actualizaron también los textos de `model_allowlist.json` y ejemplos/prompts visibles de tareas.
+  - **Nombre de usuario por defecto** en personajes: `User` → `Usuario`, con los tests actualizados.
+  - **Crash de arranque en release**: al probar en el Motorola se detectó que el APK release no contenía `NexoChatDatabase_Impl` (KSP de release no se había regenerado tras el renombrado); se regeneró y se verificó su presencia en el DEX antes de instalar.
+  - **Documentación del catálogo**: se añade `analisis/IDIOMAS.md` con la estructura, cómo añadir un idioma (`values-xx`), comprobaciones de claves/placeholders y estado de los textos embebidos en Kotlin.
+  - **No se tocan** los submódulos (`llama.cpp`, `whisper.cpp`, `stable-diffusion.cpp`) ni `analisis/PRUEBAS.md`.
+- **Archivos**:
+  - `Android/src/app/src/main/AndroidManifest.xml`
+  - `Android/src/app/src/main/assets/model_allowlist.json`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryAppTopBar.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SttModels.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperCatalog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AddOrEditSkillBottomSheet.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentChatTaskModule.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/AgentTools.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/SecretEditorDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/SkillManagerViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/SkillTesterBottomSheet.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/examplecustomtask/ExampleCustomTask.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/examplecustomtask/ExampleCustomTaskScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/mobileactions/MobileActionsScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/Config.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterPromptBuilder.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/security/BiometricHelper.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrSettingsSection.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BenchRunner.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BenchmarkAppScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/CharacterStoreScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/CharacterStoreViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/NexoApps.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttAppScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/SttSettingsSection.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VisionScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VisionSettingsDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/benchmark/BenchmarkResultsViewer.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/benchmark/BenchmarkValueSeriesViewer.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/benchmark/BenchmarkViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ConfigDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/DownloadAndTryButton.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ErrorDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPicker.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/AudioPlaybackPanel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/AudioRecorderPanel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/BenchmarkConfigDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/LogsViewer.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/MessageBodyPromptTemplates.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/MessageBodyThinking.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/MessageInputText.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ModelDownloadStatusInfoPanel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ModelNotDownloaded.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/TextInputHistorySheet.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/tos/AppTosDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/tos/GemmaTermsOfUseDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/ChatHistoryViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/HomeScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/MobileActionsChallengeDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NewReleaseNotification.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoDrawer.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoHomeScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoSettingsScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/PromoScreenGm4.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/SettingsDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/imagegen/ImageGenScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/imagegen/ImageGenTaskModule.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/imagegen/ImageGenViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatTaskModule.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/LlmSingleTurnTaskModule.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/PromptTemplateConfigs.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/PromptTemplatesPanel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/ResponsePanel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/HfBrowserScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelImportDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelList.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/PromoBannerGm4.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/CharacterDetailSheet.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/EnginePerfDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/MemoryDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplaySettingsDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/SamplerDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsModelDownloadDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/VoiceLibraryDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/scenarios/ScenarioScreens.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/whisper/WhisperScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/whisper/WhisperTaskModule.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/worker/DownloadWorker.kt`
+  - `Android/src/app/src/main/res/values-en/strings.xml`
+  - `Android/src/app/src/main/res/values/strings.xml`
+  - `Android/src/app/src/main/res/xml/locales_config.xml`
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/asr/WhisperCatalogTest.kt`
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/CharacterPromptBuilderTest.kt`
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/data/characters/ScenarioTest.kt`
+  - `analisis/CAMBIOS.md`
+  - `analisis/IDIOMAS.md`
+- **Por qué**: toda la interfaz visible queda en español natural, con inglés empaquetado para los recursos traducidos y una guía clara para incorporar nuevos idiomas. Los textos propios de pantallas que siguen viviendo en Kotlin quedan en español y se extraerán al catálogo cuando se añadan más idiomas.
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease --offline` en verde (**82 suites, 566 pruebas, 0 fallos**). APK release instalado en el Motorola (`ZE2228SRLN`): arranca sin crash, conserva ajustes/datos y se recorrieron inicio, cajón, aplicaciones, personajes/crear personaje, escenarios, tienda, chat, TTS, voz a texto, visión, estudio de voz, benchmark, modelos/catálogo, memoria, historial y ajustes con revisión de textos y capturas mediante `tools/eyes.py` y subagente de visión Gemini. `aapt2 dump resources` confirma `() "Ajustes"` (español) y `(en) "Settings"` (inglés) para la misma clave; etiqueta `Nexo`, paquete `com.temposo.nexo`, sin `testOnly`. MD5 del APK: `45bfdef57df482bc3588bf759c6eb230`, 576.561.709 bytes.
+
 ### 2026-12-23 — Sin rastro de «Box» en el código, paquetes, rutas y datos internos
 
 - **Rama**: `desarrollo`.

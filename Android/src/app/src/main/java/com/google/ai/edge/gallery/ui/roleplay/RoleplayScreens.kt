@@ -154,7 +154,7 @@ fun RoleplayScreen(
                 },
                 actions = {
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Configuración de Roleplay")
+                        Icon(Icons.Rounded.Tune, contentDescription = "Configuración de juego de rol")
                     }
                     IconButton(onClick = {
                         // Las tarjetas suelen ser .json o .png; algunos gestores no reconocen
@@ -362,7 +362,7 @@ private fun PersonaBar(activeName: String?, onClick: () -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Chateas como", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(activeName ?: "Sin persona (usa «User»)", style = MaterialTheme.typography.titleSmall)
+                Text(activeName ?: "Sin persona (usa «Usuario»)", style = MaterialTheme.typography.titleSmall)
             }
             Text("Cambiar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
@@ -567,7 +567,7 @@ fun CharacterEditorScreen(
         if (!loaded) return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = tab) {
-                listOf("Core Info", "Appearance", "Lorebook", "Avanzado").forEachIndexed { i, t ->
+                listOf("Información principal", "Apariencia", "Mundo", "Avanzado").forEachIndexed { i, t ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
                 }
             }
@@ -633,7 +633,7 @@ fun CharacterEditorScreen(
                     }
                     2 -> {
                         Text(
-                            "Información del mundo que se añade al prompt solo cuando la charla menciona sus palabras clave. \"Siempre activa\" la añade en todos los turnos.",
+                            "Información del mundo que se añade a la indicación solo cuando la charla menciona sus palabras clave. \"Siempre activa\" la añade en todos los turnos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -695,7 +695,7 @@ fun CharacterEditorScreen(
                     else -> {
                         Text("Modelo de este personaje", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Si no eliges uno, usa el modelo predeterminado de Roleplay.",
+                            "Si no eliges uno, usa el modelo predeterminado del juego de rol.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -709,7 +709,7 @@ fun CharacterEditorScreen(
                                 androidx.compose.material3.RadioButton(selected = modelName == opt, onClick = { modelName = opt })
                                 Text(
                                     when {
-                                        opt.isEmpty() -> "Predeterminado de Roleplay"
+                                        opt.isEmpty() -> "Predeterminado del juego de rol"
                                         opt !in availableModels -> "$opt (no disponible)"
                                         else -> opt
                                     },
@@ -719,7 +719,7 @@ fun CharacterEditorScreen(
                         }
                         CharacterVoiceRow(characterId)
                         BigField("Diálogo de ejemplo (usa <START> para separar)", exampleMessages, { exampleMessages = it }, 6)
-                        BigField("Prompt de sistema (vacío = el predeterminado)", systemPrompt, { systemPrompt = it }, 4)
+                        BigField("Indicación del sistema (vacío = la predeterminada)", systemPrompt, { systemPrompt = it }, 4)
                         BigField("Instrucciones posteriores al historial", postHistory, { postHistory = it }, 3)
                         BigField("Notas del creador", creatorNotes, { creatorNotes = it }, 3)
                         OutlinedTextField(

@@ -472,7 +472,7 @@ fun HomeScreen(
                       modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("New Chat", maxLines = 1)
+                    Text("Chat nuevo", maxLines = 1)
                   }
                   FilledTonalButton(
                     onClick = navigateToChatHistory,
@@ -484,7 +484,7 @@ fun HomeScreen(
                       modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("History", maxLines = 1)
+                    Text("Historial", maxLines = 1)
                   }
                   FilledTonalButton(
                     onClick = onImportModelClicked,
@@ -498,7 +498,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Column {
-                      Text("Import", maxLines = 1)
+                      Text("Importar", maxLines = 1)
                       Text(
                         "GGUF · LiteRT",
                         style = MaterialTheme.typography.labelSmall,
@@ -522,7 +522,7 @@ fun HomeScreen(
                     modifier = Modifier.size(16.dp),
                   )
                   Spacer(modifier = Modifier.width(8.dp))
-                  Text("Roleplay · Personajes", maxLines = 1)
+                  Text("Rol · Personajes", maxLines = 1)
                 }
 
                 // Tab header for categories.
@@ -598,14 +598,14 @@ fun HomeScreen(
         )
       },
       title = { Text(uiState.loadingModelAllowlistError) },
-      text = { Text("Please check your internet connection and try again later.") },
+      text = { Text("Comprueba tu conexión a internet e inténtalo de nuevo más tarde.") },
       onDismissRequest = { modelManagerViewModel.loadModelAllowlist() },
       confirmButton = {
-        TextButton(onClick = { modelManagerViewModel.loadModelAllowlist() }) { Text("Retry") }
+        TextButton(onClick = { modelManagerViewModel.loadModelAllowlist() }) { Text("Reintentar") }
       },
       dismissButton = {
         TextButton(onClick = { modelManagerViewModel.clearLoadModelAllowlistError() }) {
-          Text("Cancel")
+          Text("Cancelar")
         }
       },
     )

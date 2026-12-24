@@ -52,7 +52,7 @@ fun VisionSettingsDialog(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
-          "Solo se aplican a la app Visión. El chat y el roleplay no cambian.",
+          "Solo se aplican a la aplicación Visión. El chat y el juego de rol no cambian.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -81,7 +81,7 @@ fun VisionSettingsDialog(
         OutlinedTextField(
           value = systemPrompt,
           onValueChange = { systemPrompt = it },
-          label = { Text("Prompt del sistema") },
+          label = { Text("Indicación del sistema") },
           minLines = 3,
           maxLines = 6,
           modifier = Modifier.fillMaxWidth(),

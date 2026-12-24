@@ -139,7 +139,7 @@ fun NexoDrawerContent(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
     )
     DrawerRow(Icons.Rounded.People, "Personajes", onCharacters)
-    DrawerRow(Icons.Rounded.Apps, "Apps", onApps)
+    DrawerRow(Icons.Rounded.Apps, "Aplicaciones", onApps)
     DrawerRow(Icons.Rounded.Memory, "Memoria a largo plazo", onMemory)
 
     Text("Chats", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))

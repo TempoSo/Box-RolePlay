@@ -54,7 +54,7 @@ fun RoleplaySettingsDialog(
       remember(selectedModel) { store.speculativeSupported(selectedModel) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Configuración de Roleplay") },
+        title = { Text("Configuración de juego de rol") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Modelo para los chats de personaje", style = MaterialTheme.typography.titleSmall)

@@ -61,14 +61,14 @@ class ExampleCustomTask @Inject constructor() : CustomTask {
   override val task: Task =
     Task(
       id = "example_custom_task",
-      label = "Model Viewer",
-      category = CategoryInfo(id = "example", label = "Example"),
+      label = "Visor de modelos",
+      category = CategoryInfo(id = "example", label = "Ejemplo"),
       icon = Icons.Outlined.TextFields,
       description =
-        "This example task demonstrates a custom task that reads and displays the content of a " +
-          "model file (with text content for demonstration purpose). The \"models\" listed " +
-          "below are configured in different ways in terms of how the model file is provided " +
-          "(pushed to device manually, vs downloaded from internet).",
+        "Esta tarea de ejemplo demuestra una tarea personalizada que lee y muestra el contenido de un " +
+          "archivo de modelo (con texto de demostración). Los \"modelos\" de abajo están " +
+          "configurados de distintas formas según cómo se proporcione el archivo " +
+          "(copiado a mano al teléfono o descargado de internet).",
       docUrl =
         "https://github.com/google-ai-edge/gallery/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/common/CustomTask.kt",
       sourceCodeUrl =
@@ -76,17 +76,17 @@ class ExampleCustomTask @Inject constructor() : CustomTask {
       models =
         mutableListOf(
           Model(
-            name = "Local model",
+            name = "Modelo local",
             info =
-              "Expects to read the model file `model.txt` manually pushed to `{ext_files_dir}/example_task/`.",
+              "Lee el archivo de modelo `model.txt` copiado manualmente a `{ext_files_dir}/example_task/`.",
             localFileRelativeDirPathOverride = "example_task/",
             bestForTaskIds = listOf("example_custom_task"),
             configs = EXAMPLE_CUSTOM_TASK_CONFIGS,
           ),
           Model(
-            name = "Remote model",
+            name = "Modelo remoto",
             info =
-              "Downloads the model file (a README.md file for demonstration purpose) from internet.",
+              "Descarga el archivo de modelo (un README.md de demostración) desde internet.",
             url =
               "https://raw.githubusercontent.com/google-ai-edge/gallery/refs/heads/main/README.md",
             sizeInBytes = 3798L,

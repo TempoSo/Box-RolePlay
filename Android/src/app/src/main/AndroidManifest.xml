@@ -54,6 +54,7 @@
          callback activado, el botón atrás podía cerrar la Activity desde una mini-app y mostrar
          la animación de ventana encogiéndose; con false vuelve el despacho clásico a Compose. -->
     <application
+        android:localeConfig="@xml/locales_config"
         android:name="com.temposo.nexo.GalleryApplication"
         android:allowBackup="false"
         android:hasFragileUserData="true"

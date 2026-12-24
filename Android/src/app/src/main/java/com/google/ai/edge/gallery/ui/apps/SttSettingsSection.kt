@@ -84,7 +84,7 @@ fun SttSettingsSection(
     )
     Text("Motor del dictado", style = MaterialTheme.typography.titleSmall)
     Text(
-      "El streaming reconoce mientras hablas y envía el turno al callarte. Whisper y Parakeet graban " +
+      "El modo en tiempo real reconoce mientras hablas y envía el turno al callarte. Whisper y Parakeet graban " +
         "el turno y lo transcriben al final: tardan algo más, pero suelen acertar más con ruido.",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -357,7 +357,7 @@ private fun WhisperModelsSection(
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text(
-          if (englishTab) "$family · English" else family,
+          if (englishTab) "$family · inglés" else family,
           style = MaterialTheme.typography.titleLarge,
         )
         Text(
@@ -390,7 +390,7 @@ private fun WhisperModelsSection(
               Column(Modifier.weight(1f)) {
                 Text(
                   if (englishTab) {
-                    "English ${WhisperCatalog.variantOf(item.model)}"
+                    "inglés ${WhisperCatalog.variantOf(item.model)}"
                   } else {
                     WhisperCatalog.variantOf(item.model)
                   },

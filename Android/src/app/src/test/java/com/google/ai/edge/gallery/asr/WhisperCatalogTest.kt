@@ -75,15 +75,15 @@ class WhisperCatalogTest {
   @Test
   fun recomendadoSoloIngles() {
     assertEquals(
-      "Whisper Base (English · q5_1)",
+      "Whisper Base (inglés · q5_1)",
       WhisperCatalog.recommendedFor(4, WhisperCatalog.models, english = true)?.name,
     )
     assertEquals(
-      "Whisper Small (English · q8_0)",
+      "Whisper Small (inglés · q8_0)",
       WhisperCatalog.recommendedFor(12, WhisperCatalog.models, english = true)?.name,
     )
     assertEquals(
-      "Whisper Medium (English · q8_0)",
+      "Whisper Medium (inglés · q8_0)",
       WhisperCatalog.recommendedFor(16, WhisperCatalog.models, english = true)?.name,
     )
   }

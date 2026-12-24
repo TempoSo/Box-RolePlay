@@ -84,7 +84,7 @@ fun AsrSettingsSection() {
       if (libOk) {
         "Habla y el texto aparece en el chat. El turno se envía solo al callarte. Funciona sin conexión."
       } else {
-        "Falta la librería sherpa-onnx en la app: copia el .aar a Android/src/app/libs/ y recompila."
+        "Falta la librería sherpa-onnx en la aplicación: copia el .aar a Android/src/app/libs/ y recompila."
       },
       style = MaterialTheme.typography.bodySmall,
       color = if (libOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -129,8 +129,8 @@ fun AsrSettingsSection() {
                 when (m.kind) {
                   AsrModelKind.OFFLINE -> "por turnos (Parakeet)"
                   AsrModelKind.STREAMING ->
-                    if (m.hasVad) "streaming · con detector de voz"
-                    else "streaming · sin detector de voz"
+                    if (m.hasVad) "en tiempo real · con detector de voz"
+                    else "en tiempo real · sin detector de voz"
                 }
             } else {
               "Incompleto, faltan: ${m.missing.joinToString(", ")}"

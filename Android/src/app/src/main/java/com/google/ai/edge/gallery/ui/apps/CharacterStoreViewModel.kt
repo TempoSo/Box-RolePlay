@@ -230,9 +230,9 @@ constructor(
       try {
         val c = repository.getById(characterId) ?: return@launch
         repository.save(c.copy(characterBookJson = LorebookConvert.merge(c.characterBookJson, lore)))
-        _message.value = "Lorebook «${lore.name}» (${lore.entryCount} entradas) añadido a ${c.name}"
+        _message.value = "Libro de contexto «${lore.name}» (${lore.entryCount} entradas) añadido a ${c.name}"
       } catch (e: Exception) {
-        _message.value = "No se pudo añadir el lorebook: ${e.message ?: "error"}"
+        _message.value = "No se pudo añadir el libro de contexto: ${e.message ?: "error"}"
       }
     }
   }

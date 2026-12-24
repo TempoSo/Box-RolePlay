@@ -83,16 +83,16 @@ object NexoAppIds {
 object NexoAppRegistry {
     val all: List<NexoApp> = listOf(
         NexoApp(NexoAppIds.ROLEPLAY, "Personajes", "Habla 1 a 1 con voz, visión y memoria", Icons.Rounded.Forum, Color(0xFF7B52E0), Color(0xFF2E2F7A)),
-        NexoApp(NexoAppIds.SCENARIOS, "Roleplay", "Escenas con varios personajes: tú controlas a uno", Icons.Rounded.Groups, Color(0xFFE05297), Color(0xFF7A2E55)),
+        NexoApp(NexoAppIds.SCENARIOS, "Juego de rol", "Escenas con varios personajes: tú controlas a uno", Icons.Rounded.Groups, Color(0xFFE05297), Color(0xFF7A2E55)),
         NexoApp(NexoAppIds.STORE, "Tienda de personajes", "Descarga tarjetas de Chub y otras fuentes (NSFW opcional)", Icons.Rounded.Storefront, Color(0xFFF59E0B), Color(0xFF92400E)),
         NexoApp(NexoAppIds.CHAT, "Chat libre", "Conversa directo con el modelo", Icons.Rounded.Chat, Color(0xFF3B82F6), Color(0xFF1E3A8A)),
         NexoApp(NexoAppIds.TTS, "Texto a voz", "Pocket TTS y Kokoro por separado: escribe y escucha", Icons.Rounded.RecordVoiceOver, Color(0xFF2DD4BF), Color(0xFF0F766E)),
-        NexoApp(NexoAppIds.VOICE_STUDIO, "Voice Studio", "Estudio de voz: graba, edita, efectos, A/B/C/D, tomas y biblioteca (solo audio)", Icons.Rounded.Mic, Color(0xFFA78BFA), Color(0xFF5B21B6)),
+        NexoApp(NexoAppIds.VOICE_STUDIO, "Estudio de voz", "Estudio de voz: graba, edita, efectos, A/B/C/D, tomas y biblioteca (solo audio)", Icons.Rounded.Mic, Color(0xFFA78BFA), Color(0xFF5B21B6)),
         NexoApp(NexoAppIds.VISION, "Visión", "Describe y pregunta sobre imágenes", Icons.Rounded.RemoveRedEye, Color(0xFFF97316), Color(0xFF9A3412)),
         NexoApp(NexoAppIds.IMAGE_GEN, "Generador de imágenes", "Crea imágenes en tu teléfono", Icons.Rounded.Image, Color(0xFFEC4899), Color(0xFF9D174D)),
         NexoApp(NexoAppIds.STT, "Voz a texto", "Dictado en vivo, archivos de audio y modelos de voz (Whisper y Kroko)", Icons.Rounded.Subtitles, Color(0xFF8B5CF6), Color(0xFF4C1D95)),
-        NexoApp(NexoAppIds.PROMPT_LAB, "Laboratorio de prompts", "Prueba prompts de una sola vez", Icons.Rounded.Science, Color(0xFFEAB308), Color(0xFF854D0E)),
-        NexoApp(NexoAppIds.BENCHMARK, "Benchmark de modelos", "Mide la velocidad de tus modelos", Icons.Rounded.Speed, Color(0xFFEF4444), Color(0xFF7F1D1D)),
+        NexoApp(NexoAppIds.PROMPT_LAB, "Laboratorio de indicaciones", "Prueba indicaciones de una sola vez", Icons.Rounded.Science, Color(0xFFEAB308), Color(0xFF854D0E)),
+        NexoApp(NexoAppIds.BENCHMARK, "Prueba de rendimiento", "Mide la velocidad de tus modelos", Icons.Rounded.Speed, Color(0xFFEF4444), Color(0xFF7F1D1D)),
         NexoApp(NexoAppIds.MODELS, "Modelos", "Catálogo de recomendados, descargas, importar y borrar", Icons.Rounded.Memory, Color(0xFF06B6D4), Color(0xFF155E75)),
         NexoApp(NexoAppIds.HISTORY, "Historial", "Tus conversaciones anteriores", Icons.Rounded.History, Color(0xFF64748B), Color(0xFF1E293B)),
     )
@@ -148,12 +148,12 @@ fun NexoAppsScreen(onBack: () -> Unit, onOpenApp: (String) -> Unit) {
     val shown = NexoAppRegistry.visible.filter {
         query.isBlank() || it.name.contains(query, ignoreCase = true) || it.description.contains(query, ignoreCase = true)
     }
-    NexoScaffold(title = "Apps", subtitle = "Cada app funciona sola; Roleplay las junta todas", onBack = onBack) {
+    NexoScaffold(title = "Aplicaciones", subtitle = "Cada aplicación funciona sola; el juego de rol las junta todas", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar apps") },
+                placeholder = { Text("Buscar aplicaciones") },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),

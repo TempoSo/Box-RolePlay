@@ -261,8 +261,8 @@ fun NexoHomeScreen(
     )
     NexoActionCard(
       icon = Icons.Rounded.Apps,
-      title = "Tus apps",
-      subtitle = "Voz, visión, imágenes, benchmark… cada una por separado",
+      title = "Tus aplicaciones",
+      subtitle = "Voz, visión, imágenes, pruebas de rendimiento… cada una por separado",
       onClick = onApps,
     )
     NexoActionCard(

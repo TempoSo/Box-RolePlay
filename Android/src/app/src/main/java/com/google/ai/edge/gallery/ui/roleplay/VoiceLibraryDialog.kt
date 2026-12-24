@@ -209,7 +209,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                             Column(Modifier.weight(1f)) {
                                 Text("Limpiar la voz al guardar", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Quita DC, graves y hiss, reduce el ruido, elige el mejor tramo de hasta 12 s, iguala el volumen y convierte a WAV mono de 24 kHz. Recomendado para Pocket TTS, que clona la muestra tal cual suena.",
+                                    "Quita DC, graves y siseo, reduce el ruido, elige el mejor tramo de hasta 12 s, iguala el volumen y convierte a WAV mono de 24 kHz. Recomendado para Pocket TTS, que clona la muestra tal cual suena.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -284,7 +284,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                         IconButton(
                             onClick = {
                                 if (!SherpaPocketEngine.isLibraryAvailable() || !TtsManager.isModelReady(context)) {
-                                    Toast.makeText(context, "Falta el modelo o la librería de voz (Roleplay > Voz).", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Falta el modelo o la biblioteca de voz (Juego de rol > Voz).", Toast.LENGTH_LONG).show()
                                 } else {
                                     // Entre comillas para que también cuente con «Solo diálogo».
                                     TtsManager.speakAs(context, "\"" + testText.trim() + "\"", path)

@@ -399,24 +399,24 @@ fun BenchmarkResultsViewer(
                               verticalArrangement = Arrangement.spacedBy(8.dp),
                               modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
                             ) {
-                              StatRow(label = "Model", value = llmResult.baiscInfo.modelName)
+                              StatRow(label = "Modelo", value = llmResult.baiscInfo.modelName)
                               StatRow(
-                                label = "Accelerator",
+                                label = "Acelerador",
                                 value = llmResult.baiscInfo.accelerator,
                               )
                               StatRow(
-                                label = "Prefill tokens",
+                                label = "Tokens de prellenado",
                                 value = "${llmResult.baiscInfo.prefillTokens}",
                               )
                               StatRow(
-                                label = "Decode tokens",
+                                label = "Tokens de decodificación",
                                 value = "${llmResult.baiscInfo.decodeTokens}",
                               )
                               StatRow(
-                                label = "Number of runs",
+                                label = "Número de pasadas",
                                 value = "${llmResult.baiscInfo.numberOfRuns}",
                               )
-                              StatRow(label = "App version", value = llmResult.baiscInfo.appVersion)
+                              StatRow(label = "Versión de la app", value = llmResult.baiscInfo.appVersion)
                             }
                           }
 
@@ -498,10 +498,10 @@ fun BenchmarkResultsViewer(
                               val baselineStats =
                                 uiState.baselineResult?.benchmarkResult?.llmResult?.stats
                               ValueSeriesRow(
-                                label = "Prefill speed",
+                                label = "Velocidad de prellenado",
                                 valueSeries = llmResult.stats.prefillSpeed,
                                 aggregation = result.aggregation,
-                                unit = "tokens/sec",
+                                unit = "tokens/seg",
                                 baselineValueSeries =
                                   if (result.id != uiState.baselineResult?.id) {
                                     baselineStats?.prefillSpeed
@@ -516,10 +516,10 @@ fun BenchmarkResultsViewer(
                                   },
                               )
                               ValueSeriesRow(
-                                label = "Decode speed",
+                                label = "Velocidad de decodificación",
                                 valueSeries = llmResult.stats.decodeSpeed,
                                 aggregation = result.aggregation,
-                                unit = "tokens/sec",
+                                unit = "tokens/seg",
                                 baselineValueSeries =
                                   if (result.id != uiState.baselineResult?.id) {
                                     baselineStats?.decodeSpeed
@@ -534,10 +534,10 @@ fun BenchmarkResultsViewer(
                                   },
                               )
                               ValueSeriesRow(
-                                label = "Time to first token",
+                                label = "Tiempo hasta el primer token",
                                 valueSeries = llmResult.stats.timeToFirstToken,
                                 aggregation = result.aggregation,
-                                unit = "sec",
+                                unit = "s",
                                 baselineValueSeries =
                                   if (result.id != uiState.baselineResult?.id) {
                                     baselineStats?.timeToFirstToken
@@ -553,7 +553,7 @@ fun BenchmarkResultsViewer(
                                 lessIsBetter = true,
                               )
                               StatRow(
-                                label = "First init time",
+                                label = "Tiempo de la primera inicialización",
                                 value =
                                   String.format(
                                     Locale.getDefault(),
@@ -571,7 +571,7 @@ fun BenchmarkResultsViewer(
                               )
                               if (llmResult.stats.nonFirstInitTimeMs.valueCount > 1) {
                                 ValueSeriesRow(
-                                  label = "Steady init time",
+                                  label = "Tiempo de inicialización estable",
                                   valueSeries = llmResult.stats.nonFirstInitTimeMs,
                                   aggregation = result.aggregation,
                                   unit = "ms",
@@ -634,7 +634,7 @@ fun BenchmarkResultsViewer(
                                       aggregation = result.aggregation,
                                     )
                                   val clipData =
-                                    ClipData.newPlainText("benchmark results for ${modelName}", csv)
+                                    ClipData.newPlainText("resultados de benchmark de ${modelName}", csv)
                                   val clipEntry = ClipEntry(clipData = clipData)
                                   clipboard.setClipEntry(clipEntry = clipEntry)
                                 }
@@ -950,19 +950,19 @@ private fun getBenchmarkResultCsv(llmResult: LlmBenchmarkResult, aggregation: Ag
 
   val header =
     listOf(
-        "start time (ms)",
-        "end time (ms)",
-        "model name",
-        "accelerator",
-        "prefill tokens count",
-        "decode tokens count",
-        "runs count",
-        "app version",
-        "prefill speed (tokens/sec)",
-        "decode speed (tokens/sec)",
-        "time to first token (sec)",
-        "first init time (ms)",
-        "steady init time (ms)",
+        "hora de inicio (ms)",
+        "hora de fin (ms)",
+        "nombre del modelo",
+        "acelerador",
+        "cantidad de tokens de prellenado",
+        "cantidad de tokens de decodificación",
+        "número de pasadas",
+        "versión de la app",
+        "velocidad de prellenado (tokens/seg)",
+        "velocidad de decodificación (tokens/seg)",
+        "tiempo hasta el primer token (s)",
+        "tiempo de la primera inicialización (ms)",
+        "tiempo de inicialización estable (ms)",
       )
       .joinToString(",")
 

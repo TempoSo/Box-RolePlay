@@ -16,19 +16,19 @@ object WhisperCatalog {
   val models: List<Model> =
     listOf(
       whisper(
-        name = "Whisper Tiny (English)",
+        name = "Whisper Tiny (inglés)",
         file = "ggml-tiny.en.bin",
         description = "El más rápido, solo inglés (~74 MB).",
         size = 77_704_715L,
       ),
       whisper(
-        name = "Whisper Tiny (English · q8_0)",
+        name = "Whisper Tiny (inglés · q8_0)",
         file = "ggml-tiny.en-q8_0.bin",
         description = "Tiny en inglés casi sin pérdida (~42 MB): rapidísimo.",
         size = 43_550_795L,
       ),
       whisper(
-        name = "Whisper Tiny (English · q5_1)",
+        name = "Whisper Tiny (inglés · q5_1)",
         file = "ggml-tiny.en-q5_1.bin",
         description = "Tiny en inglés comprimido (~31 MB): el más ligero del catálogo.",
         size = 32_166_155L,
@@ -52,19 +52,19 @@ object WhisperCatalog {
         size = 32_152_673L,
       ),
       whisper(
-        name = "Whisper Base (English)",
+        name = "Whisper Base (inglés)",
         file = "ggml-base.en.bin",
         description = "Mejor precisión, solo inglés (~141 MB).",
         size = 147_964_211L,
       ),
       whisper(
-        name = "Whisper Base (English · q8_0)",
+        name = "Whisper Base (inglés · q8_0)",
         file = "ggml-base.en-q8_0.bin",
         description = "Base en inglés casi sin pérdida (~78 MB).",
         size = 81_781_811L,
       ),
       whisper(
-        name = "Whisper Base (English · q5_1)",
+        name = "Whisper Base (inglés · q5_1)",
         file = "ggml-base.en-q5_1.bin",
         description = "Base en inglés comprimido (~57 MB).",
         size = 59_721_011L,
@@ -88,19 +88,19 @@ object WhisperCatalog {
         size = 59_707_625L,
       ),
       whisper(
-        name = "Whisper Small (English)",
+        name = "Whisper Small (inglés)",
         file = "ggml-small.en.bin",
         description = "Alta precisión, solo inglés (~465 MB).",
         size = 487_614_201L,
       ),
       whisper(
-        name = "Whisper Small (English · q8_0)",
+        name = "Whisper Small (inglés · q8_0)",
         file = "ggml-small.en-q8_0.bin",
         description = "Small en inglés casi sin pérdida (~252 MB): mucha precisión en inglés.",
         size = 264_477_561L,
       ),
       whisper(
-        name = "Whisper Small (English · q5_1)",
+        name = "Whisper Small (inglés · q5_1)",
         file = "ggml-small.en-q5_1.bin",
         description = "Small en inglés comprimido (~181 MB).",
         size = 190_098_681L,
@@ -130,19 +130,19 @@ object WhisperCatalog {
         size = 1_533_763_059L,
       ),
       whisper(
-        name = "Whisper Medium (English)",
+        name = "Whisper Medium (inglés)",
         file = "ggml-medium.en.bin",
         description = "Muy buena precisión, solo inglés (~1,43 GB). En CPU tarda.",
         size = 1_533_774_781L,
       ),
       whisper(
-        name = "Whisper Medium (English · q8_0)",
+        name = "Whisper Medium (inglés · q8_0)",
         file = "ggml-medium.en-q8_0.bin",
         description = "Medium en inglés casi sin pérdida (~785 MB).",
         size = 823_382_461L,
       ),
       whisper(
-        name = "Whisper Medium (English · q5_0)",
+        name = "Whisper Medium (inglés · q5_0)",
         file = "ggml-medium.en-q5_0.bin",
         description = "Medium en inglés comprimido (~514 MB).",
         size = 539_225_533L,

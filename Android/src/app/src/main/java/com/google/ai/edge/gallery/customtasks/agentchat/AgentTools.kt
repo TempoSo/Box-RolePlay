@@ -64,17 +64,17 @@ class AgentTools() : ToolSet {
       if (skill != null) {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "Loading skill \"$skillName\"",
+            label = "Cargando habilidad \"$skillName\"",
             inProgress = true,
-            addItemTitle = "Load \"${skill.name}\"",
-            addItemDescription = "Description: ${skill.description}",
+            addItemTitle = "Cargar \"${skill.name}\"",
+            addItemDescription = "Descripción: ${skill.description}",
             customData = skill,
           )
         )
       } else {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "Failed to load skill \"$skillName\"",
+            label = "No se pudo cargar la habilidad \"$skillName\"",
             inProgress = false,
           )
         )
@@ -108,7 +108,7 @@ class AgentTools() : ToolSet {
       if (skill == null) {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "Failed to call skill \"$scriptName\"",
+            label = "No se pudo ejecutar la habilidad \"$scriptName\"",
             inProgress = false,
           )
         )
@@ -161,10 +161,10 @@ class AgentTools() : ToolSet {
       // Update progress.
       _actionChannel.send(
         SkillProgressAgentAction(
-          label = "Calling JS script \"${skillName}/${scriptName}\"",
+          label = "Ejecutando script JS \"${skillName}/${scriptName}\"",
           inProgress = true,
-          addItemTitle = "Call JS script: \"${skillName}/${scriptName}\"",
-          addItemDescription = "- URL: ${url.replace(LOCAL_URL_BASE, "")}\n- Data: $data",
+          addItemTitle = "Ejecutar script JS: \"${skillName}/${scriptName}\"",
+          addItemDescription = "- URL: ${url.replace(LOCAL_URL_BASE, "")}\n- Datos: $data",
           customData = skill,
         )
       )
@@ -233,10 +233,10 @@ class AgentTools() : ToolSet {
       Log.d(TAG, "Run intent. Intent: '$intent', parameters: '$parameters'")
       _actionChannel.send(
         SkillProgressAgentAction(
-          label = "Executing intent \"$intent\"",
+          label = "Ejecutando intent \"$intent\"",
           inProgress = true,
-          addItemTitle = "Execute intent \"$intent\"",
-          addItemDescription = "Parameters: $parameters",
+          addItemTitle = "Ejecutar intent \"$intent\"",
+          addItemDescription = "Parámetros: $parameters",
         )
       )
       if (IntentHandler.handleAction(context, intent, parameters)) {

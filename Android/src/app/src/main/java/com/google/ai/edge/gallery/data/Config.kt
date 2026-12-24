@@ -45,37 +45,37 @@ enum class ValueType {
 data class ConfigKey(val id: String, val label: String)
 
 object ConfigKeys {
-  val MAX_TOKENS = ConfigKey("max_tokens", "Max tokens")
+  val MAX_TOKENS = ConfigKey("max_tokens", "Tokens máximos")
   val TOPK = ConfigKey("topk", "TopK")
   val TOPP = ConfigKey("topp", "TopP")
-  val TEMPERATURE = ConfigKey("temperature", "Temperature")
-  val DEFAULT_MAX_TOKENS = ConfigKey("default_max_tokens", "Default max tokens")
-  val DEFAULT_TOPK = ConfigKey("default_topk", "Default TopK")
-  val DEFAULT_TOPP = ConfigKey("default_topp", "Default TopP")
-  val DEFAULT_TEMPERATURE = ConfigKey("default_temperature", "Default temperature")
-  val SUPPORT_IMAGE = ConfigKey("support_image", "Support image")
-  val SUPPORT_AUDIO = ConfigKey("support_audio", "Support audio")
-  val SUPPORT_TINY_GARDEN = ConfigKey("support_tiny_garden", "Support tiny garden")
-  val SUPPORT_MOBILE_ACTIONS = ConfigKey("support_mobile_actions", "Support mobile actions")
-  val SUPPORT_THINKING = ConfigKey("support_thinking", "Support thinking")
-  val ENABLE_THINKING = ConfigKey("enable_thinking", "Enable thinking")
-  val MAX_RESULT_COUNT = ConfigKey("max_result_count", "Max result count")
-  val USE_GPU = ConfigKey("use_gpu", "Use GPU")
-  val ACCELERATOR = ConfigKey("accelerator", "Accelerator")
-  val VISION_ACCELERATOR = ConfigKey("vision_accelerator", "Vision accelerator")
-  val COMPATIBLE_ACCELERATORS = ConfigKey("compatible_accelerators", "Compatible accelerators")
-  val WARM_UP_ITERATIONS = ConfigKey("warm_up_iterations", "Warm up iterations")
-  val BENCHMARK_ITERATIONS = ConfigKey("benchmark_iterations", "Benchmark iterations")
-  val ITERATIONS = ConfigKey("iterations", "Iterations")
-  val THEME = ConfigKey("theme", "Theme")
-  val NAME = ConfigKey("name", "Name")
-  val MODEL_TYPE = ConfigKey("model_type", "Model type")
-  val MODEL = ConfigKey("model", "Model")
+  val TEMPERATURE = ConfigKey("temperature", "Temperatura")
+  val DEFAULT_MAX_TOKENS = ConfigKey("default_max_tokens", "Tokens máximos por defecto")
+  val DEFAULT_TOPK = ConfigKey("default_topk", "TopK por defecto")
+  val DEFAULT_TOPP = ConfigKey("default_topp", "TopP por defecto")
+  val DEFAULT_TEMPERATURE = ConfigKey("default_temperature", "Temperatura por defecto")
+  val SUPPORT_IMAGE = ConfigKey("support_image", "Admite imagen")
+  val SUPPORT_AUDIO = ConfigKey("support_audio", "Admite audio")
+  val SUPPORT_TINY_GARDEN = ConfigKey("support_tiny_garden", "Admite Tiny Garden")
+  val SUPPORT_MOBILE_ACTIONS = ConfigKey("support_mobile_actions", "Admite Mobile Actions")
+  val SUPPORT_THINKING = ConfigKey("support_thinking", "Admite razonamiento")
+  val ENABLE_THINKING = ConfigKey("enable_thinking", "Activar razonamiento")
+  val MAX_RESULT_COUNT = ConfigKey("max_result_count", "Número máximo de resultados")
+  val USE_GPU = ConfigKey("use_gpu", "Usar GPU")
+  val ACCELERATOR = ConfigKey("accelerator", "Acelerador")
+  val VISION_ACCELERATOR = ConfigKey("vision_accelerator", "Acelerador de visión")
+  val COMPATIBLE_ACCELERATORS = ConfigKey("compatible_accelerators", "Aceleradores compatibles")
+  val WARM_UP_ITERATIONS = ConfigKey("warm_up_iterations", "Iteraciones de calentamiento")
+  val BENCHMARK_ITERATIONS = ConfigKey("benchmark_iterations", "Iteraciones de benchmark")
+  val ITERATIONS = ConfigKey("iterations", "Iteraciones")
+  val THEME = ConfigKey("theme", "Tema")
+  val NAME = ConfigKey("name", "Nombre")
+  val MODEL_TYPE = ConfigKey("model_type", "Tipo de modelo")
+  val MODEL = ConfigKey("model", "Modelo")
   val RESET_CONVERSATION_TURN_COUNT =
-    ConfigKey("reset_conversation_turn_count", "Number of turns before the conversation resets")
-  val PREFILL_TOKENS = ConfigKey("prefill_tokens", "Prefill tokens")
-  val DECODE_TOKENS = ConfigKey("decode_tokens", "Decode tokens")
-  val NUMBER_OF_RUNS = ConfigKey("number_of_runs", "Number of runs")
+    ConfigKey("reset_conversation_turn_count", "Número de turnos antes de reiniciar la conversación")
+  val PREFILL_TOKENS = ConfigKey("prefill_tokens", "Tokens de prefill")
+  val DECODE_TOKENS = ConfigKey("decode_tokens", "Tokens de decodificación")
+  val NUMBER_OF_RUNS = ConfigKey("number_of_runs", "Número de pasadas")
 }
 
 /**
@@ -227,7 +227,7 @@ fun createLlmChatConfigs(
   supportThinking: Boolean = false,
 ): List<Config> {
   // El contexto se elige en «Modelos → Editar» (por modelo, con el recomendado según RAM) y aquí
-  // solo se muestra como dato: ya no hay slider de "Max tokens" en la configuración del chat.
+  // solo se muestra como dato: ya no hay slider de "Tokens máximos" en la configuración del chat.
   val maxTokensConfig: Config =
     LabelConfig(key = ConfigKeys.MAX_TOKENS, defaultValue = "$defaultMaxToken")
   val configs =

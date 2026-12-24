@@ -81,18 +81,18 @@ class ChatHistoryViewModel @Inject constructor(
                 val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
                 val conversations = chatRepository.getAllConversationsSync()
                 val sb = StringBuilder()
-                sb.appendLine("Nexo Chat Export")
-                sb.appendLine("Exported: ${fmt.format(Date())}")
-                sb.appendLine("Total conversations: ${conversations.size}")
+                sb.appendLine("Exportación de chats de Nexo")
+                sb.appendLine("Exportado: ${fmt.format(Date())}")
+                sb.appendLine("Conversaciones en total: ${conversations.size}")
                 sb.appendLine("=".repeat(72))
                 conversations.forEachIndexed { i, conv ->
                     sb.appendLine()
-                    sb.appendLine("--- Conversation ${i + 1}: \"${conv.title}\" ---")
-                    if (conv.modelName.isNotEmpty()) sb.appendLine("Model: ${conv.modelName}")
-                    sb.appendLine("Date: ${fmt.format(Date(conv.createdAt))}")
+                    sb.appendLine("--- Conversación ${i + 1}: \"${conv.title}\" ---")
+                    if (conv.modelName.isNotEmpty()) sb.appendLine("Modelo: ${conv.modelName}")
+                    sb.appendLine("Fecha: ${fmt.format(Date(conv.createdAt))}")
                     sb.appendLine()
                     chatRepository.getMessagesSync(conv.id).forEach { msg ->
-                        val sender = if (msg.role == "user") "You" else "Assistant"
+                        val sender = if (msg.role == "user") "Tú" else "Asistente"
                         sb.appendLine("[${fmt.format(Date(msg.timestamp))}] $sender:")
                         sb.appendLine(msg.content)
                         sb.appendLine()
@@ -102,12 +102,12 @@ class ChatHistoryViewModel @Inject constructor(
                 val fileName = "nexo_chat_export_${System.currentTimeMillis()}.txt"
                 val saved = saveToDownloads(context, fileName, sb.toString())
                 withContext(Dispatchers.Main) {
-                    if (saved) Toast.makeText(context, "Saved to Downloads/$fileName", Toast.LENGTH_LONG).show()
-                    else Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+                    if (saved) Toast.makeText(context, "Guardado en Descargas/$fileName", Toast.LENGTH_LONG).show()
+                    else Toast.makeText(context, "Error al exportar", Toast.LENGTH_SHORT).show()
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Error al exportar", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -118,14 +118,14 @@ class ChatHistoryViewModel @Inject constructor(
             try {
                 val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
                 val sb = StringBuilder()
-                sb.appendLine("Nexo Chat Export")
-                sb.appendLine("Conversation: ${conversation.title}")
-                if (conversation.modelName.isNotEmpty()) sb.appendLine("Model: ${conversation.modelName}")
-                sb.appendLine("Exported: ${fmt.format(Date())}")
+                sb.appendLine("Exportación de chats de Nexo")
+                sb.appendLine("Conversación: ${conversation.title}")
+                if (conversation.modelName.isNotEmpty()) sb.appendLine("Modelo: ${conversation.modelName}")
+                sb.appendLine("Exportado: ${fmt.format(Date())}")
                 sb.appendLine("=".repeat(72))
                 sb.appendLine()
                 messages.forEach { msg ->
-                    val sender = if (msg.role == "user") "You" else "Assistant"
+                    val sender = if (msg.role == "user") "Tú" else "Asistente"
                     sb.appendLine("[${fmt.format(Date(msg.timestamp))}] $sender:")
                     sb.appendLine(msg.content)
                     sb.appendLine()
@@ -134,12 +134,12 @@ class ChatHistoryViewModel @Inject constructor(
                 val fileName = "nexo_${safeName}_${System.currentTimeMillis()}.txt"
                 val saved = saveToDownloads(context, fileName, sb.toString())
                 withContext(Dispatchers.Main) {
-                    if (saved) Toast.makeText(context, "Saved to Downloads/$fileName", Toast.LENGTH_LONG).show()
-                    else Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+                    if (saved) Toast.makeText(context, "Guardado en Descargas/$fileName", Toast.LENGTH_LONG).show()
+                    else Toast.makeText(context, "Error al exportar", Toast.LENGTH_SHORT).show()
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, "Export failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Error al exportar", Toast.LENGTH_SHORT).show()
                 }
             }
         }

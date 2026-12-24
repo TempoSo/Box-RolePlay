@@ -151,7 +151,7 @@ fun NexoSettingsScreen(
       NexoActionCard(
         icon = Icons.Rounded.Backup,
         title = "Copia de seguridad",
-        subtitle = status ?: "Personajes, recuerdos, personas, presets y escenas en un .zip (sin chats)",
+        subtitle = status ?: "Personajes, recuerdos, personas, ajustes guardados y escenas en un .zip (sin chats)",
         onClick = {
           scope.launch {
             runCatching {
@@ -183,8 +183,8 @@ fun NexoSettingsScreen(
       )
       NexoActionCard(
         icon = Icons.Rounded.BugReport,
-        title = "Exportar logs",
-        subtitle = "Para reportar errores: log de las últimas sesiones, equipo, último cierre y modo diagnóstico",
+        title = "Exportar registros",
+        subtitle = "Para reportar errores: registro de las últimas sesiones, equipo, último cierre y modo diagnóstico",
         onClick = {
           scope.launch(Dispatchers.IO) { runCatching { LogExporter.share(context) } }
         },
@@ -193,13 +193,13 @@ fun NexoSettingsScreen(
         icon = Icons.Rounded.Delete,
         title = "Borrar registros guardados",
         subtitle = clearLogsStatus
-          ?: "Limpia las sesiones de log y el diagnóstico anterior sin borrar chats ni modelos (para pruebas limpias)",
+          ?: "Limpia las sesiones de registro y el diagnóstico anterior sin borrar chats ni modelos (para pruebas limpias)",
         onClick = { showClearLogs = true },
       )
       NexoActionCard(
         icon = Icons.Rounded.BugReport,
         title = "Modo diagnóstico",
-        subtitle = "Guarda en el log el prompt exacto, la respuesta cruda, los tokens/s y por qué paró cada respuesta (últimas 30). Incluye tus chats: revisa el reporte antes de compartirlo.",
+        subtitle = "Guarda en el registro la instrucción exacta, la respuesta sin procesar, los tokens/s y por qué paró cada respuesta (últimas 30). Incluye tus chats: revisa el informe antes de compartirlo.",
         onClick = {
           diagOn = !diagOn
           com.google.ai.edge.gallery.data.characters.DiagLog.setEnabled(context, diagOn)

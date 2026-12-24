@@ -73,7 +73,7 @@ fun ImageGenScreen(
 
     LaunchedEffect(uiState.imageSaved) {
         if (uiState.imageSaved) {
-            snackbarHostState.showSnackbar("Saved to Pictures/LocalDiffusion")
+            snackbarHostState.showSnackbar("Guardado en Imágenes/LocalDiffusion")
             viewModel.clearSavedFlag()
         }
     }
@@ -102,7 +102,7 @@ fun ImageGenScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.FileOpen, contentDescription = null)
-                        Text("  Import GGUF model", fontWeight = FontWeight.SemiBold)
+                        Text("  Importar modelo GGUF", fontWeight = FontWeight.SemiBold)
                     }
                     return@Column
                 }
@@ -115,7 +115,7 @@ fun ImageGenScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.Download, contentDescription = null)
-                        Text("  Save to Gallery", fontWeight = FontWeight.SemiBold)
+                        Text("  Guardar en la galería", fontWeight = FontWeight.SemiBold)
                     }
                 } else if (!uiState.isGenerating) {
                     EmptyImagePlaceholder()
@@ -142,8 +142,8 @@ fun ImageGenScreen(
         OutlinedTextField(
             value = uiState.prompt,
             onValueChange = viewModel::updatePrompt,
-            label = { Text("Prompt") },
-            placeholder = { Text("A photorealistic cat on a sofa...") },
+            label = { Text("Indicación") },
+            placeholder = { Text("Un gato fotorrealista en un sofá...") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4,
@@ -154,7 +154,7 @@ fun ImageGenScreen(
         OutlinedTextField(
             value = uiState.negativePrompt,
             onValueChange = viewModel::updateNegativePrompt,
-            label = { Text("Negative prompt") },
+            label = { Text("Indicación negativa") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 1,
             maxLines = 3,
@@ -170,7 +170,7 @@ fun ImageGenScreen(
 
         // Steps slider
         SettingSlider(
-            label = "Steps",
+            label = "Pasos",
             value = uiState.steps.toFloat(),
             valueRange = 1f..50f,
             displayValue = uiState.steps.toString(),
@@ -180,7 +180,7 @@ fun ImageGenScreen(
 
         // CFG scale slider
         SettingSlider(
-            label = "CFG Scale",
+            label = "Escala CFG",
             value = uiState.cfgScale,
             valueRange = 1f..20f,
             displayValue = "%.1f".format(uiState.cfgScale),
@@ -195,7 +195,7 @@ fun ImageGenScreen(
                     enabled = !uiState.isGenerating && uiState.prompt.isNotBlank(),
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
-                    Text("  Generate", fontWeight = FontWeight.SemiBold)
+                    Text("  Generar", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -216,7 +216,7 @@ private fun GeneratedImageCard(bitmap: Bitmap) {
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "Generated image",
+            contentDescription = "Imagen generada",
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -242,7 +242,7 @@ private fun EmptyImagePlaceholder() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
             )
             Text(
-                "Enter a prompt and tap Generate",
+                "Escribe una indicación y pulsa Generar",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             )
@@ -267,7 +267,7 @@ private fun GenerationProgressCard(step: Int, total: Int) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            if (total > 0) "Step $step / $total" else "Starting...",
+            if (total > 0) "Paso $step / $total" else "Iniciando...",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -294,13 +294,13 @@ private fun ModelNotReadyPlaceholder(status: ModelInitializationStatusType?) {
             if (status == ModelInitializationStatusType.INITIALIZING) {
                 CircularProgressIndicator()
                 Text(
-                    "Loading model...",
+                    "Cargando modelo...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(
-                    "Download a model to get started",
+                    "Descarga un modelo para empezar",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -344,7 +344,7 @@ private fun SizeSelector(
     enabled: Boolean,
 ) {
     Column {
-        Text("Size", style = MaterialTheme.typography.labelMedium)
+        Text("Tamaño", style = MaterialTheme.typography.labelMedium)
         Spacer(modifier = Modifier.height(4.dp))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             IMAGE_SIZE_PRESETS.forEachIndexed { index, size ->
@@ -377,7 +377,7 @@ private fun ImportingDialog(progress: Float) {
                 modifier = Modifier.size(64.dp),
             )
             Text(
-                "Importing model… ${(progress * 100).toInt()}%",
+                "Importando modelo… ${(progress * 100).toInt()}%",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

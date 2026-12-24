@@ -25,11 +25,11 @@ import kotlinx.coroutines.launch
 class WhisperTask @Inject constructor() : CustomTask {
     override val task: Task = Task(
         id = BuiltInTaskId.WHISPER,
-        label = "Voice Input",
+        label = "Entrada de voz",
         category = Category.VOICE,
         icon = Icons.Outlined.Mic,
-        description = "On-device speech-to-text using Whisper. Fully offline — audio never leaves your device.",
-        shortDescription = "On-device speech transcription",
+        description = "Transcripción de voz en el dispositivo con Whisper. Totalmente sin conexión: el audio nunca sale de tu teléfono.",
+        shortDescription = "Transcripción de voz local",
         models = WhisperCatalog.models.toMutableList(),
     )
 
@@ -47,7 +47,7 @@ class WhisperTask @Inject constructor() : CustomTask {
                 model.instance = engine
                 onDone("")
             } else {
-                onDone("Failed to load Whisper model from $modelPath")
+                onDone("No se pudo cargar el modelo Whisper desde $modelPath")
             }
         }
     }

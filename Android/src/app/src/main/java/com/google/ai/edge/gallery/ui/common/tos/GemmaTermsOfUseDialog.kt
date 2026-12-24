@@ -72,14 +72,14 @@ fun GemmaTermsOfUseDialog(
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
           Text(
             buildAnnotatedString {
-              append("Gemma models on the Google AI Edge Gallery app are governed by the ")
+              append("Los modelos Gemma en la aplicación Google AI Edge Gallery se rigen por los ")
               append(
                 buildTrackableUrlAnnotatedString(
                   url = "https://ai.google.dev/gemma/terms",
-                  linkText = "Gemma Terms of Service",
+                  linkText = "Términos del Servicio de Gemma",
                 )
               )
-              append(". Please review these terms and ensure you agree before continuing.")
+              append(". Revisa estos términos y asegúrate de aceptarlos antes de continuar.")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

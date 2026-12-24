@@ -640,7 +640,7 @@ fun GlobalModelManager(
             showImportingDialog = false
 
             // Show a snack bar for successful import.
-            scope.launch { snackbarHostState.showSnackbar("Model imported successfully") }
+            scope.launch { snackbarHostState.showSnackbar("Modelo importado correctamente") }
           },
         )
       }
@@ -691,8 +691,8 @@ fun GlobalModelManager(
         )
       },
       onDismissRequest = { showUnsupportedFileTypeDialog = false },
-      title = { Text("Unsupported file type") },
-      text = { Text("Only \".task\", \".litertlm\", or \".gguf\" file types are supported.") },
+      title = { Text("Tipo de archivo no compatible") },
+      text = { Text("Solo se admiten archivos .task, .litertlm o .gguf.") },
       confirmButton = {
         Button(onClick = { showUnsupportedFileTypeDialog = false }) {
           Text(stringResource(R.string.ok))
@@ -712,8 +712,8 @@ fun GlobalModelManager(
         )
       },
       onDismissRequest = { showUnsupportedWebModelDialog = false },
-      title = { Text("Unsupported model type") },
-      text = { Text("Looks like the model is a web-only model and is not supported by the app.") },
+      title = { Text("Tipo de modelo no compatible") },
+      text = { Text("Parece que el modelo es solo para web y la app no lo admite.") },
       confirmButton = {
         Button(onClick = { showUnsupportedWebModelDialog = false }) {
           Text(stringResource(R.string.ok))

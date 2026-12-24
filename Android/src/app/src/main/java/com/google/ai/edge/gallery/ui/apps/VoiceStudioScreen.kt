@@ -444,7 +444,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       val pcm = withContext(Dispatchers.IO) { WavReader.parse(bytes) }
       if (pcm == null) {
-        Toast.makeText(context, "Ese WAV no es legible (se admite PCM de 8/16/24/32 bits o float).", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Ese WAV no es legible (se admite PCM de 8/16/24/32 bits o coma flotante).", Toast.LENGTH_LONG).show()
         return@launch
       }
       val sample = StudioSample(bytes, name, pcm)
@@ -611,7 +611,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             store.addSupertonicStyle(bytes, name, parseTags(importTags), importNotes)
           }
         if (saved == null) {
-          Toast.makeText(context, "Ese archivo no es un voice.bin de Supertonic 3 válido (51.760 bytes, dims 1×50×256 + 1×8×16).", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, "Ese archivo no es un voice.bin de Supertonic 3 válido (51.760 bytes, dimensiones 1×50×256 + 1×8×16).", Toast.LENGTH_LONG).show()
         } else {
           if (importUseDefault) setDefault(saved.ref)
           importName = ""
@@ -769,7 +769,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   }
 
   NexoScaffold(
-    title = "Voice Studio",
+    title = "Estudio de voz",
     subtitle = "Estudio de voz de bolsillo · solo audio, 100 % local",
     onBack = onBack,
   ) {
@@ -864,7 +864,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               }
               val raw = VoiceLab.metrics(VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, secFrom(), secTo()), sample.pcm.sampleRate)
               Text(
-                "Antes de FX · pico %.0f dBFS · RMS %.0f dBFS · tono %s · saturación %.1f %%".format(
+                "Antes de efectos · pico %.0f dBFS · RMS %.0f dBFS · tono %s · saturación %.1f %%".format(
                   raw.peakDb,
                   raw.rmsDb,
                   analysis?.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d",
@@ -874,7 +874,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               )
               analysis?.let { a ->
                 Text(
-                  "Después de FX · pico %.0f dBFS · RMS %.0f dBFS · puerta cerrada %.0f %%".format(a.after.peakDb, a.after.rmsDb, a.gatePct),
+                  "Después de efectos · pico %.0f dBFS · RMS %.0f dBFS · puerta cerrada %.0f %%".format(a.after.peakDb, a.after.rmsDb, a.gatePct),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.primary,
                 )
@@ -882,7 +882,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
               TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Ocultar mesa de efectos" else "Mesa de efectos y ajustes") }
               if (advanced) {
-                Text("Preset", style = MaterialTheme.typography.labelLarge)
+                Text("Ajuste predefinido", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                   VoiceFx.PRESETS.forEach { (name, chain) ->
                     FilterChip(
@@ -898,7 +898,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 SliderRow("Compresor", "%.1f:1".format(config.fx.compRatio), (config.fx.compRatio - 1f) / 7f, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(compRatio = 1f + v * 7f)))
                 }
-                SliderRow("De-esser", "${(config.fx.deEsser * 100).toInt()} %", config.fx.deEsser, 0f..1f) { v ->
+                SliderRow("Reductor de sibilantes", "${(config.fx.deEsser * 100).toInt()} %", config.fx.deEsser, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(deEsser = v)))
                 }
                 SliderRow("Presencia", "%.2f".format(config.fx.brightness), config.fx.brightness, -1f..1f) { v ->
@@ -995,7 +995,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   Text(if (playing == "original") "Detener" else "A · Original")
                 }
                 OutlinedButton(onClick = { playBytes("fx", result.fxWav) }, modifier = Modifier.widthIn(min = 96.dp)) {
-                  Text(if (playing == "fx") "Detener" else "B · Con FX")
+                  Text(if (playing == "fx") "Detener" else "B · Con efectos")
                 }
                 OutlinedButton(onClick = { playBytes("reference", result.reference.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
                   Text(if (playing == "reference") "Detener" else "C · Referencia")
@@ -1041,7 +1041,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   Text("Exportar WAV")
                 }
                 TextButton(onClick = { pendingBytes = result.fxWav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_fx.wav") }) {
-                  Text("Exportar con FX")
+                  Text("Exportar con efectos")
                 }
               }
               audioCheck?.let { report ->
@@ -1050,7 +1050,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     Text("Comprobación de «${chosen.label}»", style = MaterialTheme.typography.titleSmall)
                     if (report.clean) {
                       Text(
-                        "Sin avisos: no hay silencios largos, clipping ni saltos de volumen.",
+                        "Sin avisos: no hay silencios largos, saturación ni saltos de volumen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
@@ -1468,7 +1468,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             Text("Pocket MediaPipe · voz lateral PKTV", style = MaterialTheme.typography.titleSmall)
             Text(
               if (activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete)
-                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas del modelo sin importar nada (por ejemplo lola en el bundle español; alba y las demás en el inglés/multilingüe)."
+                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas del modelo sin importar nada (por ejemplo lola en el paquete español; alba y las demás en el inglés/multilingüe)."
               else
                 "Activa primero un modelo Pocket MediaPipe completo para poder importar voces laterales (.bin PKTV).",
               style = MaterialTheme.typography.bodySmall,
@@ -1480,7 +1480,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               modifier = Modifier.fillMaxWidth(),
             ) { Text("Elegir voz lateral (.bin PKTV)") }
             Text(
-              "Formato PKTV: cabecera «PKTV» + uint32 T + T frames de 24.576 bytes (bfloat16). Se valida antes de copiar.",
+              "Formato PKTV: cabecera «PKTV» + uint32 T + T tramas de 24.576 bytes (bfloat16). Se valida antes de copiar.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1497,8 +1497,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             listOf(
               "1. Abre «Tomas» y lee el guion por defecto (o edítalo); el contador te dice si durará 5-12 s. Graba en silencio y sin saturar.",
               "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
-              "3. Elige un preset (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, de-esser y presencia.",
-              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con FX / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares. «Comprobar audio» marca silencios, clipping y saltos de volumen con su tramo.",
+              "3. Elige un ajuste predefinido (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, reductor de sibilantes y presencia.",
+              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con efectos / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares. «Comprobar audio» marca silencios, saturación y saltos de volumen con su tramo.",
               "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
               "6. Guarda con nombre, etiquetas y notas; márcala como predeterminada o expórtala a WAV.",
               "7. En «Texto a voz», usa esa voz guardada y escribe el texto allí (además del refuerzo local).",
@@ -1512,8 +1512,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               "Es procesamiento local con DSP clásico, RNNoise o DPDFNet opcionales: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
               "DPDFNet (10,5 MB) va incluido en el APK y funciona sin red; RNNoise y él limpian la misma muestra para poder compararlos.",
               "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
-              "«Comprobar audio» es una auditoría de señal (silencio, clipping, volumen): avisa del tramo, pero no mide naturalidad ni parecido con la voz.",
-              "El guion de «Tomas» es solo referencia para leer: no genera voz. Voice Studio no hace clonación ni conversión de timbre.",
+              "«Comprobar audio» es una auditoría de señal (silencio, saturación, volumen): avisa del tramo, pero no mide naturalidad ni parecido con la voz.",
+              "El guion de «Tomas» es solo referencia para leer: no genera voz. El estudio de voz no hace clonación ni conversión de timbre.",
               "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta (el guion sí se guarda).",
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
           }
@@ -1587,8 +1587,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           Text("Formato: ${info?.format ?: "desconocido"} · ${info?.sampleRate ?: 0} Hz · ${info?.channels ?: 0} canal(es) · ${info?.bits ?: 0} bits")
           Text("Duración: %.2f s · tamaño: %.0f KB".format(info?.seconds ?: 0f, (info?.bytes ?: 0L) / 1024f))
           analysis?.let { a ->
-            Text("Pico antes/después de FX: %.0f / %.0f dBFS".format(a.before.peakDb, a.after.peakDb))
-            Text("RMS antes/después de FX: %.0f / %.0f dBFS".format(a.before.rmsDb, a.after.rmsDb))
+            Text("Pico antes/después de efectos: %.0f / %.0f dBFS".format(a.before.peakDb, a.after.peakDb))
+            Text("RMS antes/después de efectos: %.0f / %.0f dBFS".format(a.before.rmsDb, a.after.rmsDb))
             Text("Tono aproximado: ${a.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d"} · puerta: %.0f %%".format(a.gatePct))
             Text("Original → limpia: %.1f s → %.1f s".format(a.basic.report.inSeconds, a.basic.report.outSeconds))
             Text("SNR antes/después: %s → %s".format(

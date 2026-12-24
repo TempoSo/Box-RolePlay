@@ -28,7 +28,7 @@ class ScenarioTest {
     @Test fun noNarrator() {
         val p = ScenePromptBuilder.build("", "", members, "", narrator = false)
         assertFalse(p.contains("Narrator"))
-        assertTrue(p.contains("The User is User."))
+        assertTrue(p.contains("The User is Usuario."))
     }
 
     @Test fun sinPersonaUsaThePlayer() {

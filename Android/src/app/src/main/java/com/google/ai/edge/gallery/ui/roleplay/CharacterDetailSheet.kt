@@ -314,7 +314,7 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
                 }
                 if (report.loreEntries > 0) {
                     Text(
-                        "Lorebook: ${CharacterBudget.group(report.loreEntries)} entradas · entran hasta " +
+                        "Mundo: ${CharacterBudget.group(report.loreEntries)} entradas · entran hasta " +
                             "${CharacterBudget.group(report.loreMaxEntries)} por turno.",
                         style = MaterialTheme.typography.labelSmall,
                     )

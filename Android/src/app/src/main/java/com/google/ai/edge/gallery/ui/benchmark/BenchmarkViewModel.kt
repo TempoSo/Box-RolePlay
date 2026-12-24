@@ -46,10 +46,10 @@ import kotlinx.coroutines.launch
 private const val TAG = "AGBenchmarkVM"
 
 enum class Aggregation(val label: String) {
-  AVG(label = "avg"),
-  MEDIAN(label = "median"),
-  MIN(label = "min"),
-  MAX(label = "max"),
+  AVG(label = "Promedio"),
+  MEDIAN(label = "Mediana"),
+  MIN(label = "Mín."),
+  MAX(label = "Máx."),
   // P25(label = "p25"),
   // P75(label = "p75"),
 }

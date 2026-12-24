@@ -4,7 +4,7 @@
       "name": "Gemma-4-E2B-it",
       "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
       "modelFile": "gemma-4-E2B-it.litertlm",
-      "description": "A variant of Gemma 4 E2B ready for deployment on Android using [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md). It supports multi-modality input, with up to 32K context length. **Gemma 4 is now available!**",
+      "description": "Variante de Gemma 4 E2B lista para Android con [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md). Admite entrada multimodal y hasta 32 000 tokens de contexto. **¡Gemma 4 ya está disponible!**",
       "sizeInBytes": 2583085056,
       "minDeviceMemoryInGb": 8,
       "commitHash": "7fa1d78473894f7e736a21d920c3aa80f950c0db",
@@ -39,7 +39,7 @@
       "name": "Gemma-4-E4B-it",
       "modelId": "litert-community/gemma-4-E4B-it-litert-lm",
       "modelFile": "gemma-4-E4B-it.litertlm",
-      "description": "A variant of Gemma 4 E4B ready for deployment on Android using [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md). It supports multi-modality input, with up to 32K context length. **Gemma 4 is now available!**",
+      "description": "Variante de Gemma 4 E4B lista para Android con [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md). Admite entrada multimodal y hasta 32 000 tokens de contexto. **¡Gemma 4 ya está disponible!**",
       "sizeInBytes": 3654467584,
       "minDeviceMemoryInGb": 12,
       "commitHash": "9695417f248178c63a9f318c6e0c56cb917cb837",
@@ -74,7 +74,7 @@
       "name": "Gemma3-1B-IT",
       "modelId": "litert-community/Gemma3-1B-IT",
       "modelFile": "gemma3-1b-it-int4.litertlm",
-      "description": "A variant of [google/Gemma-3-1B-IT](https://huggingface.co/google/Gemma-3-1B-IT) with 4-bit quantization ready for deployment on Android using [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
+      "description": "Variante de [google/Gemma-3-1B-IT](https://huggingface.co/google/Gemma-3-1B-IT) con cuantización de 4 bits lista para Android con [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
       "sizeInBytes": 584417280,
       "minDeviceMemoryInGb": 6,
       "commitHash": "42d538a932e8d5b12e6b3b455f5572560bd60b2c",
@@ -85,14 +85,20 @@
         "maxTokens": 1024,
         "accelerators": "gpu,npu,cpu"
       },
-      "taskTypes": ["llm_chat", "llm_prompt_lab"],
-      "bestForTaskTypes": ["llm_chat", "llm_prompt_lab"]
+      "taskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ],
+      "bestForTaskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ]
     },
     {
       "name": "Qwen2.5-1.5B-Instruct",
       "modelId": "litert-community/Qwen2.5-1.5B-Instruct",
       "modelFile": "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
-      "description": "A variant of [Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) ready for deployment on Android using [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
+      "description": "Variante de [Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) lista para Android con [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
       "sizeInBytes": 1597931520,
       "minDeviceMemoryInGb": 4,
       "commitHash": "19edb84c69a0212f29a6ef17ba0d6f278b6a1614",
@@ -103,13 +109,16 @@
         "maxTokens": 4096,
         "accelerators": "gpu,npu,cpu"
       },
-      "taskTypes": ["llm_chat", "llm_prompt_lab"]
+      "taskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ]
     },
     {
       "name": "DeepSeek-R1-Distill-Qwen-1.5B",
       "modelId": "litert-community/DeepSeek-R1-Distill-Qwen-1.5B",
       "modelFile": "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm",
-      "description": "A variant of [deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B) ready for deployment on Android using [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
+      "description": "Variante de [deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B](https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B) lista para Android con [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md).",
       "sizeInBytes": 1833451520,
       "minDeviceMemoryInGb": 4,
       "commitHash": "e34bb88632342d1f9640bad579a45134eb1cf988",
@@ -120,13 +129,16 @@
         "maxTokens": 4096,
         "accelerators": "gpu,npu,cpu"
       },
-      "taskTypes": ["llm_chat", "llm_prompt_lab"]
+      "taskTypes": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ]
     },
     {
       "name": "TinyGarden-270M",
       "modelId": "litert-community/functiongemma-270m-ft-tiny-garden",
       "modelFile": "tiny_garden_q8_ekv1024.litertlm",
-      "description": "Fine-tuned Function Gemma 270M model for Tiny Garden.",
+      "description": "Modelo Function Gemma 270M afinado para Tiny Garden.",
       "sizeInBytes": 288964608,
       "minDeviceMemoryInGb": 4,
       "commitHash": "c205853ff82da86141a1105faa2344a8b176dfe7",
@@ -149,7 +161,7 @@
       "modelId": "jegly/mobile_actions_q8_ekv1024.litertlm",
       "modelFile": "mobile_actions_q8_ekv1024.litertlm",
       "url": "https://huggingface.co/jegly/mobile_actions_q8_ekv1024.litertlm/resolve/main/mobile_actions_q8_ekv1024.litertlm?download=true",
-      "description": "Fine-tuned Function Gemma 270M model for Mobile Actions.",
+      "description": "Modelo Function Gemma 270M afinado para Mobile Actions.",
       "sizeInBytes": 288964608,
       "minDeviceMemoryInGb": 4,
       "commitHash": "491f610",

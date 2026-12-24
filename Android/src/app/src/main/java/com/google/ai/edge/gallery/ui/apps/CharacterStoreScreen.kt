@@ -106,7 +106,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
   pendingLore?.let { lore ->
     AlertDialog(
       onDismissRequest = { viewModel.dismissLore() },
-      title = { Text("Lorebook: ${lore.name}") },
+      title = { Text("Libro de contexto: ${lore.name}") },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("${lore.entryCount} entradas. Elige el personaje al que se añaden (las entradas que ya tiene se conservan).", style = MaterialTheme.typography.bodySmall)
@@ -154,7 +154,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            "Chub (usuario/proyecto), lorebook de Chub (se añade a un personaje), Pygmalion, RisuRealm, AI Character Cards (AICC/autor/tarjeta), Perchance (experimental), JannyAI (puede fallar por su protección anti-bots) o un enlace directo a .png/.json.",
+            "Chub (usuario/proyecto), libro de contexto de Chub (se añade a un personaje), Pygmalion, RisuRealm, AI Character Cards (AICC/autor/tarjeta), Perchance (experimental), JannyAI (puede fallar por su protección antibots) o un enlace directo a .png/.json.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

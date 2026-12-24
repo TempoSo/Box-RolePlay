@@ -132,7 +132,7 @@ fun ExampleCustomTaskScreen(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(16.dp),
       ) {
-        Text("Text color: ")
+        Text("Color de texto: ")
         for (color in colors) {
           Box(
             modifier =

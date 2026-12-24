@@ -92,9 +92,9 @@ fun PromoBannerGm4(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
           .padding(horizontal = 16.dp)
           .padding(top = 16.dp, bottom = 8.dp)
     ) {
-      Text(text = "Gemma 4: now available", style = MaterialTheme.typography.titleMedium)
+      Text(text = "Gemma 4: ya disponible", style = MaterialTheme.typography.titleMedium)
       Text(
-        "Gemma 4 brings frontier intelligence to your mobile and edge devices.",
+        "Gemma 4 lleva la inteligencia de vanguardia a tu móvil y a tus dispositivos locales.",
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
         modifier = Modifier.padding(top = 4.dp),
       )
@@ -103,13 +103,13 @@ fun PromoBannerGm4(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
       ) {
-        TextButton(onClick = onDismiss, contentPadding = BUTTON_PADDING) { Text("Dismiss") }
+        TextButton(onClick = onDismiss, contentPadding = BUTTON_PADDING) { Text("Descartar") }
         Button(
           onClick = { uriHandler.openUri("https://ai.google.dev/gemma") },
           modifier = Modifier.padding(start = 8.dp).height(32.dp),
           contentPadding = BUTTON_PADDING,
         ) {
-          Text("Read more")
+          Text("Leer más")
         }
       }
     }

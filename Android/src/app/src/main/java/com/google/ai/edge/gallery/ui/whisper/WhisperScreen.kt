@@ -82,7 +82,7 @@ fun WhisperScreen(
         if (!modelReady) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Download and initialize a Whisper model to get started",
+                    "Descarga e inicializa un modelo Whisper para empezar",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -98,7 +98,7 @@ fun WhisperScreen(
             uiState.isTranscribing -> {
                 CircularProgressIndicator(modifier = Modifier.size(80.dp))
                 Text(
-                    "Transcribing…",
+                    "Transcribiendo…",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -111,10 +111,10 @@ fun WhisperScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Icon(Icons.Outlined.Stop, contentDescription = "Stop", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Outlined.Stop, contentDescription = "Detener", modifier = Modifier.size(36.dp))
                 }
                 Text(
-                    "Recording… tap to stop",
+                    "Grabando… toca para parar",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold,
@@ -134,11 +134,11 @@ fun WhisperScreen(
                         containerColor = MaterialTheme.colorScheme.primary,
                     ),
                 ) {
-                    Icon(Icons.Outlined.Mic, contentDescription = "Record", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Outlined.Mic, contentDescription = "Grabar", modifier = Modifier.size(36.dp))
                 }
                 Text(
-                    if (!hasPermission) "Tap to grant microphone permission"
-                    else "Tap to start recording",
+                    if (!hasPermission) "Toca para dar permiso al micrófono"
+                    else "Toca para empezar a grabar",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -159,17 +159,17 @@ fun WhisperScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Transcript", style = MaterialTheme.typography.labelMedium,
+                        Text("Transcripción", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary)
                         Row {
                             IconButton(onClick = {
                                 clipboard.setText(AnnotatedString(uiState.transcript))
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy",
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copiar",
                                     modifier = Modifier.size(18.dp))
                             }
                             IconButton(onClick = { viewModel.clearTranscript() }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Clear",
+                                Icon(Icons.Outlined.Delete, contentDescription = "Borrar",
                                     modifier = Modifier.size(18.dp))
                             }
                         }

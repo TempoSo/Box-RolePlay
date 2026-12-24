@@ -96,7 +96,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
 
   fun search() {
     val repo = HfApi.parseRepoId(repoInput)
-    if (repo == null) { status = "Escribe un repo como usuario/nombre o pega el enlace de huggingface.co"; return }
+    if (repo == null) { status = "Escribe un repositorio como usuario/nombre o pega el enlace de huggingface.co"; return }
     busy = true; status = "Leyendo $repo…"; variants = emptyList(); picked = null
     scope.launch {
       // BUG-013: el TTS necesita el árbol sin filtrar; HfClient.files() solo ve .gguf/.litertlm.
@@ -136,7 +136,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             ?: it.firstOrNull()
         status = if (it.isEmpty()) "No encontré ningún modelo de voz compatible (Pocket, Kokoro, Supertonic o Pocket MediaPipe) en ese repositorio."
         else "${it.size} modelo(s) compatible(s) encontrado(s). Elige uno:"
-      }.onFailure { status = "No se pudo leer el repo: ${it.message}" }
+      }.onFailure { status = "No se pudo leer el repositorio: ${it.message}" }
     }
   }
 
@@ -231,11 +231,11 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           enabled = !busy,
           singleLine = true,
           label = { Text("Repositorio o enlace") },
-          placeholder = { Text("Pega aquí un repo o enlace de Hugging Face") },
+          placeholder = { Text("Pega aquí un repositorio o enlace de Hugging Face") },
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voz integrada lola y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repo, pega su nombre o enlace y pulsa Buscar.",
+          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voz integrada lola y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repositorio, pega su nombre o enlace y pulsa Buscar.",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.

@@ -164,7 +164,7 @@ fun ModelEditDialog(
             onCheckedChange = { supportAudio = it },
           )
           CapabilitySwitch(
-            title = "Pensamiento (thinking)",
+            title = "Pensamiento",
             hint = "Muestra su razonamiento antes de responder.",
             checked = supportThinking,
             onCheckedChange = { supportThinking = it },

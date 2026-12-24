@@ -487,7 +487,7 @@ fun AgentChatScreen(
   if (showAlertForDisabledSkill) {
     AlertDialog(
       onDismissRequest = { showAlertForDisabledSkill = false },
-      title = { Text("The \"$disabledSkillName\" skill is currently disabled") },
+      title = { Text("La habilidad \"$disabledSkillName\" está desactivada actualmente") },
       text = { Text(stringResource(R.string.enable_skill_dialog_content)) },
       confirmButton = {
         Button(onClick = { showAlertForDisabledSkill = false }) {
@@ -509,17 +509,17 @@ private fun updateProgressPanel(viewModel: LlmChatViewModel, model: Model, agent
     lastProgressPanelMessage != null &&
       lastProgressPanelMessage is ChatMessageCollapsableProgressPanel
   ) {
-    if (lastProgressPanelMessage.title.startsWith("Loading")) {
+    if (lastProgressPanelMessage.title.startsWith("Cargando")) {
       agentTools.sendAgentAction(
         SkillProgressAgentAction(
-          label = lastProgressPanelMessage.title.replace("Loading", "Loaded"),
+          label = lastProgressPanelMessage.title.replace("Cargando", "Cargada"),
           inProgress = false,
         )
       )
-    } else if (lastProgressPanelMessage.title.startsWith("Calling")) {
+    } else if (lastProgressPanelMessage.title.startsWith("Ejecutando")) {
       agentTools.sendAgentAction(
         SkillProgressAgentAction(
-          label = lastProgressPanelMessage.title.replace("Calling", "Called"),
+          label = lastProgressPanelMessage.title.replace("Ejecutando", "Ejecutado"),
           inProgress = false,
         )
       )

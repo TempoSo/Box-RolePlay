@@ -84,7 +84,7 @@ fun DownloadsCatalog(
     listOf(
       LinkCategory.RECOMMENDED to "Recomendados",
       LinkCategory.ASSISTANT to "Asistentes",
-      LinkCategory.ROLEPLAY to "Roleplay",
+      LinkCategory.ROLEPLAY to "Juego de rol",
       LinkCategory.OTHER to "Tus enlaces",
     )
 

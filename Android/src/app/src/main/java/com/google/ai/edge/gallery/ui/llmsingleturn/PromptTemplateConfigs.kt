@@ -29,19 +29,19 @@ enum class PromptTemplateInputEditorType {
 
 enum class RewriteToneType(val label: String) {
   FORMAL(label = "Formal"),
-  CASUAL(label = "Casual"),
-  FRIENDLY(label = "Friendly"),
-  POLITE(label = "Polite"),
-  ENTHUSIASTIC(label = "Enthusiastic"),
-  CONCISE(label = "Concise"),
+  CASUAL(label = "Informal"),
+  FRIENDLY(label = "Amistoso"),
+  POLITE(label = "Cortés"),
+  ENTHUSIASTIC(label = "Entusiasta"),
+  CONCISE(label = "Conciso"),
 }
 
 enum class SummarizationType(val label: String) {
-  KEY_BULLET_POINT(label = "Key bullet points (3-5)"),
-  SHORT_PARAGRAPH(label = "Short paragraph (1-2 sentences)"),
-  CONCISE_SUMMARY(label = "Concise summary (~50 words)"),
-  HEADLINE_TITLE(label = "Headline / title"),
-  ONE_SENTENCE_SUMMARY(label = "One-sentence summary"),
+  KEY_BULLET_POINT(label = "Puntos clave (3-5)"),
+  SHORT_PARAGRAPH(label = "Párrafo corto (1-2 frases)"),
+  CONCISE_SUMMARY(label = "Resumen conciso (~50 palabras)"),
+  HEADLINE_TITLE(label = "Titular o título"),
+  ONE_SENTENCE_SUMMARY(label = "Resumen en una frase"),
 }
 
 enum class LanguageType(val label: String) {
@@ -55,9 +55,9 @@ enum class LanguageType(val label: String) {
 }
 
 enum class InputEditorLabel(val label: String) {
-  TONE(label = "Tone"),
-  STYLE(label = "Style"),
-  LANGUAGE(label = "Language"),
+  TONE(label = "Tono"),
+  STYLE(label = "Estilo"),
+  LANGUAGE(label = "Lenguaje"),
 }
 
 open class PromptTemplateInputEditor(
@@ -96,23 +96,23 @@ enum class PromptTemplateType(
   val examplePrompts: List<String> = listOf(),
 ) {
   FREE_FORM(
-    label = "Free form",
+    label = "Texto libre",
     config = PromptTemplateConfig(),
     genFullPrompt = { userInput, _ -> AnnotatedString(userInput) },
     examplePrompts =
       listOf(
-        "Suggest 3 topics for a podcast about \"Friendships in your 20s\".",
-        "Outline the key sections needed in a basic logo design brief.",
-        "List 3 pros and 3 cons to consider before buying a smart watch.",
-        "Write a short, optimistic quote about the future of technology.",
-        "Generate 3 potential names for a mobile app that helps users identify plants.",
-        "Explain the difference between AI and machine learning in 2 sentences.",
-        "Create a simple haiku about a cat sleeping in the sun.",
-        "List 3 ways to make instant noodles taste better using common kitchen ingredients.",
+        "Propón 3 temas para un pódcast sobre «amistades a los 20».",
+        "Esboza las secciones clave que necesita un encargo básico de diseño de logotipo.",
+        "Enumera 3 ventajas y 3 desventajas que tener en cuenta antes de comprar un reloj inteligente.",
+        "Escribe una frase breve y optimista sobre el futuro de la tecnología.",
+        "Genera 3 nombres posibles para una app móvil que ayuda a identificar plantas.",
+        "Explica en 2 frases la diferencia entre IA y aprendizaje automático.",
+        "Crea un haiku sencillo sobre un gato durmiendo al sol.",
+        "Enumera 3 formas de que los fideos instantáneos sepan mejor usando ingredientes habituales de cocina.",
       ),
   ),
   REWRITE_TONE(
-    label = "Rewrite tone",
+    label = "Reescribir con tono",
     config =
       PromptTemplateConfig(
         inputEditors =
@@ -128,22 +128,22 @@ enum class PromptTemplateType(
       val tone = inputEditorValues[InputEditorLabel.TONE.label] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
-          append("Rewrite the following text using a ${tone.lowercase()} tone: ")
+          append("Reescribe el siguiente texto con un tono ${tone.lowercase()}: ")
         }
         append(userInput)
       }
     },
     examplePrompts =
       listOf(
-        "Hey team, just wanted to remind everyone about the meeting tomorrow @ 10. Be there!",
-        "Our new software update includes several bug fixes and performance improvements.",
-        "Due to the fact that the weather was bad, we decided to postpone the event.",
-        "Please find attached the requested documentation for your perusal.",
-        "Welcome to the team. Review the onboarding materials.",
+        "Hola, equipo: solo quería recordar a todos que mañana hay reunión a las 10. ¡Venid!",
+        "Nuestra nueva actualización de software incluye varias correcciones de errores y mejoras de rendimiento.",
+        "Debido a que el tiempo fue malo, decidimos posponer el evento.",
+        "Te adjunto la documentación solicitada para que la revises.",
+        "Bienvenido al equipo. Revisa los materiales de incorporación.",
       ),
   ),
   SUMMARIZE_TEXT(
-    label = "Summarize text",
+    label = "Resumir texto",
     config =
       PromptTemplateConfig(
         inputEditors =
@@ -159,19 +159,19 @@ enum class PromptTemplateType(
       val style = inputEditorValues[InputEditorLabel.STYLE.label] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
-          append("Please summarize the following in ${style.lowercase()}: ")
+          append("Resume lo siguiente en este formato: ${style.lowercase()}: ")
         }
         append(userInput)
       }
     },
     examplePrompts =
       listOf(
-        "The new Pixel phone features an advanced camera system with improved low-light performance and AI-powered editing tools. The display is brighter and more energy-efficient. It runs on the latest Tensor chip, offering faster processing and enhanced security features. Battery life has also been extended, providing all-day power for most users.",
-        "Beginning this Friday, January 24, giant pandas Bao Li and Qing Bao are officially on view to the public at the Smithsonian’s National Zoo and Conservation Biology Institute (NZCBI). The 3-year-old bears arrived in Washington this past October, undergoing a quarantine period before making their debut. Under NZCBI’s new agreement with the CWCA, Qing Bao and Bao Li will remain in the United States for ten years, until April 2034, in exchange for an annual fee of \$1 million. The pair are still too young to breed, as pandas only reach sexual maturity between ages 4 and 7. “Kind of picture them as like awkward teenagers right now,” Lally told WUSA9. “We still have about two years before we would probably even see signs that they’re ready to start mating.”",
+        "El nuevo teléfono Pixel cuenta con un sistema de cámara avanzado, con mejor rendimiento con poca luz y herramientas de edición con IA. La pantalla es más brillante y eficiente energéticamente. Funciona con el último chip Tensor, que ofrece un procesamiento más rápido y mejores funciones de seguridad. La batería también dura más y ofrece energía para todo el día a la mayoría de los usuarios.",
+        "Desde este viernes 24 de enero, los osos pandas gigantes Bao Li y Qing Bao pueden visitarse públicamente en el Parque Zoológico Nacional y el Instituto de Biología de la Conservación Smithsonian (NZCBI). Los dos osos, de 3 años, llegaron a Washington el pasado mes de octubre y pasaron un período de cuarentena antes de debutar. Según el nuevo acuerdo del NZCBI con la CWCA, Qing Bao y Bao Li permanecerán en Estados Unidos diez años, hasta abril de 2034, a cambio de una cuota anual de \$1 millón. La pareja aún es demasiado joven para reproducirse, ya que los pandas alcanzan la madurez sexual entre los 4 y los 7 años. «Ahora mismo son como adolescentes incómodos», declaró Lally a WUSA9. «Todavía faltan unos dos años para empezar a ver señales de que estén listos para aparearse».",
       ),
   ),
   CODE_SNIPPET(
-    label = "Code snippet",
+    label = "Fragmento de código",
     config =
       PromptTemplateConfig(
         inputEditors =
@@ -186,16 +186,16 @@ enum class PromptTemplateType(
     genFullPrompt = { userInput, inputEditorValues ->
       val language = inputEditorValues[InputEditorLabel.LANGUAGE.label] as String
       buildAnnotatedString {
-        withStyle(GEMINI_GRADIENT_STYLE) { append("Write a $language code snippet to ") }
+        withStyle(GEMINI_GRADIENT_STYLE) { append("Escribe un fragmento de código en $language para ") }
         append(userInput)
       }
     },
     examplePrompts =
       listOf(
-        "Create an alert box that says \"Hello, World!\"",
-        "Declare an immutable variable named 'appName' with the value \"AI Gallery\"",
-        "Print the numbers from 1 to 5 using a for loop.",
-        "Write a function that returns the square of an integer input.",
+        "Crear un cuadro de alerta que diga \"¡Hola, mundo!\"",
+        "Declarar una variable inmutable llamada 'appName' con el valor \"Galería de IA\"",
+        "Imprimir los números del 1 al 5 usando un bucle for.",
+        "Escribir una función que devuelva el cuadrado de un número entero.",
       ),
   ),
 }

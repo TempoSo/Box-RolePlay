@@ -165,7 +165,7 @@ fun ModelImportDialog(
       ) {
         // Title.
         Text(
-          "Import Model",
+          "Importar modelo",
           style = MaterialTheme.typography.titleLarge,
           modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -190,7 +190,7 @@ fun ModelImportDialog(
           horizontalArrangement = Arrangement.End,
         ) {
           // Cancel button.
-          TextButton(onClick = { onDismiss() }) { Text("Cancel") }
+          TextButton(onClick = { onDismiss() }) { Text("Cancelar") }
 
           // Import button
           Button(
@@ -245,7 +245,7 @@ fun ModelImportDialog(
               onDone(importedModel)
             }
           ) {
-            Text("Import")
+            Text("Importar")
           }
         }
       }
@@ -290,7 +290,7 @@ fun ModelImportingDialog(
       ) {
         // Title.
         Text(
-          "Import Model",
+          "Importar modelo",
           style = MaterialTheme.typography.titleLarge,
           modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -332,7 +332,7 @@ fun ModelImportingDialog(
             )
           }
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onClick = { onDismiss() }) { Text("Close") }
+            Button(onClick = { onDismiss() }) { Text("Cerrar") }
           }
         }
       }
@@ -389,7 +389,7 @@ private fun importModel(
       }
     } catch (e: Exception) {
       e.printStackTrace()
-      onError(e.message ?: "Failed to import")
+      onError(e.message ?: "Error al importar")
       return@launch
     } finally {
       inputStream?.close()

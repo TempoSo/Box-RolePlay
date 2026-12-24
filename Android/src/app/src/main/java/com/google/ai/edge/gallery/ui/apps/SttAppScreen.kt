@@ -188,7 +188,7 @@ private fun LiveDictationTab() {
     if (!ok) {
       escuchando = false
       estado =
-        "Falta el modelo de streaming o la librería sherpa-onnx. Revisa la pestaña «Modelos»."
+        "Falta el modelo en tiempo real o la librería sherpa-onnx. Revisa la pestaña «Modelos»."
     }
   }
 

@@ -547,7 +547,7 @@ fun ChatViewWrapper(
         if (ooc) null
         else
           when {
-            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrator: "
+            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrador: "
             sceneSpeaker != null -> "$sceneSpeaker: "
             sceneUsesPersona && !scenePersonaName.isNullOrBlank() -> "$scenePersonaName: "
             else -> null
@@ -868,7 +868,7 @@ private fun ContextWindowIndicator(model: Model, viewModel: LlmChatViewModelBase
             style = MaterialTheme.typography.bodySmall,
             color = muted,
           )
-          Text("\nPrompt del personaje:", style = MaterialTheme.typography.titleSmall)
+          Text("\nIndicación del personaje:", style = MaterialTheme.typography.titleSmall)
           Text(
             viewModel.currentSystemPrompt.value.ifBlank { "(vacío)" },
             style = MaterialTheme.typography.bodySmall,

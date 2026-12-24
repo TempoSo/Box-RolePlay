@@ -309,7 +309,7 @@ object LlmChatModelHelper : LlmModelHelper {
           } catch (ignored: Exception) {}
         }
       }
-      val engine: Engine = created ?: throw (firstError ?: IllegalStateException("Failed to create engine"))
+      val engine: Engine = created ?: throw (firstError ?: IllegalStateException("No se pudo crear el motor"))
 
       ExperimentalFlags.enableConversationConstrainedDecoding =
         enableConversationConstrainedDecoding
@@ -334,7 +334,7 @@ object LlmChatModelHelper : LlmModelHelper {
       model.instance = LlmModelInstance(engine = engine, conversation = conversation)
     } catch (e: Exception) {
       ExperimentalFlags.enableBenchmark = benchmarkBefore
-      onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: "Unknown error"))
+      onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: "Error desconocido"))
       return
     }
     ExperimentalFlags.enableBenchmark = benchmarkBefore
@@ -603,7 +603,7 @@ object LlmChatModelHelper : LlmModelHelper {
     synchronized(gateFor(model.name)) {
       val instance = model.instance as? LlmModelInstance
       if (instance == null) {
-        onError("LlmModelInstance is not initialized.")
+        onError("La instancia del modelo no está inicializada.")
         return
       }
 

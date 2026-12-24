@@ -111,7 +111,7 @@ class CharacterPromptBuilderTest {
     fun blankNamesFallBackToDefaults() {
         val built = CharacterPromptBuilder.build(CharacterCard(name = "  "), userName = " ")
         assertTrue(built.systemPrompt.contains("Character"))
-        assertTrue(built.systemPrompt.contains("User"))
+        assertTrue(built.systemPrompt.contains("Usuario"))
     }
 
     @Test

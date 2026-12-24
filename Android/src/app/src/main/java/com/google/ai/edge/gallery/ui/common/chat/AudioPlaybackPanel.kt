@@ -230,7 +230,7 @@ private suspend fun playAudio(
   onProgress: (Float) -> Unit,
   onCompletion: () -> Unit,
 ) {
-  Log.d(TAG, "Start playing audio...")
+  Log.d(TAG, "Reproduciendo audio...")
 
   try {
     withContext(Dispatchers.IO) {
@@ -289,7 +289,7 @@ private suspend fun playAudio(
 }
 
 private fun stopPlayAudio(audioTrackState: MutableState<AudioTrack?>) {
-  Log.d(TAG, "Stopping playing audio...")
+  Log.d(TAG, "Deteniendo el audio...")
 
   val audioTrack = audioTrackState.value
   audioTrack?.stop()

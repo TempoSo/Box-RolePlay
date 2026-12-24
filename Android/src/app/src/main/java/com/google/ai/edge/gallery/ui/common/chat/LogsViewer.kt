@@ -94,7 +94,7 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
             }
           }
         ) {
-          Icon(Icons.Filled.Close, contentDescription = "Close viewer")
+          Icon(Icons.Filled.Close, contentDescription = "Cerrar visor")
         }
       }
 
@@ -115,7 +115,7 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
         trailingIcon = {
           if (filterText.isNotEmpty()) {
             IconButton(onClick = { filterText = "" }) {
-              Icon(Icons.Outlined.Cancel, contentDescription = "Clear filter")
+              Icon(Icons.Outlined.Cancel, contentDescription = "Borrar filtro")
             }
           }
         },
@@ -147,7 +147,13 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
             },
             checked = selectedLevels.contains(level),
           ) {
-            Text(level.name)
+            Text(
+              when (level) {
+                LogMessageLevel.Info -> "Información"
+                LogMessageLevel.Warning -> "Aviso"
+                LogMessageLevel.Error -> "Error"
+              }
+            )
           }
         }
       }
@@ -210,7 +216,12 @@ private fun LogItem(log: LogMessage) {
       }
     Icon(
       imageVector = icon,
-      contentDescription = log.level.name,
+      contentDescription =
+        when (log.level) {
+          LogMessageLevel.Info -> "Información"
+          LogMessageLevel.Warning -> "Aviso"
+          LogMessageLevel.Error -> "Error"
+        },
       tint = tint,
       modifier = Modifier.size(20.dp),
     )

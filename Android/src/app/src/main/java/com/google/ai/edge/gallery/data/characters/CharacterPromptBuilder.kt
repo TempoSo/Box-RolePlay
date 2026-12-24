@@ -10,7 +10,7 @@ import kotlin.random.Random
  * <START> de los diálogos de ejemplo y {{original}} dentro del prompt de sistema del personaje.
  */
 object CharacterPromptBuilder {
-    const val DEFAULT_USER_NAME = "User"
+    const val DEFAULT_USER_NAME = "Usuario"
 
     /**
      * Instrucción base cuando la tarjeta no trae system_prompt propio. Corta a propósito: los

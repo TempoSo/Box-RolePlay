@@ -63,7 +63,7 @@ fun MemoryDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Al abrir un chat nuevo, los recuerdos más recientes se añaden al prompt para que el personaje recuerde charlas anteriores.",
+                    "Al abrir un chat nuevo, los recuerdos más recientes se añaden a la indicación para que el personaje recuerde charlas anteriores.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {

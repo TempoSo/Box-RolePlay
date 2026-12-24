@@ -80,11 +80,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
       val channel =
         NotificationChannel(
             FOREGROUND_NOTIFICATION_CHANNEL_ID,
-            "Model Downloading",
+            "Descarga de modelos",
             // Make it silent.
             NotificationManager.IMPORTANCE_LOW,
           )
-          .apply { description = "Notifications for model downloading" }
+          .apply { description = "Avisos de descarga de modelos" }
       notificationManager.createNotificationChannel(channel)
       channelCreated = true
     }
@@ -103,7 +103,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     }
 
     val fileUrl = inputData.getString(KEY_MODEL_URL)
-    val modelName = inputData.getString(KEY_MODEL_NAME) ?: "Model"
+    val modelName = inputData.getString(KEY_MODEL_NAME) ?: "Modelo"
     val version = inputData.getString(KEY_MODEL_COMMIT_HASH)!!
     val fileName = inputData.getString(KEY_MODEL_DOWNLOAD_FILE_NAME)
     val modelDir = inputData.getString(KEY_MODEL_DOWNLOAD_MODEL_DIR)!!
@@ -343,11 +343,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
    */
   private fun createForegroundInfo(progress: Int, modelName: String? = null): ForegroundInfo {
     // Create a notification for the foreground service
-    var title = "Downloading model"
+    var title = "Descargando modelo"
     if (modelName != null) {
-      title = "Downloading \"$modelName\""
+      title = "Descargando \"$modelName\""
     }
-    val content = "Downloading in progress: $progress%"
+    val content = "Descargando: $progress %"
 
     val intent =
       Intent(applicationContext, Class.forName("com.temposo.nexo.MainActivity")).apply {

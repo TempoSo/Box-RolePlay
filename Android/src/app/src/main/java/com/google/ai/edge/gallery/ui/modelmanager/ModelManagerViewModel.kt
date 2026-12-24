@@ -1118,18 +1118,18 @@ constructor(
   private fun createImportedSdModel(fileName: String, fileSize: Long): Model =
     Model(
       name = fileName,
-      info = "Imported SD GGUF model",
+      info = "Modelo SD GGUF importado",
       url = "",
       sizeInBytes = fileSize,
       downloadFileName = "$SD_IMPORTS_DIR/$fileName",
       configs = mutableListOf(
         NumberSliderConfig(
-          key = ConfigKey("sd_steps", "Steps"),
+          key = ConfigKey("sd_steps", "Pasos"),
           sliderMin = 1f, sliderMax = 50f, defaultValue = 20f,
           valueType = ValueType.INT, needReinitialization = false,
         ),
         NumberSliderConfig(
-          key = ConfigKey("sd_cfg", "CFG Scale"),
+          key = ConfigKey("sd_cfg", "Escala CFG"),
           sliderMin = 1f, sliderMax = 20f, defaultValue = 7.5f,
           valueType = ValueType.FLOAT, needReinitialization = false,
         ),
@@ -1365,7 +1365,7 @@ constructor(
           _uiState.update {
             uiState.value.copy(
               loadingModelAllowlist = false,
-              loadingModelAllowlistError = "Failed to load model list"
+              loadingModelAllowlistError = "No se pudo cargar la lista de modelos"
             )
           }
           return@launch
@@ -1472,7 +1472,7 @@ constructor(
         _uiState.update {
           uiState.value.copy(
             loadingModelAllowlist = false,
-            loadingModelAllowlistError = "An unexpected error occurred while loading model list"
+            loadingModelAllowlistError = "Ocurrió un error inesperado al cargar la lista de modelos"
           )
         }
       }

@@ -446,13 +446,13 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   ): String {
     val st = if (isGguf) com.google.ai.edge.gallery.data.characters.LastEnginePerf.stats else null
     return if (st != null && st.generatedTokens > 0) {
-      "⚡ gen %.1f t/s · prompt %.0f t/s (%d tok) · %d tok · %.1f s"
+      "⚡ gen %.1f t/s · indicación %.0f t/s (%d tok) · %d tok · %.1f s"
         .format(st.generationTokensPerSecond, st.promptTokensPerSecond, st.promptTokens, st.generatedTokens, totalMs / 1000f)
     } else if (!isGguf && com.google.ai.edge.gallery.data.characters.LiteRtPerf.kvTokens > 0) {
       // Métrica del propio motor LiteRT: no comparable con GGUF (BUG-019), pero dice si el
       // historial se releyó (prefilling alto) o si se reutilizó la caché KV de la conversación.
       val perf = com.google.ai.edge.gallery.data.characters.LiteRtPerf
-      "⚡ LiteRT · prefill ${perf.prefillTokens} tok · KV ${perf.kvTokens} tok · 1er token %.2f s"
+      "⚡ LiteRT · precarga ${perf.prefillTokens} tok · KV ${perf.kvTokens} tok · 1er token %.2f s"
         .format(perf.timeToFirstTokenSeconds)
     } else if (chunks > 0 && genMs > 0) {
       "⚡ ~%.1f frag/s · 1er token %.1f s · %.1f s".format(chunks * 1000f / genMs, ttftMs / 1000f, totalMs / 1000f)
@@ -1580,7 +1580,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           // Add a warning message for re-initializing the session.
           addMessage(
             model = model,
-            message = ChatMessageWarning(content = "Session re-initialized"),
+            message = ChatMessageWarning(content = "Sesión reiniciada"),
           )
         },
       )

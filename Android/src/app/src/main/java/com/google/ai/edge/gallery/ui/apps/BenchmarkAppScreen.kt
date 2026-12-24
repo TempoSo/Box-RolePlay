@@ -216,7 +216,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     }
   }
 
-  NexoScaffold(title = "Benchmark de modelos", subtitle = "Mide la velocidad de tus modelos, uno por uno", onBack = { if (!running) onBack() }) {
+  NexoScaffold(title = "Prueba de rendimiento de modelos", subtitle = "Mide la velocidad de tus modelos, uno por uno", onBack = { if (!running) onBack() }) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -229,7 +229,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(
-              "Mantén el teléfono conectado y la app abierta: la pantalla no se apaga mientras mide.",
+              "Mantén el teléfono conectado y la aplicación abierta: la pantalla no se apaga mientras mide.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -312,9 +312,9 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          BenchSlider("Prefill tokens (lectura del prompt)", prefillTokens, 16, 4096, 16) { prefillTokens = it }
-          BenchSlider("Decode tokens (generación)", decodeTokens, 16, 1024, 16) { decodeTokens = it }
-          BenchSlider("Number of runs (se promedian)", runs, 1, 10, 1) { runs = it }
+          BenchSlider("Tokens de prefill (lectura de la indicación)", prefillTokens, 16, 4096, 16) { prefillTokens = it }
+          BenchSlider("Tokens de decodificación (generación)", decodeTokens, 16, 1024, 16) { decodeTokens = it }
+          BenchSlider("Número de pasadas (se promedian)", runs, 1, 10, 1) { runs = it }
           if (acceleratorOptions.isNotEmpty()) {
             Text("Acelerador (LiteRT)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -357,7 +357,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       if (anyGguf) {
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ajustes del motor GGUF (solo benchmark)", style = MaterialTheme.typography.titleSmall)
+            Text("Ajustes del motor GGUF (solo prueba de rendimiento)", style = MaterialTheme.typography.titleSmall)
             Text(
               "Son independientes de los ajustes de tus chats: aquí puedes probar sin tocar nada de ellos.",
               style = MaterialTheme.typography.bodySmall,
@@ -371,7 +371,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               NumField("nBatch", cfg.nBatch, Modifier.weight(1f)) { setCfg(cfg.copy(nBatch = it.coerceIn(1, 4096))) }
               NumField("nUBatch", cfg.nUBatch, Modifier.weight(1f)) { setCfg(cfg.copy(nUBatch = it.coerceIn(1, 4096))) }
             }
-            Text("Flash attention", style = MaterialTheme.typography.labelMedium)
+            Text("Atención flash", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               listOf("Auto", "Apagado", "Encendido").forEachIndexed { i, l ->
                 FilterChip(selected = cfg.flash == i, onClick = { setCfg(cfg.copy(flash = i)) }, label = { Text(l) })
@@ -385,13 +385,13 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Switch(checked = cfg.repack, onCheckedChange = { setCfg(cfg.copy(repack = it)) })
-              Text("Repack", style = MaterialTheme.typography.bodySmall)
+              Text("Reempaquetar", style = MaterialTheme.typography.bodySmall)
               Switch(checked = cfg.noMmap, onCheckedChange = { setCfg(cfg.copy(noMmap = it)) })
               Text("Sin mmap", style = MaterialTheme.typography.bodySmall)
             }
             Text("Barrido automático: prueba cada valor, uno tras otro", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf("" to "Ninguno", "nbatch" to "nBatch", "hilos" to "Hilos", "hilosl" to "Hilos lectura", "flash" to "Flash", "kv" to "KV").forEach { (k, l) ->
+              listOf("" to "Ninguno", "nbatch" to "nBatch", "hilos" to "Hilos", "hilosl" to "Hilos lectura", "flash" to "Atención flash", "kv" to "KV").forEach { (k, l) ->
                 FilterChip(selected = sweepParam == k, onClick = { sweepParam = k }, label = { Text(l) })
               }
             }
@@ -400,7 +400,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
                 value = sweepText,
                 onValueChange = { sweepText = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }.take(40) },
                 label = { Text("Valores (ej. 64, 128, 512)") },
-                supportingText = { Text("Flash: 0 auto, 1 apagado, 2 encendido · KV: 0 f32, 1 f16, 2 bf16, 3 q8_0, 6 q4_0 · Hilos: 0 = auto · El contexto va fijo en 2048 (es de chats, no afecta la velocidad)") },
+                supportingText = { Text("Atención flash: 0 auto, 1 apagado, 2 encendido · KV: 0 f32, 1 f16, 2 bf16, 3 q8_0, 6 q4_0 · Hilos: 0 = auto · El contexto va fijo en 2048 (es de chats, no afecta la velocidad)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
@@ -418,11 +418,11 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
         if (anyGguf) {
           OutlinedButton(onClick = { runAuto() }) { Text("Auto-optimizar") }
         }
-        TextButton(onClick = { showPrompt = !showPrompt }) { Text(if (showPrompt) "Ocultar prompt" else "Ver prompt") }
+        TextButton(onClick = { showPrompt = !showPrompt }) { Text(if (showPrompt) "Ocultar indicación" else "Ver indicación") }
       }
       if (anyGguf) {
         Text(
-          "Auto-optimizar prueba hilos, hilos de lectura, nBatch, flash y KV por etapas (hasta " +
+          "Auto-optimizar prueba hilos, hilos de lectura, nBatch, atención flash y KV por etapas (hasta " +
             "${AutoTune.maxTests(Runtime.getRuntime().availableProcessors())} pruebas por modelo, unos 15–20 min) y deja fijo el ganador de cada etapa. " +
             "Usa 1 pasada con calentamiento y máx. 64 tokens. Mantén el teléfono conectado.",
           style = MaterialTheme.typography.bodySmall,
@@ -514,7 +514,7 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
       }
       Text(
         top.engine + (if (top.accel.isNotBlank()) " · ${top.accel}" else "") +
-          " · 1.er token ${"%.1f".format(top.ttftMs / 1000f)} s · prompt ${if (top.promptExact) "" else "≈"}${top.promptTokens} tok · " +
+          " · 1.er token ${"%.1f".format(top.ttftMs / 1000f)} s · indicación ${if (top.promptExact) "" else "≈"}${top.promptTokens} tok · " +
           "${top.outTokens} tok generados · RAM ${"%.2f".format(top.ramMb / 1024f)} GB · carga ${"%.0f".format(top.loadSec)} s · " +
           "${top.reps} pasada(s) · total ${"%.0f".format(top.totalSec)} s",
         style = MaterialTheme.typography.bodySmall,
@@ -526,7 +526,7 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
           val best = r === top
           Text(
             (if (best) "★ " else "• ") + BenchCfg.parse(r.cfg).label() +
-              "\n   ${"%.1f".format(r.decodeTps)} t/s gen · ${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
+              "\n   ${"%.1f".format(r.decodeTps)} t/s generación · ${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
             style = MaterialTheme.typography.bodySmall,
             color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -541,7 +541,7 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
           .forEach { r ->
             val best = r.accel == top.accel
             Text(
-              (if (best) "★ " else "• ") + "${r.accel} · ${"%.1f".format(r.decodeTps)} t/s gen · " +
+              (if (best) "★ " else "• ") + "${r.accel} · ${"%.1f".format(r.decodeTps)} t/s generación · " +
                 "${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
               style = MaterialTheme.typography.bodySmall,
               color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

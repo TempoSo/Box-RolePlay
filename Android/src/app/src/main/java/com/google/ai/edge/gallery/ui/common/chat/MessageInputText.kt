@@ -511,7 +511,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
-                              Text("Take a picture")
+                              Text("Hacer una foto")
                             }
                           },
                           enabled = enableAddImageMenuItems,
@@ -548,7 +548,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.Photo, contentDescription = null)
-                              Text("Pick from album")
+                              Text("Elegir del álbum")
                             }
                           },
                           enabled = enableAddImageMenuItems,
@@ -580,7 +580,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.Mic, contentDescription = null)
-                              Text("Record audio clip")
+                              Text("Grabar nota de audio")
                             }
                           },
                           enabled = enableRecordAudioClipMenuItems,
@@ -612,7 +612,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.AudioFile, contentDescription = null)
-                              Text("Pick wav file")
+                              Text("Elegir archivo WAV")
                             }
                           },
                           enabled = enableRecordAudioClipMenuItems,
@@ -648,7 +648,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.AttachFile, contentDescription = null)
-                              Text("Attach document")
+                              Text("Adjuntar documento")
                             }
                           },
                           onClick = {
@@ -687,7 +687,7 @@ fun MessageInputText(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                           ) {
                             Icon(Icons.Rounded.History, contentDescription = null)
-                            Text("Input history")
+                            Text("Historial de entradas")
                           }
                         },
                         onClick = {
@@ -761,7 +761,7 @@ fun MessageInputText(
                       val doc = pendingDocument
                       val fullText = if (doc != null) {
                         val docBlock =
-                          "\n\n---\n📄 **Attached Document: ${doc.first}**\n```\n${doc.second}\n```\n---\n"
+                          "\n\n---\n📄 **Documento adjunto: ${doc.first}**\n```\n${doc.second}\n```\n---\n"
                         if (baseMessage.isEmpty()) docBlock.trimStart('\n') else baseMessage + docBlock
                       } else {
                         baseMessage
@@ -1189,7 +1189,7 @@ private fun readDocumentContent(context: Context, uri: Uri): Pair<String, String
   val filename = resolveDocumentFilename(context, uri)
   val content = context.contentResolver.openInputStream(uri)?.use { stream ->
     val text = stream.bufferedReader(Charsets.UTF_8).readText()
-    if (text.length > 50_000) text.take(50_000) + "\n\n[Content truncated due to length]" else text
+    if (text.length > 50_000) text.take(50_000) + "\n\n[Contenido recortado por longitud]" else text
   } ?: return null
   return Pair(filename, content)
 }
@@ -1203,7 +1203,7 @@ private fun resolveDocumentFilename(context: Context, uri: Uri): String {
       if (idx >= 0) return cursor.getString(idx)
     }
   }
-  return uri.lastPathSegment?.substringAfterLast('/') ?: "document"
+  return uri.lastPathSegment?.substringAfterLast('/') ?: "documento"
 }
 
 /**

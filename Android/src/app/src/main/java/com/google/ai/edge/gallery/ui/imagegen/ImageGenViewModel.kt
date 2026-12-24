@@ -36,7 +36,7 @@ val IMAGE_SIZE_PRESETS = listOf(
 
 data class ImageGenUiState(
     val prompt: String = "",
-    val negativePrompt: String = "ugly, deformed, blurry, low quality",
+    val negativePrompt: String = "feo, deformado, borroso, baja calidad",
     val steps: Int = 20,
     val cfgScale: Float = 7.5f,
     val selectedSize: ImageSize = IMAGE_SIZE_PRESETS[1],
@@ -109,7 +109,7 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
 
             val (fileSize, fileName) = getFileInfo(context, uri)
             if (fileName.isEmpty()) {
-                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "Could not read file info")
+                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "No se pudo leer la información del archivo")
                 return@launch
             }
 
@@ -139,7 +139,7 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
                 withContext(Dispatchers.Main) { onDone(fileName, outFile.length()) }
             } catch (e: Exception) {
                 outFile.delete()
-                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "Import failed: ${e.message}")
+                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "Error al importar: ${e.message}")
             }
         }
     }
@@ -159,13 +159,13 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
 
     fun generateImage(model: Model) {
         val sd = model.instance as? StableDiffusion ?: run {
-            _uiState.value = _uiState.value.copy(errorMessage = "Model not loaded")
+            _uiState.value = _uiState.value.copy(errorMessage = "Modelo no cargado")
             return
         }
 
         val state = _uiState.value
         if (state.prompt.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Enter a prompt first")
+            _uiState.value = state.copy(errorMessage = "Escribe primero una indicación")
             return
         }
 
@@ -191,7 +191,7 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
                 .catch { e ->
                     _uiState.value = _uiState.value.copy(
                         isGenerating = false,
-                        errorMessage = e.message ?: "Generation failed",
+                        errorMessage = e.message ?: "Error al generar",
                     )
                 }
                 .collect { progress ->

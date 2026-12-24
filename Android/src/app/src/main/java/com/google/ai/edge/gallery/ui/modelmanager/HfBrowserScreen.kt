@@ -124,7 +124,7 @@ fun HfBrowserScreen(
       message?.let {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-          TextButton(onClick = { viewModel.clearMessage() }) { Text("OK") }
+          TextButton(onClick = { viewModel.clearMessage() }) { Text("Entendido") }
         }
       }
       if (loading) {

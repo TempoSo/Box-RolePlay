@@ -78,7 +78,7 @@ fun ScenariosScreen(
     }
 
     NexoScaffold(
-        title = "Escenarios de roleplay",
+        title = "Escenarios de juego de rol",
         subtitle = "Varios personajes en una escena: tú controlas a uno y la IA al resto",
         onBack = onBack,
     ) {
@@ -176,19 +176,19 @@ fun ScenarioEditorScreen(
     var showPicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
 
-    NexoScaffold(title = if (existing == null) "Nuevo roleplay" else "Editar roleplay", subtitle = "Crea una escena para que tus personajes la habiten", onBack = onBack) {
+    NexoScaffold(title = if (existing == null) "Nuevo juego de rol" else "Editar juego de rol", subtitle = "Crea una escena para que tus personajes la habiten", onBack = onBack) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NexoSectionLabel("Nombre del roleplay")
+                NexoSectionLabel("Nombre del juego de rol")
                 OutlinedTextField(
                     value = name, onValueChange = { name = it; nameError = false },
                     placeholder = { Text("p. ej., La última linterna de Eldermoor") },
                     isError = nameError, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                NexoSectionLabel("Prompt del escenario")
+                NexoSectionLabel("Indicación del escenario")
                 OutlinedTextField(
                     value = prompt, onValueChange = { prompt = it },
                     placeholder = { Text("Define la escena. ¿Dónde estamos? ¿Qué acaba de ocurrir? ¿Cuál es el ambiente?") },

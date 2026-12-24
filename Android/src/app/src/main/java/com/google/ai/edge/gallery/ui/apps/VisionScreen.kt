@@ -362,7 +362,7 @@ fun VisionScreen(
           }
         }
         Text(
-          "Los tiempos exactos (prompt, tokens/s, motivo de parada) quedan en el modo diagnóstico: Ajustes > Exportar logs.",
+          "Los tiempos exactos (indicación, tokens/s, motivo de parada) quedan en el modo diagnóstico: Ajustes > Exportar registros.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -438,13 +438,13 @@ fun VisionScreen(
       }
 
       // ── 03 Plantilla del prompt ────────────────────────────────────────────
-      VisionSection("03", "Plantilla del prompt", "Qué se le pide al modelo.") {
+      VisionSection("03", "Plantilla de la indicación", "Qué se le pide al modelo.") {
         TextButton(onClick = { promptOpen = !promptOpen }) { Text(if (promptOpen) "Ocultar" else "Editar") }
         if (promptOpen) {
           OutlinedTextField(
             value = settings.systemPrompt,
             onValueChange = { persist(settings.copy(systemPrompt = it)) },
-            label = { Text("Prompt del sistema") },
+            label = { Text("Indicación del sistema") },
             minLines = 3,
             maxLines = 6,
             modifier = Modifier.fillMaxWidth(),
@@ -473,7 +473,7 @@ fun VisionScreen(
         // El tope de tokens se añade solo al prompt del sistema; se muestra para que no sorprenda.
         val budget = settings.tokenBudgetLine()
         if (budget.isNotBlank()) {
-          Text("Se añade al prompt del sistema:", style = MaterialTheme.typography.labelSmall)
+          Text("Se añade a la indicación del sistema:", style = MaterialTheme.typography.labelSmall)
           Text(budget, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
@@ -505,7 +505,7 @@ fun VisionScreen(
         }
         Text(
           "Bajarlo acorta lo que tarda en escribir; no cambia lo que tarda en «ver» la imagen. " +
-            "El valor se añade al prompt del sistema para que el modelo cierre la descripción sin cortarse.",
+            "El valor se añade a la indicación del sistema para que el modelo cierre la descripción sin cortarse.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

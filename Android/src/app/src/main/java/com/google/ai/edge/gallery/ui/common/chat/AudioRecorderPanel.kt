@@ -156,7 +156,7 @@ fun AudioRecorderPanel(
       // Info message when there is no recorded clip and the recording has not started yet.
       if (!isRecording) {
         Text(
-          "Tap the record button to start",
+          "Toca el botón de grabar para empezar",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -229,7 +229,7 @@ private suspend fun startRecording(
   onAmplitudeChanged: (Int) -> Unit,
   onMaxDurationReached: () -> Unit,
 ) {
-  Log.d(TAG, "Start recording...")
+  Log.d(TAG, "Empezando a grabar...")
   val minBufferSize = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT)
 
   audioRecordState.value?.release()

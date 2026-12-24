@@ -91,14 +91,14 @@ fun SamplerScreen(onBack: () -> Unit) {
             )
             NumField("Temperatura", shown.temperature) { v -> edit { it.copy(temperature = v) } }
             NumField("Rango de temp. dinámica (0 = fija)", shown.dynTempRange) { v -> edit { it.copy(dynTempRange = v) } }
-            IntField("Top-K (0 = off)", shown.topK) { v -> edit { it.copy(topK = v) } }
-            NumField("Top-P (1 = off)", shown.topP) { v -> edit { it.copy(topP = v) } }
-            NumField("Min-P (0 = off)", shown.minP) { v -> edit { it.copy(minP = v) } }
-            NumField("XTC probabilidad (0 = off)", shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
+            IntField("Top-K (0 = desactivado)", shown.topK) { v -> edit { it.copy(topK = v) } }
+            NumField("Top-P (1 = desactivado)", shown.topP) { v -> edit { it.copy(topP = v) } }
+            NumField("Min-P (0 = desactivado)", shown.minP) { v -> edit { it.copy(minP = v) } }
+            NumField("XTC probabilidad (0 = desactivado)", shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
             NumField("XTC umbral", shown.xtcThreshold) { v -> edit { it.copy(xtcThreshold = v) } }
-            NumField("Penalización de repetición (1 = off)", shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
+            NumField("Penalización de repetición (1 = desactivado)", shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
             IntField("Repetición: últimos N tokens", shown.repeatLastN) { v -> edit { it.copy(repeatLastN = v) } }
-            NumField("DRY multiplicador (0 = off)", shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
+            NumField("DRY multiplicador (0 = desactivado)", shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
             NumField("DRY base", shown.dryBase) { v -> edit { it.copy(dryBase = v) } }
             IntField("DRY longitud permitida", shown.dryAllowedLength) { v -> edit { it.copy(dryAllowedLength = v) } }
             Spacer(Modifier.height(24.dp))

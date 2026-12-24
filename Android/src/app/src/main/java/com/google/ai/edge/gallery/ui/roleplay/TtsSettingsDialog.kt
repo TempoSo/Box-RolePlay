@@ -195,8 +195,8 @@ fun TtsSettingsPanel(
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (libOk) "Librería sherpa-onnx: lista."
-                    else "Librería sherpa-onnx: NO está en la app. Copia el .aar de sherpa-onnx a " +
+                    if (libOk) "Biblioteca sherpa-onnx: lista."
+                    else "Biblioteca sherpa-onnx: NO está en la app. Copia el .aar de sherpa-onnx a " +
                         "Android/src/app/libs/sherpa-onnx.aar y vuelve a compilar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (libOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -360,7 +360,7 @@ fun TtsSettingsPanel(
                         },
                     )
                     Text(
-                        "Voces laterales: importa un archivo PKTV (.bin) en Voice Studio > Importar; se copia al modelo sin tocar el .litertlm. Licencia del modelo y voces base: CC-BY-4.0 (Kyutai).",
+                        "Voces laterales: importa un archivo PKTV (.bin) en Estudio de voz > Importar; se copia al modelo sin tocar el .litertlm. Licencia del modelo y voces base: CC-BY-4.0 (Kyutai).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -581,7 +581,7 @@ fun PocketVoiceList(
     val shown = remember(voices, query) { VoiceLibrary.search(voices, query).sortedBy { it.name.lowercase() } }
     if (shown.isEmpty()) {
         Text(
-            if (voices.isEmpty()) "No hay voces guardadas. Créalas en Voice Studio." else "Ninguna voz coincide.",
+            if (voices.isEmpty()) "No hay voces guardadas. Créalas en Estudio de voz." else "Ninguna voz coincide.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -921,7 +921,7 @@ fun CharacterVoiceRow(characterId: String) {
                         (VoiceStore(context).all().firstOrNull { it.ref == current }?.name ?: File(kokoroFile).name)
                 kokoroSid != null -> "Voz propia: " + (KokoroVoices.byIndex(kokoroSid)?.let { "${it.displayName} (${it.subtitle})" } ?: "Kokoro #$kokoroSid")
                 current != null -> "Voz propia: " + (VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == current }?.name ?: File(current).name)
-                else -> "Usa la voz predeterminada de Roleplay."
+                else -> "Usa la voz predeterminada del juego de rol."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

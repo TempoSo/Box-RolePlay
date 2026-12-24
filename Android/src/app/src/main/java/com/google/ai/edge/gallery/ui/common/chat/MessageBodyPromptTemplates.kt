@@ -67,7 +67,7 @@ fun MessageBodyPromptTemplates(
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-      "Try an example prompt",
+      "Prueba con un ejemplo",
       style =
         MaterialTheme.typography.titleLarge.copy(
           fontWeight = FontWeight.Bold,
@@ -78,7 +78,7 @@ fun MessageBodyPromptTemplates(
     )
     if (message.showMakeYourOwn) {
       Text(
-        "Or make your own",
+        "O crea el tuyo",
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.fillMaxWidth().offset(y = (-4).dp),
         textAlign = TextAlign.Center,

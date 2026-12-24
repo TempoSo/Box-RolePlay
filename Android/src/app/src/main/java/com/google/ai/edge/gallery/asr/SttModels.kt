@@ -289,7 +289,7 @@ object SttModels {
 
   fun labelOf(engine: SttEngine): String =
     when (engine) {
-      SttEngine.STREAMING -> "Streaming (Kroko)"
+      SttEngine.STREAMING -> "En tiempo real (Kroko)"
       SttEngine.WHISPER -> "Whisper por turnos"
       SttEngine.PARAKEET -> "Parakeet TDT 0.6B v3 (25 idiomas)"
     }

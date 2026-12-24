@@ -176,7 +176,7 @@ object BenchRunner {
       val total = reps + if (warmup) 1 else 0
       for (i in 0 until total) {
         val isWarm = warmup && i == 0
-        onStatus(if (isWarm) "Calentamiento (no cuenta)…" else "Pasada ${i + (if (warmup) 0 else 1)} de $reps: procesando el prompt…")
+        onStatus(if (isWarm) "Calentamiento (no cuenta)…" else "Pasada ${i + (if (warmup) 0 else 1)} de $reps: procesando la indicación…")
         if (i > 0) {
           helper.prepareForAuxInference(model)
           delay(500)

@@ -93,7 +93,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
 
     NexoScaffold(
         title = "Rendimiento del motor",
-        subtitle = "Hilos, batch, Flash Attention, caché KV y visión · solo modelos GGUF",
+        subtitle = "Hilos, lotes, Flash Attention, caché KV y visión · solo modelos GGUF",
         onBack = onBack,
     ) {
         Column(
@@ -154,7 +154,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     s.noMmap,
                 ) { update(s.copy(noMmap = it)) }
                 SwitchRow(
-                    "Repack de CPU",
+                    "Reempaquetado de CPU",
                     "Reordena los pesos al cargar para ir más rápido por token; tarda más en cargar.",
                     s.repack,
                 ) { update(s.copy(repack = it)) }

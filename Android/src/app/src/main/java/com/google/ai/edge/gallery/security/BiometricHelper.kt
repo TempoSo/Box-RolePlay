@@ -100,7 +100,7 @@ class BiometricHelper(private val activity: FragmentActivity) {
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
                 SecurityAuditLog.log(activity, "BIOMETRIC_AUTH_FAILED")
-                onFailure(-1, "Authentication failed")
+                onFailure(-1, "Autenticación fallida")
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -112,8 +112,8 @@ class BiometricHelper(private val activity: FragmentActivity) {
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
-            .setSubtitle("Authenticate to access your chats")
-            .setNegativeButtonText("Cancel")
+            .setSubtitle("Autentícate para acceder a tus chats")
+            .setNegativeButtonText("Cancelar")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
 
@@ -149,7 +149,7 @@ class BiometricHelper(private val activity: FragmentActivity) {
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
                 SecurityAuditLog.log(activity, "BIOMETRIC_AUTH_FAILED")
-                onFailure(-1, "Authentication failed")
+                onFailure(-1, "Autenticación fallida")
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -161,8 +161,8 @@ class BiometricHelper(private val activity: FragmentActivity) {
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
-            .setSubtitle("Authenticate to access your chats")
-            .setNegativeButtonText("Cancel")
+            .setSubtitle("Autentícate para acceder a tus chats")
+            .setNegativeButtonText("Cancelar")
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
 
