@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
@@ -64,6 +65,7 @@ fun CharacterLibrary(
     userName: String = com.google.ai.edge.gallery.data.characters.CharacterPromptBuilder.DEFAULT_USER_NAME,
     onOpen: (RoleplayCharacter) -> Unit,
     onEdit: (RoleplayCharacter) -> Unit,
+    onDuplicate: (RoleplayCharacter) -> Unit,
     onShare: (RoleplayCharacter) -> Unit,
     onDelete: (RoleplayCharacter) -> Unit,
     onMemories: (RoleplayCharacter) -> Unit,
@@ -158,6 +160,7 @@ fun CharacterLibrary(
                         userName = userName,
                         onOpen = { onOpen(c) },
                         onEdit = { onEdit(c) },
+                        onDuplicate = { onDuplicate(c) },
                         onShare = { onShare(c) },
                         onDelete = { onDelete(c) },
                         onMemories = { onMemories(c) },
@@ -186,6 +189,7 @@ private fun CharacterTile(
     userName: String,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onMemories: () -> Unit,
@@ -218,6 +222,7 @@ private fun CharacterTile(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Memoria") }, leadingIcon = { Icon(Icons.Rounded.Psychology, null) }, onClick = { menu = false; onMemories() })
                         DropdownMenuItem(text = { Text("Editar") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text("Duplicar") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
                         DropdownMenuItem(text = { Text("Compartir") }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onShare() })
                         DropdownMenuItem(text = { Text("Borrar") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
                     }

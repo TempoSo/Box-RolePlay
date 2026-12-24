@@ -42,6 +42,34 @@
 
 ## 📝 Registro
 
+### 2026-12-24 — Duplicar personajes, adiós a la ventana de juego de rol y ajustes por personaje
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Duplicar personaje**: nueva acción «Duplicar» en el menú de cada tarjeta de la biblioteca. Crea una copia con id nuevo llamada «Copia de <nombre>», copia ficha, avatar e imagen de fondo propios (archivos nuevos para que borrar el original no rompa la copia), apariencia, voz del personaje, motor guardado, grupos, ajustes de memoria y máximo de lorebook. No copia chats ni recuerdos. Al duplicar se abre directamente el editor de la copia.
+  - **Barra de Personajes más clara**: desaparece el icono de ajustes que abría la ventana eliminada y el botón flotante `+`; en su lugar la barra superior tiene `+` (descripción «Crear») e icono de subir archivo (descripción «Importar»). Si falta modelo al abrir un chat, se navega a Configuración de inferencia.
+  - **Ventana «Configuración de juego de rol» eliminada** (`RoleplaySettingsDialog.kt`): sus accesos duplicados a muestreo, rendimiento, voz, copia de seguridad y logs ya están en Ajustes/Configuración de inferencia.
+  - **Modelo del personaje**: el texto pasa a «Predeterminado de Configuración de inferencia» (con el nombre del modelo global si está disponible) y la ayuda a «Si no eliges uno, se usará el modelo de Configuración de inferencia.». Configuración de inferencia guarda automáticamente el primer modelo disponible como predeterminado real si no había uno válido.
+  - **Lorebook por personaje**: «Máx. entradas de lorebook por mensaje (0-20)» se edita en la pestaña Mundo del editor, se guarda por personaje en `RoleplaySettingsStore` (`lore_max_<id>`, con el ajuste global como herencia) y lo usan tanto la ficha como el chat.
+  - **Motor guardado en Avanzado**: la pestaña Avanzado del editor permite elegir el motor guardado del personaje (o «El de Configuración de inferencia»), guardado en `CharacterEngineStore` al pulsar Guardar.
+  - **Decodificación especulativa (LiteRT-LM)**: movida a Configuración de inferencia como sección condicional «LiteRT-LM», debajo de Mis modelos, con tarjeta-interruptor y aviso de soporte por modelo. Solo aparece con modelos LiteRT-LM, igual que Visión solo con GGUF.
+  - **Voz**: la ayuda de voz del personaje dice ahora «Usa la voz predeterminada de Configuración de texto a voz.».
+- **Archivos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/RoleplaySettingsStore.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterRepository.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayViewModel.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/CharacterLibrary.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplaySettingsDialog.kt` (eliminado)
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoInferenceScreen.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/navigation/GalleryNavGraph.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/chat/ChatView.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt` (comentario)
+  - `analisis/CAMBIOS.md`
+- **Por qué**: duplicar personajes existentes para editarlos a gusto; dejar una única base de configuración (Configuración de inferencia) y una sola casa para cada ajuste global, sin ventanas duplicadas; y llevar lo propio de cada personaje a su editor.
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease --offline` en verde (**83 suites, 570 pruebas, 0 fallos**). APK release con `NexoChatDatabase_Impl` en el DEX y sin `testOnly`. Instalado en Motorola (`ZE2228SRLN`, Android 11) y probado: barra de Personajes con Crear/Importar y estado vacío actualizado; personaje de prueba creado, duplicado desde el menú (abre «Editar personaje» con «Copia de …»), Avanzado muestra el nuevo texto de modelo y voz, Mundo guarda el máximo de lorebook en 7 y la copia duplicada hereda 7; personajes de prueba borrados al terminar y sin crashes en logcat. La sección LiteRT-LM no se pudo ver en pantalla porque el dispositivo no tenía modelos descargados; queda compilada y pendiente de ver con un modelo LiteRT-LM. APK MD5 `7cc025188002ccb8480fb4700803b444`, 576.545.325 bytes.
+
 ### 2026-12-23 — Tema: detección real de Material You y paletas de color propias con contraste
 
 - **Rama**: `desarrollo`.

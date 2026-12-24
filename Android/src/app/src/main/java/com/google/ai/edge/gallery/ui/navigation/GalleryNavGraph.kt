@@ -453,9 +453,18 @@ fun GalleryNavHost(
               com.google.ai.edge.gallery.data.ModelDownloadStatusType.SUCCEEDED
           }
           ?.distinctBy { it.name } ?: emptyList()
+      // Si no hay predeterminado guardado (o el guardado ya no existe), deja el primero en firme.
+      val effectiveSelected =
+        selected?.takeIf { name -> infModels.any { it.name == name } } ?: infModels.firstOrNull()?.name
+      LaunchedEffect(effectiveSelected) {
+        if (effectiveSelected != null && effectiveSelected != infStore.defaultModel()) {
+          infStore.setDefaultModel(effectiveSelected)
+          selected = effectiveSelected
+        }
+      }
       com.google.ai.edge.gallery.ui.home.NexoInferenceScreen(
         models = infModels,
-        selectedModel = selected ?: infModels.firstOrNull()?.name,
+        selectedModel = effectiveSelected,
         onSelectModel = {
           infStore.setDefaultModel(it)
           selected = it
@@ -684,6 +693,7 @@ fun GalleryNavHost(
           )
         },
         onEditCharacter = { id -> navController.navigate("$ROUTE_ROLEPLAY_EDIT/$id") },
+        onOpenInference = { navController.navigate(ROUTE_INFERENCE) },
       )
     }
 

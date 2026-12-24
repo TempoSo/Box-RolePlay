@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RemoveRedEye
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Bookmark
@@ -24,11 +25,13 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import com.google.ai.edge.gallery.data.characters.EngineApply
 import com.google.ai.edge.gallery.data.characters.EnginePreset
 import com.google.ai.edge.gallery.data.characters.EnginePresetStore
 import com.google.ai.edge.gallery.data.characters.SamplerSettings
+import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.characters.SamplerSettingsStore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,6 +73,7 @@ fun NexoInferenceScreen(
 ) {
   val context = LocalContext.current
   val perfStore = remember { EnginePerfStore(context) }
+  val settingsStore = remember { RoleplaySettingsStore(context) }
   var mmproj by remember { mutableStateOf(perfStore.load().mmproj) }
   var mmprojFiles by remember { mutableStateOf(MmprojFiles.list(context)) }
   var filter by remember { mutableStateOf("todos") }
@@ -83,6 +87,8 @@ fun NexoInferenceScreen(
   val personas by viewModel.personas.collectAsState()
   val effectiveModelName = selectedModel ?: models.firstOrNull()?.name
   val selectedIsGguf = models.firstOrNull { it.name == effectiveModelName }?.isGguf() == true
+  var speculative by remember { mutableStateOf(settingsStore.speculativeDecoding()) }
+  val speculativeSupport = remember(effectiveModelName) { settingsStore.speculativeSupported(effectiveModelName) }
 
   // Al volver de Modelos (importar, elegir o borrar proyectores) se relee la lista del disco.
   val lifecycleOwner = LocalLifecycleOwner.current
@@ -253,6 +259,35 @@ fun NexoInferenceScreen(
             if (isSel) {
               { Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) }
             } else null,
+        )
+      }
+
+      if (effectiveModelName != null && !selectedIsGguf) {
+        NexoSectionLabel("LiteRT-LM")
+        NexoActionCard(
+          icon = Icons.Rounded.Speed,
+          title = "Decodificación especulativa",
+          subtitle =
+            when (speculativeSupport) {
+              false -> "El modelo seleccionado no la soporta; el interruptor no tendrá efecto."
+              true -> "Este modelo sí la soporta. Se aplica al volver a cargar el modelo."
+              null -> "Acelera la respuesta si el modelo la soporta. Se comprueba al cargar el modelo."
+            },
+          enabled = speculativeSupport != false,
+          onClick = {
+            speculative = !speculative
+            settingsStore.setSpeculativeDecoding(speculative)
+          },
+          trailing = {
+            Switch(
+              checked = speculative,
+              enabled = speculativeSupport != false,
+              onCheckedChange = {
+                speculative = it
+                settingsStore.setSpeculativeDecoding(it)
+              },
+            )
+          },
         )
       }
 

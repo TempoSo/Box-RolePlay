@@ -112,7 +112,60 @@ class CharacterRepository @Inject constructor(
         characterDao.insert(character.copy(updatedAt = System.currentTimeMillis()))
     }
 
-    /** Borra el personaje y su avatar. Los chats ya creados siguen funcionando: llevan el prompt guardado. */
+    /**
+   * Duplica un personaje con todo lo suyo: ficha, avatar, apariencia, voz, motor guardado,
+   * grupos, máximo de lorebook y ajustes de memoria. No copia chats ni recuerdos.
+   */
+  suspend fun duplicate(character: RoleplayCharacter): RoleplayCharacter = withContext(Dispatchers.IO) {
+    val newId = UUID.randomUUID().toString()
+    val now = System.currentTimeMillis()
+    val copiedAvatarPath =
+      if (character.avatarPath.isNotEmpty()) {
+        val src = File(character.avatarPath)
+        if (src.exists()) avatarFile(newId).also { src.copyTo(it, overwrite = true) }.absolutePath else ""
+      } else ""
+    val copy =
+      character.copy(
+        id = newId,
+        name = "Copia de ${character.name}",
+        avatarPath = copiedAvatarPath,
+        createdAt = now,
+        updatedAt = now,
+      )
+    characterDao.insert(copy)
+
+    val appearanceStore = CharacterAppearanceStore(context)
+    val look = appearanceStore.load(character.id)
+    val copiedImagePath =
+      look.imagePath.takeIf { it.isNotBlank() }?.let { path ->
+        val src = File(path)
+        if (!src.exists()) ""
+        else
+          CharacterAppearanceStore.imageFile(context, newId)
+            .also { src.copyTo(it, overwrite = true) }
+            .absolutePath
+      } ?: ""
+    appearanceStore.save(newId, look.copy(imagePath = copiedImagePath))
+
+    TtsSettingsStore(context).let { tts ->
+      tts.characterVoicePath(character.id)?.let { tts.setCharacterVoicePath(newId, it) }
+    }
+    CharacterEngineStore(context).let { engine ->
+      engine.get(character.id).takeIf { it.isNotBlank() }?.let { engine.set(newId, it) }
+    }
+    RoleplaySettingsStore(context).let { settings ->
+      settings.setMemoryEnabled(newId, settings.memoryEnabled(character.id))
+      settings.setAutoMemory(newId, settings.autoMemory(character.id))
+      settings.setCharacterLoreMaxEntries(newId, settings.characterLoreMaxEntries(character.id))
+    }
+    val groups = CharacterGroupStore(context)
+    groups.all().filter { character.id in it.characterIds }.forEach { g ->
+      groups.setMember(g.id, newId, true)
+    }
+    copy
+  }
+
+  /** Borra el personaje y su avatar. Los chats ya creados siguen funcionando: llevan el prompt guardado. */
     suspend fun delete(character: RoleplayCharacter) = withContext(Dispatchers.IO) {
         characterDao.delete(character)
         if (character.avatarPath.isNotEmpty()) {

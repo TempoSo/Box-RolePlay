@@ -1,6 +1,5 @@
 package com.google.ai.edge.gallery.ui.roleplay
 
-import android.content.Intent
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,23 +24,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -96,13 +95,14 @@ fun RoleplayScreen(
     modelContextTokens: Map<String, Int> = emptyMap(),
     onOpenChat: (modelName: String, conversationId: String) -> Unit,
     onEditCharacter: (id: String) -> Unit,
+    /** Abre Configuración de inferencia cuando todavía no hay modelo elegido para chatear. */
+    onOpenInference: () -> Unit,
     viewModel: RoleplayViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val characters by viewModel.characters.collectAsState()
     val message by viewModel.message.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var toDelete by remember { mutableStateOf<RoleplayCharacter?>(null) }
     var groupsFor by remember { mutableStateOf<RoleplayCharacter?>(null) }
     val personas by viewModel.personas.collectAsState()
@@ -110,22 +110,11 @@ fun RoleplayScreen(
     val activePersonaName = personas.firstOrNull { it.isActive }?.name
         ?: com.google.ai.edge.gallery.data.characters.CharacterPromptBuilder.DEFAULT_USER_NAME
     var showPersonas by remember { mutableStateOf(false) }
-    var showSampler by remember { mutableStateOf(false) }
-    var showEnginePerf by remember { mutableStateOf(false) }
-    var showTts by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     var memoryFor by remember { mutableStateOf<RoleplayCharacter?>(null) }
     var detailFor by remember { mutableStateOf<RoleplayCharacter?>(null) }
     var detail by remember { mutableStateOf<RoleplayViewModel.CharacterDetail?>(null) }
     val settingsStore = remember { com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(context) }
-    var defaultModel by remember { mutableStateOf(settingsStore.defaultModel()) }
-    // Modelo con el que se abren los chats: el predeterminado de Roleplay (null = hay que elegir).
-    val modelName = com.google.ai.edge.gallery.data.characters.RoleplayModelResolver.resolve(
-        characterModel = null,
-        defaultModel = defaultModel,
-        available = availableModels,
-    )
-
+    val defaultModel = settingsStore.defaultModel()
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -153,23 +142,18 @@ fun RoleplayScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Configuración de juego de rol")
+                    IconButton(onClick = { onEditCharacter("new") }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Crear")
                     }
                     IconButton(onClick = {
                         // Las tarjetas suelen ser .json o .png; algunos gestores no reconocen
                         // el tipo, así que se aceptan todos.
                         picker.launch(arrayOf("application/json", "image/png", "text/plain", "*/*"))
                     }) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = "Importar tarjeta")
+                        Icon(Icons.Rounded.UploadFile, contentDescription = "Importar")
                     }
                 },
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { onEditCharacter("new") }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Crear personaje")
-            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -180,7 +164,7 @@ fun RoleplayScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Aún no tienes personajes", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Importa una tarjeta de SillyTavern o Layla (.json o .png) con el icono de carpeta, o toca + para crear una.",
+                        "Importa una tarjeta de SillyTavern o Layla (.json o .png) con el botón de importar, o toca Crear para hacer una.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -197,6 +181,7 @@ fun RoleplayScreen(
                     viewModel.loadDetail(c) { detail = it }
                 },
                 onEdit = { c -> onEditCharacter(c.id) },
+                onDuplicate = { c -> viewModel.duplicate(c) { newId -> onEditCharacter(newId) } },
                 onShare = { c ->
                     CharacterShare.shareJson(context, c.name, viewModel.exportJson(c))
                 },
@@ -229,9 +214,7 @@ fun RoleplayScreen(
         // Contexto para el diagnóstico de la ficha: el efectivo del modelo («Mis modelos →
         // Editar» o el recomendado por RAM/tamaño). Los presets de motor ya no guardan contexto.
         val contextTokens = chatModel?.let { modelContextTokens[it] } ?: 0
-        val loreMaxEntries = remember {
-            com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(context).loreMaxEntries()
-        }
+        val loreMaxEntries = remember(c.id) { settingsStore.characterLoreMaxEntries(c.id) }
         CharacterDetailSheet(
             character = c,
             detail = detail,
@@ -261,7 +244,7 @@ fun RoleplayScreen(
                     onOpenChat(model, convId)
                 } else if (model == null) {
                     detailFor = null
-                    showSettings = true
+                    onOpenInference()
                 }
             },
             onNewChat = { greeting ->
@@ -270,9 +253,9 @@ fun RoleplayScreen(
                     detailFor = null
                     viewModel.startChat(c, chatModel, greeting) { convId -> onOpenChat(chatModel, convId) }
                 } else {
-                    // Todavía no hay modelo elegido: se abre la configuración para elegir uno.
+                    // Todavía no hay modelo elegido: se abre Configuración de inferencia.
                     detailFor = null
-                    showSettings = true
+                    onOpenInference()
                 }
             },
         )
@@ -284,50 +267,6 @@ fun RoleplayScreen(
 
     memoryFor?.let { c ->
         MemoryDialog(character = c, viewModel = viewModel, onDismiss = { memoryFor = null })
-    }
-
-    if (showSettings) {
-        RoleplaySettingsDialog(
-            availableModels = availableModels,
-            selectedModel = modelName,
-            onSelectModel = {
-                settingsStore.setDefaultModel(it)
-                defaultModel = it
-            },
-            onOpenSampler = { showSettings = false; showSampler = true },
-            onOpenEnginePerf = { showSettings = false; showEnginePerf = true },
-            onOpenTts = { showSettings = false; showTts = true },
-            onBackup = {
-                scope.launch {
-                    runCatching {
-                        val zip = viewModel.backupZip()
-                        val dir = java.io.File(context.cacheDir, "backup").apply { mkdirs() }
-                        dir.listFiles()?.forEach { it.delete() }
-                        val f = java.io.File(dir, "nexo-copia.zip").apply { writeBytes(zip) }
-                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", f)
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/zip"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(send, "Guardar copia de seguridad"))
-                    }.onFailure { snackbar.showSnackbar("No se pudo crear la copia: ${it.message}") }
-                }
-            },
-            onDismiss = { showSettings = false },
-        )
-    }
-
-    if (showSampler) {
-        SamplerScreen(onBack = { showSampler = false })
-    }
-
-    if (showEnginePerf) {
-        EnginePerfScreen(onBack = { showEnginePerf = false })
-    }
-
-    if (showTts) {
-        TtsSettingsScreen(onBack = { showTts = false })
     }
 
     if (showPersonas) {
@@ -459,6 +398,12 @@ fun CharacterEditorScreen(
     var nameError by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var modelName by remember { mutableStateOf("") }
+    var loreMax by remember { mutableStateOf("3") }
+    var enginePresetId by remember { mutableStateOf("") }
+    val roleplayStore = remember { com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore(context) }
+    val engineStore = remember { com.google.ai.edge.gallery.data.characters.CharacterEngineStore(context) }
+    val enginePresets = remember { com.google.ai.edge.gallery.data.characters.EnginePresetStore(context).all() }
+    val defaultInferenceModel = remember { roleplayStore.defaultModel() }
     // Apariencia: se guarda en preferencias (no en la tarjeta) para no migrar la base de datos.
     // Un personaje nuevo ya necesita id para guardar su imagen de fondo antes del primer «Guardar».
     val editorId = remember(characterId) { if (characterId == "new") UUID.randomUUID().toString() else characterId }
@@ -500,6 +445,8 @@ fun CharacterEditorScreen(
             val c = viewModel.getById(characterId)
             if (c != null) {
                 original = c
+                loreMax = roleplayStore.characterLoreMaxEntries(c.id).toString()
+                enginePresetId = engineStore.get(c.id)
                 name = c.name
                 description = c.description
                 personality = c.personality
@@ -522,6 +469,8 @@ fun CharacterEditorScreen(
                 }
             }
             loaded = true
+        } else {
+            loreMax = roleplayStore.loreMaxEntries().toString()
         }
         val look = appearanceStore.load(editorId)
         wallpaperId = look.wallpaperId
@@ -637,6 +586,14 @@ fun CharacterEditorScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        OutlinedTextField(
+                            value = loreMax,
+                            onValueChange = { t -> if (t.length <= 2 && t.all { it.isDigit() }) loreMax = t },
+                            label = { Text("Máx. entradas de lorebook por mensaje (0-20)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         lore.forEachIndexed { i, e ->
                             androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -693,12 +650,40 @@ fun CharacterEditorScreen(
                         }
                     }
                     else -> {
+                        if (enginePresets.isNotEmpty()) {
+                            Text("Motor guardado del personaje", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Aplica modelo, visión, persona, muestreo y rendimiento al abrir un chat. Tiene prioridad sobre el modelo de abajo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            val engineOptions =
+                                listOf("" to "El de Configuración de inferencia") +
+                                    enginePresets.map { it.id to it.name }
+                            engineOptions.forEach { (id, label) ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { enginePresetId = id },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.material3.RadioButton(
+                                        selected = enginePresetId == id,
+                                        onClick = { enginePresetId = id },
+                                    )
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
                         Text("Modelo de este personaje", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Si no eliges uno, usa el modelo predeterminado del juego de rol.",
+                            "Si no eliges uno, se usará el modelo de Configuración de inferencia.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val defaultLabel =
+                            defaultInferenceModel
+                                ?.takeIf { it.isNotBlank() && it in availableModels }
+                                ?.let { "Predeterminado de Configuración de inferencia ($it)" }
+                                ?: "Predeterminado de Configuración de inferencia"
                         // Un modelo guardado que ya no está descargado se muestra, para poder cambiarlo.
                         val options = listOf("") + availableModels + listOfNotNull(modelName.takeIf { it.isNotEmpty() && it !in availableModels })
                         options.forEach { opt ->
@@ -709,7 +694,7 @@ fun CharacterEditorScreen(
                                 androidx.compose.material3.RadioButton(selected = modelName == opt, onClick = { modelName = opt })
                                 Text(
                                     when {
-                                        opt.isEmpty() -> "Predeterminado del juego de rol"
+                                        opt.isEmpty() -> defaultLabel
                                         opt !in availableModels -> "$opt (no disponible)"
                                         else -> opt
                                     },
@@ -750,6 +735,8 @@ fun CharacterEditorScreen(
                                     editorId,
                                     CharacterAppearance(wallpaperId, customImagePath, expression),
                                 )
+                                roleplayStore.setCharacterLoreMaxEntries(editorId, loreMax.toIntOrNull()?.coerceIn(0, 20) ?: 3)
+                                engineStore.set(editorId, enginePresetId)
                                 navigateUp()
                             },
                         )

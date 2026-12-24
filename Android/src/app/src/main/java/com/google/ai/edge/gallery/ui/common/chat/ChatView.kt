@@ -195,7 +195,7 @@ fun ChatView(
       llmViewModel.setRoleplayChat(
         value = conv?.characterId?.isNotBlank() == true,
         characterId = conv?.characterId ?: "",
-        loreMaxEntries = roleplaySettings.loreMaxEntries(),
+        loreMaxEntries = roleplaySettings.characterLoreMaxEntries(conv?.characterId.orEmpty()),
         characterName = conv?.title ?: "",
         memorySettings = roleplaySettings.memoryInjectionSettings(conv?.characterId ?: ""),
       )

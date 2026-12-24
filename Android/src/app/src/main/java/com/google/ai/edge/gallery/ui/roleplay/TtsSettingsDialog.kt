@@ -921,7 +921,7 @@ fun CharacterVoiceRow(characterId: String) {
                         (VoiceStore(context).all().firstOrNull { it.ref == current }?.name ?: File(kokoroFile).name)
                 kokoroSid != null -> "Voz propia: " + (KokoroVoices.byIndex(kokoroSid)?.let { "${it.displayName} (${it.subtitle})" } ?: "Kokoro #$kokoroSid")
                 current != null -> "Voz propia: " + (VoiceStore(context).all().firstOrNull { VoiceStore(context).pathOf(it.id) == current }?.name ?: File(current).name)
-                else -> "Usa la voz predeterminada del juego de rol."
+                else -> "Usa la voz predeterminada de Configuración de texto a voz."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

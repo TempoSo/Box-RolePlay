@@ -252,7 +252,7 @@ object LlmChatModelHelper : LlmModelHelper {
         // Si no se puede leer, se asume que no la soporta, pero se deja rastro del motivo.
         Log.w(TAG, "No se pudo leer ModelInfo de '${model.name}'", e)
       }
-      // Se guarda para que RoleplaySettingsDialog pueda avisar/deshabilitar el interruptor.
+      // Se guarda para que Configuración de inferencia pueda avisar/deshabilitar el interruptor.
       // Solo se guarda si ModelInfo se pudo leer: un fallo de lectura no debe bloquear el interruptor.
       if (modelInfoRead) settingsStore.setSpeculativeSupported(model.name, supportsSpeculative)
       val useSpeculative = supportsSpeculative && wantsSpeculative

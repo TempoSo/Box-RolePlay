@@ -167,7 +167,19 @@ class RoleplayViewModel @Inject constructor(
         }
     }
 
-    fun delete(character: RoleplayCharacter) {
+    /** Crea una copia editable del personaje y devuelve su id para abrir el editor. */
+  fun duplicate(character: RoleplayCharacter, onDone: (String) -> Unit) {
+    viewModelScope.launch {
+      try {
+        val copy = repository.duplicate(character)
+        onDone(copy.id)
+      } catch (e: Exception) {
+        _message.value = "No se pudo duplicar: ${e.message ?: "error desconocido"}"
+      }
+    }
+  }
+
+  fun delete(character: RoleplayCharacter) {
         viewModelScope.launch {
             try {
                 repository.delete(character)

@@ -61,11 +61,21 @@ class RoleplaySettingsStore(context: Context) {
     prefs.edit().putBoolean(KEY_MEMORY_EXCLUDE_ACTIVE, value).apply()
   }
 
-  /** Cuántas entradas del lorebook (como máximo) se añaden al prompt por mensaje. */
+  /** Cuántas entradas del lorebook (como máximo) se añaden al prompt por mensaje (valor global heredado). */
   fun loreMaxEntries(): Int = prefs.getInt(KEY_LORE_MAX, 3).coerceIn(0, 20)
 
   fun setLoreMaxEntries(n: Int) {
     prefs.edit().putInt(KEY_LORE_MAX, n.coerceIn(0, 20)).apply()
+  }
+
+  /** Máximo de entradas de lorebook por turno de un personaje; sin valor propio usa el global. */
+  fun characterLoreMaxEntries(characterId: String): Int =
+    if (characterId.isBlank() || !prefs.contains(KEY_LORE_MAX_PREFIX + characterId)) loreMaxEntries()
+    else prefs.getInt(KEY_LORE_MAX_PREFIX + characterId, 3).coerceIn(0, 20)
+
+  fun setCharacterLoreMaxEntries(characterId: String, n: Int) {
+    if (characterId.isBlank()) return
+    prefs.edit().putInt(KEY_LORE_MAX_PREFIX + characterId, n.coerceIn(0, 20)).apply()
   }
 
   /** Decodificación especulativa de LiteRT-LM (más rápida si el modelo la trae; por defecto no). */
@@ -93,6 +103,7 @@ class RoleplaySettingsStore(context: Context) {
     const val KEY_SPECULATIVE = "speculative_decoding"
     const val KEY_SPECULATIVE_SUPPORTED_PREFIX = "speculative_supported_"
     const val KEY_LORE_MAX = "lore_max_entries"
+    const val KEY_LORE_MAX_PREFIX = "lore_max_"
     const val KEY_MEMORY_MAX = "memory_max_injections"
     const val KEY_MEMORY_MIN_SCORE = "memory_min_score"
     const val KEY_MEMORY_RELATIVE_TIME = "memory_relative_time"
