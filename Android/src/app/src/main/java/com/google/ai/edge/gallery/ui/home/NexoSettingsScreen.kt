@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.data.characters.LogExporter
+import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.roleplay.EnginePerfScreen
 import com.google.ai.edge.gallery.ui.roleplay.RestoreBackupDialog
 import com.google.ai.edge.gallery.ui.roleplay.RoleplayViewModel
@@ -45,10 +47,12 @@ fun NexoSettingsScreen(
   onOpenInference: () -> Unit,
   activeModelIsGguf: Boolean = false,
   viewModel: RoleplayViewModel = hiltViewModel(),
+  modelManagerViewModel: ModelManagerViewModel = hiltViewModel(),
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var showTts by remember { mutableStateOf(false) }
+  var showAppearance by remember { mutableStateOf(false) }
   var showSampler by remember { mutableStateOf(false) }
   var showPerf by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf<String?>(null) }
@@ -111,6 +115,7 @@ fun NexoSettingsScreen(
   }
 
   when {
+    showAppearance -> NexoAppearanceScreen(onBack = { showAppearance = false }, modelManagerViewModel = modelManagerViewModel)
     showTts -> TtsSettingsScreen(onBack = { showTts = false })
     showSampler -> SamplerScreen(onBack = { showSampler = false })
     showPerf -> EnginePerfScreen(onBack = { showPerf = false })
@@ -129,6 +134,12 @@ fun NexoSettingsScreen(
         title = "Configuración de texto a voz",
         subtitle = "Modelos de voz (Pocket TTS, Kokoro), voces y lectura automática",
         onClick = { showTts = true },
+      )
+      NexoActionCard(
+        icon = Icons.Rounded.Palette,
+        title = "Apariencia",
+        subtitle = "Tema claro/oscuro y paleta de colores (Material You o paletas Nexo)",
+        onClick = { showAppearance = true },
       )
       // Muestreo y rendimiento solo se aplican a modelos GGUF (llama.cpp): con un LiteRT-LM activo
       // no tienen efecto, así que se ocultan igual que «Visión LLM (solo GGUF)» en Inferencia.

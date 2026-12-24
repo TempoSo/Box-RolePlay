@@ -42,6 +42,31 @@
 
 ## 📝 Registro
 
+### 2026-12-23 — Tema: detección real de Material You y paletas de color propias con contraste
+
+- **Rama**: `desarrollo`.
+- **Contexto**: en el Motorola One Fusion (Android 11, SDK 30, sin Material You) se veía un tema oscuro con textos casi negros ilegibles porque el fallback estático tenía `backgroundLight`/`surfaceLight` oscuros. En el Xiaomi con Android 16 y Material You se veía bien. El usuario pidió detectar si Material You está disponible y, si no, usar un tema fijo o mejor un sistema de paletas de colores seleccionables (estilo Material You) para crear temas prácticamente ilimitados.
+- **Qué**:
+  - **Detección de Material You**: nuevo `NexoThemeSupport.hasMaterialYou(context)` (API 31+, comprueba que existan los recursos `system_accent1_500`/`system_neutral1_900` y que `dynamicLightColorScheme` devuelva colores válidos, con try/catch). Si no está disponible, nunca se llama a los colores dinámicos y se usa la paleta propia.
+  - **Generador de paletas propias**: nuevo `NexoPalette` que construye un `ColorScheme` Material 3 completo (claro y oscuro) a partir de un color semilla/tono: primaria, secundaria, terciaria, contenedores, superficies, neutrales con tinte y roles inversos, ajustando automáticamente los contrastes de texto a WCAG AA (4.5:1).
+  - **Modos de paleta**: `Automático` (Material You si existe; si no, paleta Nexo), `Material You` (solo disponible si el dispositivo lo admite; si no, aparece deshabilitado con explicación), 8 paletas predefinidas (`Nexo (azul)`, `Violeta`, `Verde`, `Rosa`, `Ámbar`, `Rojo`, `Cian`, `Turquesa`) y `Color personalizado` con deslizadores de tono (0–360°) y saturación (12–95 %), vista previa en vivo y botón `Color aleatorio`.
+  - **Persistencia y UI**: se guarda la paleta elegida y el color personalizado en SharedPreferences `nexo_theme_palette`, se carga en `GalleryApplication.onCreate()`; nueva pantalla `Ajustes > Apariencia` con selector de tema (Automático/Claro/Oscuro), Material You, paletas y editor de color personalizado.
+  - **Arreglo del tema claro**: corregidos en `Color.kt` los valores `backgroundLight`, `surfaceLight` (pasan de `#1A1A1A` a `#FAF8FF`) y `surfaceContainerLight` (`#F0F0F7`), que eran la causa del fondo oscuro con texto oscuro en Android 11. `GalleryTheme` ahora usa siempre `NexoThemeSupport.resolveScheme(...)`.
+  - **Protección Android 11**: `UiModeManager.setApplicationNightMode` solo se llama en API 31+ (en API 30 no existe y habría lanzado `NoSuchMethodError`).
+  - **Tests**: añadido `NexoPaletteTest` que verifica contraste ≥4.5 en todos los roles principales para las 8 paletas y 10 tonos personalizados en claro y oscuro, y que el fondo claro/oscuro tenga luminancia correcta.
+- **Archivos**:
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/theme/NexoPalette.kt` (nuevo)
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/theme/ThemeSettings.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/theme/Theme.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/theme/Color.kt`
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoAppearanceScreen.kt` (nuevo)
+  - `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoSettingsScreen.kt`
+  - `Android/src/app/src/main/java/com/temposo/nexo/GalleryApplication.kt`
+  - `Android/src/app/src/test/java/com/google/ai/edge/gallery/ui/theme/NexoPaletteTest.kt` (nuevo)
+  - `analisis/CAMBIOS.md`
+- **Por qué**: que el tema se vea bien y legible también en equipos sin Material You (como el Motorola Android 11) sin perder los colores dinámicos en el Xiaomi, y dar al usuario control total del color de la app mediante paletas con contraste garantizado.
+- **Verificación**: `./gradlew :app:testDebugUnitTest :app:assembleRelease '-Pandroid.injected.build.abi=arm64-v8a' '-Pandroid.injected.testOnly=false' -x lintVitalRelease --offline` en verde (**83 suites, 570 pruebas, 0 fallos**). Instalado en Motorola (`ZE2228SRLN`, Android 11): inicio en tema claro legible (fondo `#FAFAFA`, texto `#17191C`), `Ajustes > Apariencia` muestra «Material You no disponible», selección de Violeta/Oscuro cambia los colores en vivo, `Color personalizado` actualiza tono/saturación (probado 290°/65 %) sin crash, y tras forzar cierre las preferencias se conservan. APK release MD5 `cc19303c0c2d870bfc0afab8e2935c36`, 576.561.709 bytes. Pendiente confirmar que en el Xiaomi sigue usando Material You automáticamente.
+
 ### 2026-12-23 — Traducción integral al español y catálogo de idiomas (español por defecto + inglés)
 
 - **Rama**: `desarrollo`.

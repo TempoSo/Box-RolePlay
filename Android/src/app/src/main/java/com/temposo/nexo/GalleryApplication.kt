@@ -39,6 +39,7 @@ class GalleryApplication : Application() {
 
     // Load saved theme.
     ThemeSettings.themeOverride.value = dataStoreRepository.readTheme()
+    ThemeSettings.loadPalette(this)
 
     FirebaseApp.initializeApp(this)
 
