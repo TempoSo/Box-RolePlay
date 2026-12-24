@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -171,6 +172,7 @@ fun ChatPanel(
   val snackbarHostState = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val clipboardManager = LocalClipboardManager.current
+  val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
   val ttsSpeaking by com.google.ai.edge.gallery.tts.TtsManager.speaking.collectAsState()
   val imageCountToLastConfigChange =
@@ -578,7 +580,7 @@ fun ChatPanel(
                         acciones =
                           listOf(
                             MessageAction(
-                              etiqueta = if (ttsSpeaking) "Parar" else "Hablar",
+                              etiqueta = if (ttsSpeaking) stringResource(R.string.common_stop) else stringResource(R.string.common_speak),
                               icono = if (ttsSpeaking) Icons.Outlined.Stop else Icons.Outlined.VolumeUp,
                               onClick = {
                                 if (ttsSpeaking) com.google.ai.edge.gallery.tts.TtsManager.stop()
@@ -586,16 +588,16 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Copiar",
+                              etiqueta = stringResource(R.string.copy),
                               icono = Icons.Outlined.ContentCopy,
                               onClick = {
                                 clipboardManager.setText(AnnotatedString(message.content))
                                 showCopyButton = false
-                                scope.launch { snackbarHostState.showSnackbar("Copiado") }
+                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.common_copied)) }
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Regenerar",
+                              etiqueta = stringResource(R.string.common_regenerate),
                               icono = Icons.Rounded.Refresh,
                               onClick = {
                                 viewModel.regenerateLast(selectedModel) { error ->
@@ -604,7 +606,7 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Editar",
+                              etiqueta = stringResource(R.string.edit),
                               icono = Icons.Outlined.Edit,
                               onClick = {
                                 editText = message.content
@@ -613,7 +615,7 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Continuar",
+                              etiqueta = stringResource(R.string.continue_button_label),
                               icono = Icons.Rounded.PlayArrow,
                               onClick = {
                                 viewModel.continueLast(selectedModel) { error ->
@@ -622,7 +624,7 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Eliminar",
+                              etiqueta = stringResource(R.string.delete),
                               icono = Icons.Rounded.Delete,
                               onClick = { deleteTarget = message },
                             ),
@@ -671,7 +673,7 @@ fun ChatPanel(
                         acciones =
                           listOf(
                             MessageAction(
-                              etiqueta = if (ttsSpeaking) "Parar" else "Hablar",
+                              etiqueta = if (ttsSpeaking) stringResource(R.string.common_stop) else stringResource(R.string.common_speak),
                               icono = if (ttsSpeaking) Icons.Outlined.Stop else Icons.Outlined.VolumeUp,
                               onClick = {
                                 if (ttsSpeaking) com.google.ai.edge.gallery.tts.TtsManager.stop()
@@ -679,21 +681,21 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Copiar",
+                              etiqueta = stringResource(R.string.copy),
                               icono = Icons.Outlined.ContentCopy,
                               onClick = {
                                 clipboardManager.setText(AnnotatedString(message.content))
                                 showCopyButton = false
-                                scope.launch { snackbarHostState.showSnackbar("Copiado") }
+                                scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.common_copied)) }
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Regenerar",
+                              etiqueta = stringResource(R.string.common_regenerate),
                               icono = Icons.Rounded.Refresh,
                               onClick = { onRunAgainClicked(selectedModel, message) },
                             ),
                             MessageAction(
-                              etiqueta = "Editar",
+                              etiqueta = stringResource(R.string.edit),
                               icono = Icons.Outlined.Edit,
                               onClick = {
                                 editText = message.content
@@ -702,7 +704,7 @@ fun ChatPanel(
                               },
                             ),
                             MessageAction(
-                              etiqueta = "Eliminar",
+                              etiqueta = stringResource(R.string.delete),
                               icono = Icons.Rounded.Delete,
                               onClick = { deleteTarget = message },
                             ),
@@ -852,7 +854,7 @@ fun ChatPanel(
   editTarget?.let { target ->
     AlertDialog(
       onDismissRequest = { editTarget = null },
-      title = { Text("Editar mensaje") },
+      title = { Text(stringResource(R.string.common_edit_message)) },
       text = {
         OutlinedTextField(
           value = editText,
@@ -869,20 +871,20 @@ fun ChatPanel(
             editTarget = null
           }
         ) {
-          Text("Guardar")
+          Text(stringResource(R.string.save))
         }
       },
-      dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { editTarget = null }) { Text(stringResource(R.string.cancel)) } },
     )
   }
 
   deleteTarget?.let { target ->
     AlertDialog(
       onDismissRequest = { deleteTarget = null },
-      title = { Text("¿Eliminar mensaje?") },
+      title = { Text(stringResource(R.string.common_delete_message_title)) },
       text = {
         Text(
-          "Se borrará este mensaje y todo lo que vino después. Podrás editar tu último mensaje y volver a generar la respuesta.",
+          stringResource(R.string.common_delete_message_desc),
         )
       },
       confirmButton = {
@@ -893,9 +895,9 @@ fun ChatPanel(
             }
             deleteTarget = null
           },
-        ) { Text("Eliminar") }
+        ) { Text(stringResource(R.string.delete)) }
       },
-      dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) } },
     )
   }
 

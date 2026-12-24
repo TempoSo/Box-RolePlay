@@ -64,9 +64,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.data.characters.WavReader
 import com.google.ai.edge.gallery.tts.CLEAN_SNR_DB
@@ -81,6 +83,7 @@ import com.google.ai.edge.gallery.tts.VoiceFx
 import com.google.ai.edge.gallery.tts.VoiceLab
 import com.google.ai.edge.gallery.tts.VoiceLabConfig
 import com.google.ai.edge.gallery.tts.VoiceLabSettings
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceQuality
 import com.google.ai.edge.gallery.tts.VoiceQualityAudit
@@ -167,7 +170,7 @@ private fun buildAnalysis(
   config: VoiceLabConfig,
 ): StudioAnalysis {
   val selected = VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, fromSec, toSec)
-  val fx = VoiceFx.apply(selected, sample.pcm.sampleRate, config.fx)
+  val fx = VoiceFx.apply(selected, sample.pcm.sampleRate, config.fx, context)
   fun variant(key: String, label: String, result: VoiceCleaner.Result, notes: List<String>): StudioVariant {
     val samples = if (config.normalize) VoiceLab.normalizePeak(result.samples, config.targetPeak) else result.samples
     return StudioVariant(
@@ -175,7 +178,7 @@ private fun buildAnalysis(
       label,
       WavWriter.pcm16Mono(samples, result.sampleRate),
       result.report,
-      VoiceQuality.assess(result.report),
+      VoiceQuality.assess(result.report, context),
       notes,
     )
   }
@@ -199,11 +202,11 @@ private fun buildAnalysis(
   val referenceNotes =
     fx.notes +
       when (referenceDenoiser) {
-        ReferenceDenoiser.DPDFNET -> listOf("Referencia con DPDFNet: conserva mejor los agudos que RNNoise.")
-        ReferenceDenoiser.RNNOISE -> listOf("Referencia con RNNoise y altas recuperadas de la toma original (solo donde hay voz).")
+        ReferenceDenoiser.DPDFNET -> listOf(context.getString(R.string.vs_note_ref_dpdfnet))
+        ReferenceDenoiser.RNNOISE -> listOf(context.getString(R.string.vs_note_ref_rnnoise))
         ReferenceDenoiser.NONE ->
           if (sourceSnr != null && sourceSnr >= CLEAN_SNR_DB)
-            listOf("La toma ya es muy limpia (SNR ≈ %.0f dB): la referencia se guarda sin denoiser para no perder detalle.".format(sourceSnr))
+            listOf(context.getString(R.string.vs_note_ref_clean_snr, sourceSnr))
           else emptyList()
       }
   // La referencia conserva el ritmo hablado: Pocket TTS clona también las pausas de la muestra.
@@ -214,34 +217,35 @@ private fun buildAnalysis(
       config.maxSeconds,
       VoiceCleaner.PauseMode.NATURAL,
       config.maxPauseSec,
+      context = context,
     )
   val referenceVariant =
     variant(
       "reference",
-      "Referencia",
+      context.getString(R.string.vs_variant_reference),
       reference,
-      referenceNotes + reference.report.notes + listOf("Pausas naturales: se conservan hasta %.1f s.".format(config.maxPauseSec)),
+      referenceNotes + reference.report.notes + listOf(context.getString(R.string.vs_note_natural_pauses, config.maxPauseSec)),
     )
-  val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds)
-  val basicVariant = variant("basic", "Limpia", basic, fx.notes + basic.report.notes)
+  val basic = VoiceCleaner.clean(fx.samples, sample.pcm.sampleRate, config.maxSeconds, context = context)
+  val basicVariant = variant("basic", context.getString(R.string.vs_variant_clean), basic, fx.notes + basic.report.notes)
   val enhancedVariant =
     if (cleanRnnoise != null) {
-      val result = VoiceCleaner.clean(cleanRnnoise.samples, sample.pcm.sampleRate, config.maxSeconds)
+      val result = VoiceCleaner.clean(cleanRnnoise.samples, sample.pcm.sampleRate, config.maxSeconds, context = context)
       variant(
         "rnnoise",
-        "Con RNNoise",
+        context.getString(R.string.vs_variant_with_rnnoise),
         result,
-        fx.notes + result.report.notes + VoiceDenoiser.describe(cleanRnnoise.speechProbability),
+        fx.notes + result.report.notes + VoiceDenoiser.describe(cleanRnnoise.speechProbability, context),
       )
     } else null
   val dpdfnetVariant =
     if (cleanDpdfnet != null) {
-      val result = VoiceCleaner.clean(cleanDpdfnet.samples, sample.pcm.sampleRate, config.maxSeconds)
+      val result = VoiceCleaner.clean(cleanDpdfnet.samples, sample.pcm.sampleRate, config.maxSeconds, context = context)
       variant(
         "dpdfnet",
-        "Con DPDFNet",
+        context.getString(R.string.vs_variant_with_dpdfnet),
         result,
-        fx.notes + result.report.notes + listOf("DPDFNet 48 kHz en CPU; no se realzan las altas para no duplicar el brillo."),
+        fx.notes + result.report.notes + listOf(context.getString(R.string.vs_note_dpdfnet)),
       )
     } else null
   return StudioAnalysis(
@@ -321,6 +325,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var voiceName by remember { mutableStateOf("") }
   var voiceTags by remember { mutableStateOf("") }
   var voiceNotes by remember { mutableStateOf("") }
+  val appLanguage = remember { NexoLocale.effectiveCode(context) }
+  var voiceLanguage by remember { mutableStateOf(appLanguage) }
   var variantKey by remember { mutableStateOf("reference") }
   var useAsDefault by remember { mutableStateOf(true) }
   var busy by remember { mutableStateOf(false) }
@@ -343,6 +349,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   var importName by remember { mutableStateOf("") }
   var importTags by remember { mutableStateOf("") }
   var importNotes by remember { mutableStateOf("") }
+  var importLanguage by remember { mutableStateOf(appLanguage) }
   var importUseDefault by remember { mutableStateOf(true) }
   var importStatus by remember { mutableStateOf("") }
   val ttsSpeaking by TtsManager.speaking.collectAsState()
@@ -410,7 +417,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       val result = runCatching { withContext(Dispatchers.Default) { buildAnalysis(context, sample, a, b, config) } }
       busy = false
       result
-        .onFailure { Toast.makeText(context, "No se pudo analizar la muestra.", Toast.LENGTH_LONG).show() }
+        .onFailure { Toast.makeText(context, context.getString(R.string.vs_toast_analysis_failed), Toast.LENGTH_LONG).show() }
         .onSuccess { value ->
           if (takeId == null) {
             analysis = value
@@ -444,7 +451,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       val pcm = withContext(Dispatchers.IO) { WavReader.parse(bytes) }
       if (pcm == null) {
-        Toast.makeText(context, "Ese WAV no es legible (se admite PCM de 8/16/24/32 bits o coma flotante).", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.vs_toast_wav_unreadable), Toast.LENGTH_LONG).show()
         return@launch
       }
       val sample = StudioSample(bytes, name, pcm)
@@ -457,7 +464,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       undo.clear()
       analysis = null
       variantKey = "reference"
-      voiceName = name.substringBeforeLast('.').ifBlank { "Voz de estudio" }
+      voiceName = name.substringBeforeLast('.').ifBlank { context.getString(R.string.vs_default_voice_name) }
       tab = 0
       val id = UUID.randomUUID().toString()
       val kept = asTake && config.keepOriginal
@@ -477,7 +484,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           context.contentResolver.query(uri, null, null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
           }
-        }.getOrNull() ?: uri.lastPathSegment ?: "muestra.wav"
+        }.getOrNull() ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_sample_filename)
       val loaded =
         withContext(Dispatchers.IO) {
           val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -488,7 +495,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           }
         }
       if (loaded == null) {
-        Toast.makeText(context, "No se pudo leer ese audio. Prueba WAV, MP3, M4A, OGG o FLAC.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.vs_toast_audio_read_failed), Toast.LENGTH_LONG).show()
         return@launch
       }
       val (data, directWav) = loaded
@@ -510,7 +517,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     to = 1f
     clearCursor()
     analysis = null
-    Toast.makeText(context, "Recorte aplicado: %.1f s".format(pcm.seconds), Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.vs_toast_trim_applied, pcm.seconds), Toast.LENGTH_SHORT).show()
   }
 
   fun undoTrim() {
@@ -534,14 +541,14 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         }
       recording = false
       recLevel = 0f
-      if (wav == null) Toast.makeText(context, "No se pudo grabar (¿micrófono en uso?).", Toast.LENGTH_LONG).show()
-      else ingest(wav, "Toma ${takes.size + 1}", asTake = true)
+      if (wav == null) Toast.makeText(context, context.getString(R.string.vs_toast_record_failed), Toast.LENGTH_LONG).show()
+      else ingest(wav, context.getString(R.string.vs_take_name, takes.size + 1), asTake = true)
     }
   }
 
   val askMic =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-      if (ok) startRecording() else Toast.makeText(context, "Sin permiso de micrófono no se puede grabar.", Toast.LENGTH_SHORT).show()
+      if (ok) startRecording() else Toast.makeText(context, context.getString(R.string.vs_toast_mic_permission), Toast.LENGTH_SHORT).show()
     }
 
   val pickAudio =
@@ -584,7 +591,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       scope.launch {
         val model = TtsModels.active(context)?.takeIf { it.type == TtsModelType.SUPERTONIC && it.complete }
         if (model == null) {
-          importStatus = "Activa un modelo Supertonic 3 completo antes de importar un estilo."
+          importStatus = context.getString(R.string.vs_status_supertonic_model_required)
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           return@launch
         }
@@ -602,24 +609,24 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             } else raw
           }
         if (bytes == null) {
-          Toast.makeText(context, "No se pudo convertir el estilo. Usa el JSON de Supertonic 3 o un voice.bin de una voz.", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, context.getString(R.string.vs_toast_style_convert_failed), Toast.LENGTH_LONG).show()
           return@launch
         }
-        val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Estilo Supertonic") }
+        val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_supertonic_name)) }
         val saved =
           withContext(Dispatchers.IO) {
-            store.addSupertonicStyle(bytes, name, parseTags(importTags), importNotes)
+            store.addSupertonicStyle(bytes, name, parseTags(importTags), importNotes, importLanguage)
           }
         if (saved == null) {
-          Toast.makeText(context, "Ese archivo no es un voice.bin de Supertonic 3 válido (51.760 bytes, dimensiones 1×50×256 + 1×8×16).", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, context.getString(R.string.vs_toast_invalid_supertonic_bin), Toast.LENGTH_LONG).show()
         } else {
           if (importUseDefault) setDefault(saved.ref)
           importName = ""
           importTags = ""
           importNotes = ""
-          importStatus = "Estilo Supertonic guardado: ${saved.name}"
+          importStatus = context.getString(R.string.vs_status_supertonic_saved, saved.name)
           refresh()
-          Toast.makeText(context, "Voz Supertonic importada a la biblioteca.", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, context.getString(R.string.vs_toast_supertonic_imported), Toast.LENGTH_SHORT).show()
         }
       }
     }
@@ -638,24 +645,24 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
           }
         if (bytes == null) {
-          Toast.makeText(context, "No se pudo leer el archivo.", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, context.getString(R.string.vs_toast_file_read_failed), Toast.LENGTH_LONG).show()
         } else {
-          val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Voz PKTV") }
+          val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_pktv_voice_name)) }
           val saved =
             withContext(Dispatchers.IO) {
-              store.addMediaPipeVoice(bytes, name, parseTags(importTags), importNotes)
+              store.addMediaPipeVoice(bytes, name, parseTags(importTags), importNotes, importLanguage)
             }
           if (saved == null) {
-            importStatus = store.lastNotes.joinToString(" ").ifBlank { "No se pudo importar la voz lateral PKTV." }
+            importStatus = store.lastNotes.joinToString(" ").ifBlank { context.getString(R.string.vs_status_pktv_import_failed) }
             Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           } else {
             if (importUseDefault) setDefault(saved.ref)
             importName = ""
             importTags = ""
             importNotes = ""
-            importStatus = "Voz lateral PKTV guardada: ${saved.name} · ${saved.ref.removePrefix("mediapipe:")}"
+            importStatus = context.getString(R.string.vs_status_pktv_saved, saved.name, saved.ref.removePrefix("mediapipe:"))
             refresh()
-            Toast.makeText(context, "Voz MediaPipe importada al modelo activo.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.vs_toast_mediapipe_imported), Toast.LENGTH_SHORT).show()
           }
         }
       }
@@ -667,13 +674,13 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       scope.launch {
         val model = TtsModels.active(context)?.takeIf { it.type == TtsModelType.KOKORO && it.complete }
         if (model == null) {
-          importStatus = "Activa un modelo Kokoro completo antes de importar una mezcla."
+          importStatus = context.getString(R.string.vs_status_kokoro_model_required)
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           return@launch
         }
         val files = KokoroModelFiles.resolve(model.dir)
         if (files == null) {
-          importStatus = "El modelo Kokoro está incompleto."
+          importStatus = context.getString(R.string.vs_status_kokoro_incomplete)
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           return@launch
         }
@@ -687,7 +694,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
           }
         if (json == null) {
-          importStatus = "No se pudo leer el archivo."
+          importStatus = context.getString(R.string.vs_toast_file_read_failed)
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           return@launch
         }
@@ -702,22 +709,22 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           }
         val par = preparado.getOrNull()
         if (par == null) {
-          importStatus = preparado.exceptionOrNull()?.message ?: "No se pudo leer el JSON de mezcla Kokoro."
+          importStatus = preparado.exceptionOrNull()?.message ?: context.getString(R.string.vs_status_kokoro_json_failed)
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
           return@launch
         }
         val (recipe, bytes) = par
         val name =
           importName.trim().ifBlank {
-            recipe.name.ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: "Mezcla Kokoro") }
+            recipe.name.ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_kokoro_mix_name)) }
           }
-        val notes = importNotes.trim().ifBlank { "Mezcla Kokoro: ${recipe.summary()}" }
+        val notes = importNotes.trim().ifBlank { context.getString(R.string.vs_kokoro_mix_notes, recipe.summary()) }
         val saved =
           withContext(Dispatchers.IO) {
             store.addKokoroMix(bytes, recipe.langCode, name, parseTags(importTags), notes)
           }
         if (saved == null) {
-          importStatus = store.lastNotes.joinToString(" ").ifBlank { "No se pudo guardar la mezcla Kokoro." }
+          importStatus = store.lastNotes.joinToString(" ").ifBlank { context.getString(R.string.vs_status_kokoro_save_failed) }
           Toast.makeText(context, importStatus, Toast.LENGTH_LONG).show()
         } else {
           TtsManager.release()
@@ -725,9 +732,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           importName = ""
           importTags = ""
           importNotes = ""
-          importStatus = "Mezcla Kokoro guardada: ${saved.name} · ${recipe.summary()}"
+          importStatus = context.getString(R.string.vs_status_kokoro_saved, saved.name, recipe.summary())
           refresh()
-          Toast.makeText(context, "Mezcla Kokoro importada a la biblioteca.", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, context.getString(R.string.vs_toast_kokoro_imported), Toast.LENGTH_SHORT).show()
         }
       }
     }
@@ -741,15 +748,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     scope.launch {
       val saved =
         withContext(Dispatchers.IO) {
-          store.addReady(bytes, voiceName.ifBlank { "Voz de estudio" }, parseTags(voiceTags), score, voiceNotes)
+          store.addReady(bytes, voiceName.ifBlank { context.getString(R.string.vs_default_voice_name) }, parseTags(voiceTags), score, voiceNotes, voiceLanguage)
         }
       if (saved == null) {
-        Toast.makeText(context, "No se pudo guardar la voz.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, context.getString(R.string.vs_toast_save_voice_failed), Toast.LENGTH_LONG).show()
       } else {
         if (useAsDefault) setDefault(store.pathOf(saved.id))
         refresh()
         tab = 2
-        Toast.makeText(context, "Voz guardada en la biblioteca.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.vs_toast_voice_saved), Toast.LENGTH_SHORT).show()
       }
     }
   }
@@ -769,17 +776,17 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   }
 
   NexoScaffold(
-    title = "Estudio de voz",
-    subtitle = "Estudio de voz de bolsillo · solo audio, 100 % local",
+    title = stringResource(R.string.vs_title),
+    subtitle = stringResource(R.string.vs_subtitle),
     onBack = onBack,
   ) {
     Column(Modifier.fillMaxSize()) {
       TabRow(selectedTabIndex = tab) {
-        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Estudio") })
-        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tomas") })
-        Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Biblioteca") })
-        Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("Importar") })
-        Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text("Guía") })
+        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.vs_tab_studio)) })
+        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.vs_tab_takes)) })
+        Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.vs_tab_library)) })
+        Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.vs_tab_import)) })
+        Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text(stringResource(R.string.vs_tab_guide)) })
       }
       Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -787,9 +794,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
       ) {
         when (tab) {
           0 -> {
-            Text("1 · Captura", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_section_capture), style = MaterialTheme.typography.titleSmall)
             Text(
-              "Graba 5-12 s en silencio, a 20-30 cm del micrófono y con el tono que quieres clonar. El medidor avisa de saturación; el audio no sale del teléfono.",
+              stringResource(R.string.vs_capture_hint),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -799,7 +806,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(Icons.Rounded.AudioFile, null)
-                Text("Elegir audio")
+                Text(stringResource(R.string.vs_choose_audio))
               }
               Button(
                 onClick = {
@@ -810,15 +817,18 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
-                Text(if (recording) "Detener (${recSeconds}s)" else "Grabar")
+                Text(if (recording) stringResource(R.string.vs_stop_with_seconds, recSeconds) else stringResource(R.string.vs_record))
               }
             }
             if (recording) {
               LinearProgressIndicator(Modifier.fillMaxWidth())
               VoiceMeter(recLevel)
+              val inputDb = (20 * kotlin.math.log10(recLevel.coerceAtLeast(1e-5f).toDouble())).toInt()
               Text(
-                "Entrada: ${(20 * kotlin.math.log10(recLevel.coerceAtLeast(1e-5f).toDouble())).toInt()} dBFS" +
-                  if (recLevel >= 0.95f) " · BAJA EL VOLUMEN (saturando)" else "",
+                stringResource(
+                  if (recLevel >= 0.95f) R.string.vs_input_clipping else R.string.vs_input_level,
+                  inputDb,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (recLevel >= 0.95f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -826,10 +836,10 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
 
             source?.let { sample ->
               HorizontalDivider()
-              Text("2 · Edición", style = MaterialTheme.typography.titleSmall)
-              Text("Muestra: ${sample.name} · %.1f s".format(sample.seconds), style = MaterialTheme.typography.bodyMedium)
+              Text(stringResource(R.string.vs_section_edit), style = MaterialTheme.typography.titleSmall)
+              Text(stringResource(R.string.vs_sample_info, sample.name, sample.seconds), style = MaterialTheme.typography.bodyMedium)
               Text(
-                "Toca la onda para colocar el cursor y luego «Marcar inicio/fin». Arrastra un tirador para recortar o el centro para mover el tramo.",
+                stringResource(R.string.vs_edit_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -843,113 +853,115 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               )
               Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                  "Selección: %.2f → %.2f s (%.2f s)".format(secFrom(), secTo(), secTo() - secFrom()),
+                  stringResource(R.string.vs_selection_info, secFrom(), secTo(), secTo() - secFrom()),
                   style = MaterialTheme.typography.bodySmall,
                   modifier = Modifier.weight(1f),
                 )
                 Text(
-                  if (cursorSet) "Cursor %.2f s".format(sample.seconds * cursor) else "Cursor: sin colocar",
+                  if (cursorSet) stringResource(R.string.vs_cursor_position, sample.seconds * cursor) else stringResource(R.string.vs_cursor_unset),
                   style = MaterialTheme.typography.labelLarge,
                   color = if (cursorSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { from = 0f; to = 1f; clearCursor() }) { Text("Toda") }
-                TextButton(onClick = { from = cursor.coerceAtMost(to - 0.05f) }, enabled = cursorSet) { Text("Marcar inicio") }
-                TextButton(onClick = { to = cursor.coerceAtLeast(from + 0.05f) }, enabled = cursorSet) { Text("Marcar fin") }
+                TextButton(onClick = { from = 0f; to = 1f; clearCursor() }) { Text(stringResource(R.string.vs_range_all)) }
+                TextButton(onClick = { from = cursor.coerceAtMost(to - 0.05f) }, enabled = cursorSet) { Text(stringResource(R.string.vs_mark_start)) }
+                TextButton(onClick = { to = cursor.coerceAtLeast(from + 0.05f) }, enabled = cursorSet) { Text(stringResource(R.string.vs_mark_end)) }
                 TextButton(onClick = { from = (from - 0.01f).coerceAtLeast(0f) }) { Text("−10 ms") }
                 TextButton(onClick = { to = (to + 0.01f).coerceAtMost(1f) }) { Text("+10 ms") }
-                Button(onClick = { applyTrim() }) { Text("Aplicar recorte") }
-                OutlinedButton(onClick = { undoTrim() }, enabled = undo.isNotEmpty()) { Text("Deshacer") }
+                Button(onClick = { applyTrim() }) { Text(stringResource(R.string.vs_apply_trim)) }
+                OutlinedButton(onClick = { undoTrim() }, enabled = undo.isNotEmpty()) { Text(stringResource(R.string.vs_undo)) }
               }
               val raw = VoiceLab.metrics(VoiceLab.slice(sample.pcm.samples, sample.pcm.sampleRate, secFrom(), secTo()), sample.pcm.sampleRate)
+              val pitchText = analysis?.pitchHz?.let { "%.0f Hz".format(it) } ?: stringResource(R.string.vs_na)
               Text(
-                "Antes de efectos · pico %.0f dBFS · RMS %.0f dBFS · tono %s · saturación %.1f %%".format(
+                stringResource(
+                  R.string.vs_stats_before_fx,
                   raw.peakDb,
                   raw.rmsDb,
-                  analysis?.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d",
+                  pitchText,
                   raw.clippedPct,
                 ),
                 style = MaterialTheme.typography.bodySmall,
               )
               analysis?.let { a ->
                 Text(
-                  "Después de efectos · pico %.0f dBFS · RMS %.0f dBFS · puerta cerrada %.0f %%".format(a.after.peakDb, a.after.rmsDb, a.gatePct),
+                  stringResource(R.string.vs_stats_after_fx, a.after.peakDb, a.after.rmsDb, a.gatePct),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.primary,
                 )
               }
 
-              TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Ocultar mesa de efectos" else "Mesa de efectos y ajustes") }
+              TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) stringResource(R.string.vs_hide_fx) else stringResource(R.string.vs_show_fx)) }
               if (advanced) {
-                Text("Ajuste predefinido", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.vs_fx_preset), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                   VoiceFx.PRESETS.forEach { (name, chain) ->
                     FilterChip(
                       selected = config.preset == name,
                       onClick = { changeConfig(config.copy(preset = name, fx = chain)) },
-                      label = { Text(name) },
+                      label = { Text(VoiceFx.presetLabel(context, name)) },
                     )
                   }
                 }
-                SliderRow("Puerta de ruido", "%.0f dB".format(config.fx.gateDb), (config.fx.gateDb + 70f) / 60f, 0f..1f) { v ->
+                SliderRow(stringResource(R.string.vs_fx_gate), "%.0f dB".format(config.fx.gateDb), (config.fx.gateDb + 70f) / 60f, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(gateDb = -70f + v * 60f)))
                 }
-                SliderRow("Compresor", "%.1f:1".format(config.fx.compRatio), (config.fx.compRatio - 1f) / 7f, 0f..1f) { v ->
+                SliderRow(stringResource(R.string.vs_fx_compressor), "%.1f:1".format(config.fx.compRatio), (config.fx.compRatio - 1f) / 7f, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(compRatio = 1f + v * 7f)))
                 }
-                SliderRow("Reductor de sibilantes", "${(config.fx.deEsser * 100).toInt()} %", config.fx.deEsser, 0f..1f) { v ->
+                SliderRow(stringResource(R.string.vs_fx_deesser), "${(config.fx.deEsser * 100).toInt()} %", config.fx.deEsser, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(deEsser = v)))
                 }
-                SliderRow("Presencia", "%.2f".format(config.fx.brightness), config.fx.brightness, -1f..1f) { v ->
+                SliderRow(stringResource(R.string.vs_fx_presence), "%.2f".format(config.fx.brightness), config.fx.brightness, -1f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(brightness = v)))
                 }
-                SliderRow("Fundidos", "${config.fx.fadeMs} ms", config.fx.fadeMs / 100f, 0f..1f) { v ->
+                SliderRow(stringResource(R.string.vs_fx_fades), "${config.fx.fadeMs} ms", config.fx.fadeMs / 100f, 0f..1f) { v ->
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(fadeMs = (v * 100f).toInt())))
                 }
-                SwitchRow("Quitar silencios de los bordes", "Recorte automático antes de los efectos.", config.fx.trimSilence) {
+                SwitchRow(stringResource(R.string.vs_trim_silence_title), stringResource(R.string.vs_trim_silence_detail), config.fx.trimSilence) {
                   changeConfig(config.copy(preset = "Personalizado", fx = config.fx.copy(trimSilence = it)))
                 }
                 HorizontalDivider()
-                SwitchRow("Reducir ruido con RNNoise", "Se aplica a la referencia que se guarda y a la variante de comparación.", config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
+                SwitchRow(stringResource(R.string.vs_rnnoise_title), stringResource(R.string.vs_rnnoise_detail), config.rnnoise) { changeConfig(config.copy(rnnoise = it)) }
                 SwitchRow(
-                  "Usar DPDFNet en la referencia",
-                  "Por defecto sí: conserva mejor los agudos que RNNoise. Abajo se comparan siempre las dos; si la toma ya es muy limpia, la referencia se guarda sin denoiser.",
+                  stringResource(R.string.vs_dpdfnet_ref_title),
+                  stringResource(R.string.vs_dpdfnet_ref_detail),
                   config.dpdfnetReference,
                   enabled = VoiceDpdfNet.isLibraryAvailable(),
                 ) { changeConfig(config.copy(dpdfnetReference = it)) }
                 if (!VoiceDpdfNet.isLibraryAvailable()) {
                   Text(
-                    "Este APK no incluye el motor DPDFNet de sherpa-onnx: se usará RNNoise.",
+                    stringResource(R.string.vs_dpdfnet_unavailable),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                   )
                 }
-                SwitchRow("Normalizar al guardar", "Refuerza el pico; el limpiador ya ajusta el nivel, así que no hace falta.", config.normalize) { changeConfig(config.copy(normalize = it)) }
-                SwitchRow("Analizar al grabar", "Puntúa cada toma en cuanto termina.", config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
-                SwitchRow("Conservar tomas originales", "Guarda cada grabación en la pestaña Tomas.", config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
-                SliderRow("Pico objetivo", "%.2f".format(config.targetPeak), config.targetPeak, 0.3f..0.8f) { v -> changeConfig(config.copy(targetPeak = v)) }
-                Text("Referencia máxima: ${config.maxSeconds.toInt()} s (el motor usa 12 s)", style = MaterialTheme.typography.bodySmall)
+                SwitchRow(stringResource(R.string.vs_normalize_title), stringResource(R.string.vs_normalize_detail), config.normalize) { changeConfig(config.copy(normalize = it)) }
+                SwitchRow(stringResource(R.string.vs_auto_analyze_title), stringResource(R.string.vs_auto_analyze_detail), config.autoAnalyze) { changeConfig(config.copy(autoAnalyze = it)) }
+                SwitchRow(stringResource(R.string.vs_keep_original_title), stringResource(R.string.vs_keep_original_detail), config.keepOriginal) { changeConfig(config.copy(keepOriginal = it)) }
+                SliderRow(stringResource(R.string.vs_target_peak), "%.2f".format(config.targetPeak), config.targetPeak, 0.3f..0.8f) { v -> changeConfig(config.copy(targetPeak = v)) }
+                Text(stringResource(R.string.vs_max_seconds, config.maxSeconds.toInt()), style = MaterialTheme.typography.bodySmall)
                 Slider(value = config.maxSeconds, onValueChange = { changeConfig(config.copy(maxSeconds = it)) }, valueRange = 6f..12f)
-                Text("Pausas de la referencia: hasta ${"%.1f".format(config.maxPauseSec)} s (las más largas se recortan)", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.vs_max_pause, config.maxPauseSec), style = MaterialTheme.typography.bodySmall)
                 Slider(value = config.maxPauseSec, onValueChange = { changeConfig(config.copy(maxPauseSec = it)) }, valueRange = 0.4f..1.5f)
               }
               Button(onClick = { runAnalysis(sample, secFrom(), secTo()) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(if (busy) "Procesando…" else "Aplicar cadena y analizar")
+                Text(if (busy) stringResource(R.string.vs_processing) else stringResource(R.string.vs_apply_chain))
               }
               if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
 
             analysis?.let { result ->
               HorizontalDivider()
-              Text("3 · Comparación", style = MaterialTheme.typography.titleSmall)
+              Text(stringResource(R.string.vs_section_compare), style = MaterialTheme.typography.titleSmall)
               val chosen = result.variant(variantKey)
               // Se reinicia al cambiar de variante: cada comprobación es de la señal elegida.
               var audioCheck by remember(result, variantKey) { mutableStateOf<VoiceQualityAudit.Report?>(null) }
               var checking by remember(result, variantKey) { mutableStateOf(false) }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                FilterChip(selected = variantKey == "reference", onClick = { variantKey = "reference" }, label = { Text("Referencia") })
-                FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text("Limpia") })
+                FilterChip(selected = variantKey == "reference", onClick = { variantKey = "reference" }, label = { Text(stringResource(R.string.vs_variant_reference)) })
+                FilterChip(selected = variantKey == "basic", onClick = { variantKey = "basic" }, label = { Text(stringResource(R.string.vs_variant_clean)) })
                 result.enhanced?.let {
                   FilterChip(selected = variantKey == "rnnoise", onClick = { variantKey = "rnnoise" }, label = { Text("RNNoise") })
                 }
@@ -957,8 +969,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   FilterChip(selected = variantKey == "dpdfnet", onClick = { variantKey = "dpdfnet" }, label = { Text("DPDFNet") })
                 }
               }
+              val qualityLevel = stringResource(chosen.assessment.level.labelRes)
               Text(
-                "Calidad: ${chosen.assessment.level.label} (${chosen.assessment.score}/100)",
+                stringResource(R.string.vs_quality, qualityLevel, chosen.assessment.score),
                 style = MaterialTheme.typography.titleMedium,
                 color =
                   when (chosen.assessment.level) {
@@ -967,18 +980,22 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     VoiceQuality.Level.MALA -> MaterialTheme.colorScheme.error
                   },
               )
+              val snrBefore = chosen.report.snrDb?.let { "%.0f dB".format(it) } ?: stringResource(R.string.vs_na)
+              val snrAfter = chosen.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: stringResource(R.string.vs_na)
               Text(
-                "Duración: %.1f s → %.1f s · Voz/ruido: %s → %s · Saturación: %.1f %%".format(
+                stringResource(
+                  R.string.vs_stats_duration,
                   chosen.report.inSeconds,
                   chosen.report.outSeconds,
-                  chosen.report.snrDb?.let { "%.0f dB".format(it) } ?: "n/d",
-                  chosen.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: "n/d",
+                  snrBefore,
+                  snrAfter,
                   chosen.report.clippedPct,
                 ),
                 style = MaterialTheme.typography.bodySmall,
               )
               Text(
-                "Voz detectada: %.0f %% (%.1f s de %.1f s) · Pausa más larga: %.2f s".format(
+                stringResource(
+                  R.string.vs_stats_voice,
                   chosen.report.speechSeconds / chosen.report.outSeconds.coerceAtLeast(0.01f) * 100f,
                   chosen.report.speechSeconds,
                   chosen.report.outSeconds,
@@ -992,30 +1009,30 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 OutlinedButton(onClick = { playBytes("original", source?.bytes) }, modifier = Modifier.widthIn(min = 96.dp)) {
-                  Text(if (playing == "original") "Detener" else "A · Original")
+                  Text(if (playing == "original") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_original))
                 }
                 OutlinedButton(onClick = { playBytes("fx", result.fxWav) }, modifier = Modifier.widthIn(min = 96.dp)) {
-                  Text(if (playing == "fx") "Detener" else "B · Con efectos")
+                  Text(if (playing == "fx") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_fx))
                 }
                 OutlinedButton(onClick = { playBytes("reference", result.reference.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
-                  Text(if (playing == "reference") "Detener" else "C · Referencia")
+                  Text(if (playing == "reference") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_reference))
                 }
                 OutlinedButton(onClick = { playBytes("basic", result.basic.wav) }, modifier = Modifier.widthIn(min = 96.dp)) {
-                  Text(if (playing == "basic") "Detener" else "D · Limpia")
+                  Text(if (playing == "basic") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_clean))
                 }
                 result.enhanced?.let {
                   OutlinedButton(onClick = { playBytes("rnnoise", it.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
-                    Text(if (playing == "rnnoise") "Detener" else "E · RNNoise")
+                    Text(if (playing == "rnnoise") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_rnnoise))
                   }
                 }
                 result.dpdfnet?.let {
                   OutlinedButton(onClick = { playBytes("dpdfnet", it.wav) }, modifier = Modifier.widthIn(min = 110.dp)) {
-                    Text(if (playing == "dpdfnet") "Detener" else "F · DPDFNet")
+                    Text(if (playing == "dpdfnet") stringResource(R.string.vs_stop) else stringResource(R.string.vs_play_dpdfnet))
                   }
                 }
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { showReport = true }) { Text("Informe técnico") }
+                TextButton(onClick = { showReport = true }) { Text(stringResource(R.string.vs_technical_report)) }
                 TextButton(
                   onClick = {
                     if (checking) return@TextButton
@@ -1027,7 +1044,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                         }
                       checking = false
                       if (report == null) {
-                        Toast.makeText(context, "No se pudo leer el WAV de la variante.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.vs_toast_variant_wav_failed), Toast.LENGTH_LONG).show()
                       } else {
                         audioCheck = report
                       }
@@ -1035,32 +1052,33 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   },
                   enabled = !checking,
                 ) {
-                  Text(if (checking) "Comprobando…" else "Comprobar audio")
+                  Text(if (checking) stringResource(R.string.vs_checking) else stringResource(R.string.vs_check_audio))
                 }
-                TextButton(onClick = { pendingBytes = result.variant(variantKey).wav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_${variantKey}.wav") }) {
-                  Text("Exportar WAV")
+                TextButton(onClick = { pendingBytes = result.variant(variantKey).wav; exportBytes.launch("${voiceName.ifBlank { context.getString(R.string.vs_voice_filename) }}_${variantKey}.wav") }) {
+                  Text(stringResource(R.string.vs_export_wav))
                 }
-                TextButton(onClick = { pendingBytes = result.fxWav; exportBytes.launch("${voiceName.ifBlank { "voz" }}_fx.wav") }) {
-                  Text("Exportar con efectos")
+                TextButton(onClick = { pendingBytes = result.fxWav; exportBytes.launch("${voiceName.ifBlank { context.getString(R.string.vs_voice_filename) }}_fx.wav") }) {
+                  Text(stringResource(R.string.vs_export_fx))
                 }
               }
               audioCheck?.let { report ->
                 Card(Modifier.fillMaxWidth()) {
                   Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Comprobación de «${chosen.label}»", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.vs_audio_check_title, chosen.label), style = MaterialTheme.typography.titleSmall)
                     if (report.clean) {
                       Text(
-                        "Sin avisos: no hay silencios largos, saturación ni saltos de volumen.",
+                        stringResource(R.string.vs_audio_check_clean),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     } else {
                       Text(
-                        "Toca un aviso para oír ese tramo.",
+                        stringResource(R.string.vs_audio_check_tap_warning),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                       report.warnings.forEachIndexed { index, warning ->
+                        val warningKind = stringResource(warning.kind.labelRes)
                         TextButton(
                           onClick = {
                             val pcm = WavReader.parse(chosen.wav)
@@ -1074,7 +1092,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                             }
                           },
                         ) {
-                          Text("${warning.kind.label} · %.1f–%.1f s".format(warning.startSec, warning.endSec))
+                          Text(stringResource(R.string.vs_warning_item, warningKind, warning.startSec, warning.endSec))
                         }
                       }
                     }
@@ -1082,26 +1100,27 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 }
               }
 
-              Text("4 · Guardar", style = MaterialTheme.typography.titleSmall)
+              Text(stringResource(R.string.vs_section_save), style = MaterialTheme.typography.titleSmall)
               Text(
                 when (analysis?.referenceDenoiser) {
                   ReferenceDenoiser.DPDFNET ->
-                    "Se guarda la variante «Referencia»: con DPDFNet y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
+                    stringResource(R.string.vs_save_note_dpdfnet)
                   ReferenceDenoiser.RNNOISE ->
-                    "Se guarda la variante «Referencia»: con RNNoise y pausas naturales, aunque estés escuchando otra. Es lo que clona Pocket TTS."
+                    stringResource(R.string.vs_save_note_rnnoise)
                   else -> {
                     val snr = analysis?.sourceSnrDb
                     if (snr != null && snr >= CLEAN_SNR_DB)
-                      "Se guarda la variante «Referencia» (pausas naturales) sin denoiser: la toma ya es muy limpia (SNR ≈ %.0f dB). Es lo que clona Pocket TTS.".format(snr)
+                      stringResource(R.string.vs_save_note_clean_snr, snr)
                     else
-                      "Se guarda la variante «Referencia» (pausas naturales), aunque estés escuchando otra. Activa RNNoise o DPDFNet para que salga limpia."
+                      stringResource(R.string.vs_save_note_default)
                   }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
-              OutlinedTextField(value = voiceName, onValueChange = { voiceName = it }, label = { Text("Nombre de la voz") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-              OutlinedTextField(value = voiceTags, onValueChange = { voiceTags = it }, label = { Text("Etiquetas (separadas por comas)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+              OutlinedTextField(value = voiceName, onValueChange = { voiceName = it }, label = { Text(stringResource(R.string.vs_field_voice_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+              VoiceLanguageChips(selected = voiceLanguage, onSelect = { voiceLanguage = it })
+              OutlinedTextField(value = voiceTags, onValueChange = { voiceTags = it }, label = { Text(stringResource(R.string.vs_field_tags)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 VoiceLibrary.FIXED_TAGS.forEach { tag ->
                   FilterChip(
@@ -1111,35 +1130,35 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                       if (tag in tags) tags.remove(tag) else tags.add(tag)
                       voiceTags = tags.joinToString(", ")
                     },
-                    label = { Text(tag) },
+                    label = { Text(VoiceLibrary.tagLabel(context, tag)) },
                   )
                 }
               }
-              OutlinedTextField(value = voiceNotes, onValueChange = { voiceNotes = it }, label = { Text("Notas") }, modifier = Modifier.fillMaxWidth())
-              SwitchRow("Usar como voz predeterminada", "Se aplica a los personajes sin voz propia.", useAsDefault) { useAsDefault = it }
-              Button(onClick = { saveVoice() }, modifier = Modifier.fillMaxWidth()) { Text("Guardar en biblioteca") }
-              TextButton(onClick = { tab = 2 }) { Text("Ver biblioteca") }
+              OutlinedTextField(value = voiceNotes, onValueChange = { voiceNotes = it }, label = { Text(stringResource(R.string.vs_field_notes)) }, modifier = Modifier.fillMaxWidth())
+              SwitchRow(stringResource(R.string.vs_use_default_title), stringResource(R.string.vs_use_default_detail), useAsDefault) { useAsDefault = it }
+              Button(onClick = { saveVoice() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.vs_save_to_library)) }
+              TextButton(onClick = { tab = 2 }) { Text(stringResource(R.string.vs_view_library)) }
             }
           }
 
           1 -> {
-            Text("Tomas", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_tab_takes), style = MaterialTheme.typography.titleSmall)
             Text(
-              "Graba varias veces con el mismo texto. «Probar» reproduce la toma tal como se grabó, sin efectos ni recortes; «Probar limpia» reproduce el resultado del limpiador (acorta las pausas largas, por eso suena más seguido). «Exportar original» guarda la toma sin procesar. Cada toma conserva su nota de calidad y tu valoración de 1 a 5 estrellas.",
+              stringResource(R.string.vs_takes_hint),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider()
-            Text("Guion de lectura (opcional)", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_script_title), style = MaterialTheme.typography.titleSmall)
             Text(
-              "Solo referencia para leer en voz alta: este campo no genera voz y se guarda automáticamente.",
+              stringResource(R.string.vs_script_detail),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
               value = config.script,
               onValueChange = { changeConfig(config.copy(script = it)) },
-              label = { Text("Guion") },
+              label = { Text(stringResource(R.string.vs_field_script)) },
               modifier = Modifier.fillMaxWidth(),
               minLines = 3,
               maxLines = 6,
@@ -1152,7 +1171,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(
-                VoiceScript.describe(scriptSeconds),
+                VoiceScript.describe(context, scriptSeconds),
                 style = MaterialTheme.typography.bodySmall,
                 color =
                   when (scriptFit) {
@@ -1164,11 +1183,11 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               )
               TextButton(onClick = { changeConfig(config.copy(script = VoiceScript.DEFAULT)) }) {
                 Icon(Icons.Rounded.Delete, null)
-                Text("Borrar")
+                Text(stringResource(R.string.vs_delete))
               }
             }
             Text(
-              "Aproximado por palabras y pausas. El limpiador y el clonador aprovechan 5-12 s.",
+              stringResource(R.string.vs_script_estimate_hint),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1182,29 +1201,29 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, null)
-                Text(if (recording) "Detener (${recSeconds}s)" else "Grabar toma")
+                Text(if (recording) stringResource(R.string.vs_stop_with_seconds, recSeconds) else stringResource(R.string.vs_record_take))
               }
               OutlinedButton(onClick = { importAudio.launch(arrayOf("audio/*")) }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Rounded.Add, null)
-                Text("Importar")
+                Text(stringResource(R.string.vs_import_action))
               }
             }
             if (recording) VoiceMeter(recLevel)
             OutlinedButton(onClick = { analyzeAllTakes() }, enabled = !busy && takes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-              Text(if (busy) "Analizando…" else "Analizar todas las tomas")
+              Text(if (busy) stringResource(R.string.vs_analyzing) else stringResource(R.string.vs_analyze_all_takes))
             }
             if (takes.isEmpty()) {
-              Text("Aún no hay tomas. Grabá una o importá un audio (WAV, MP3, M4A…).", style = MaterialTheme.typography.bodyMedium)
+              Text(stringResource(R.string.vs_no_takes_hint), style = MaterialTheme.typography.bodyMedium)
             }
             takes.forEachIndexed { i, take ->
               Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                   Row(verticalAlignment = Alignment.CenterVertically) {
+                    val takeScore =
+                      take.analysis?.let { "${it.variant(variantKey).assessment.score}/100" }
+                        ?: stringResource(R.string.vs_unanalyzed)
                     Text(
-                      "Toma ${takes.size - i} · %.1f s · %s".format(
-                        take.sample.seconds,
-                        take.analysis?.let { "${it.variant(variantKey).assessment.score}/100" } ?: "sin analizar",
-                      ),
+                      stringResource(R.string.vs_take_summary, takes.size - i, take.sample.seconds, takeScore),
                       style = MaterialTheme.typography.titleSmall,
                       modifier = Modifier.weight(1f),
                       maxLines = 1,
@@ -1225,19 +1244,19 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { playBytes("take:${take.id}:original", take.sample.bytes) }, modifier = Modifier.weight(1f)) {
-                      Text(if (playing == "take:${take.id}:original") "Detener" else "Probar")
+                      Text(if (playing == "take:${take.id}:original") stringResource(R.string.vs_stop) else stringResource(R.string.vs_preview))
                     }
                     take.analysis?.let { a ->
                       OutlinedButton(onClick = { playBytes("take:${take.id}:limpia", a.variant(variantKey).wav) }, modifier = Modifier.weight(1f)) {
-                        Text(if (playing == "take:${take.id}:limpia") "Detener" else "Probar limpia")
+                        Text(if (playing == "take:${take.id}:limpia") stringResource(R.string.vs_stop) else stringResource(R.string.vs_preview_clean))
                       }
                     }
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (take.analysis == null) {
-                      OutlinedButton(onClick = { runAnalysis(take.sample, 0f, take.sample.seconds, take.id) }, modifier = Modifier.weight(1f)) { Text("Analizar") }
+                      OutlinedButton(onClick = { runAnalysis(take.sample, 0f, take.sample.seconds, take.id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.vs_analyze)) }
                     } else {
-                      Button(onClick = { loadTake(take) }, modifier = Modifier.weight(1f)) { Text("Usar en estudio") }
+                      Button(onClick = { loadTake(take) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.vs_use_in_studio)) }
                     }
                     OutlinedButton(
                       onClick = {
@@ -1245,7 +1264,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                         exportBytes.launch(take.sample.name)
                       },
                       modifier = Modifier.weight(1f),
-                    ) { Text("Exportar original") }
+                    ) { Text(stringResource(R.string.vs_export_original)) }
                   }
                 }
               }
@@ -1254,31 +1273,31 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               onClick = {
                 val best = takes.maxByOrNull { (it.analysis?.variant(variantKey)?.assessment?.score ?: -1) + it.rating * 4 }
                 if (best != null && best.analysis != null) loadTake(best)
-                else Toast.makeText(context, "Analiza primero las tomas.", Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, context.getString(R.string.vs_toast_analyze_takes_first), Toast.LENGTH_SHORT).show()
               },
               enabled = takes.isNotEmpty(),
               modifier = Modifier.fillMaxWidth(),
-            ) { Text("Elegir la mejor toma") }
+            ) { Text(stringResource(R.string.vs_choose_best_take)) }
           }
 
           2 -> {
-            Text("Biblioteca de voces", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_library_title), style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
               OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar por nombre o etiqueta") },
+                placeholder = { Text(stringResource(R.string.vs_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
               )
               IconButton(onClick = { importAudio.launch(arrayOf("audio/*")) }) {
-                Icon(Icons.Rounded.Add, "Importar WAV")
+                Icon(Icons.Rounded.Add, stringResource(R.string.vs_cd_import_wav))
               }
             }
             val shown = VoiceLibrary.search(voices, query)
             if (shown.isEmpty()) {
-              Text("No hay voces que coincidan.", style = MaterialTheme.typography.bodyMedium)
+              Text(stringResource(R.string.vs_no_matching_voices), style = MaterialTheme.typography.bodyMedium)
             }
             shown.forEach { voice ->
               val voiceRef = if (voice.isWav()) store.pathOf(voice.id) else voice.ref
@@ -1292,9 +1311,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   }
                   Text(
                     listOfNotNull(
-                      voice.engineLabel(),
+                      voice.engineLabel(context),
                       if (voice.durationMs > 0) VoiceLibrary.formatDuration(voice.durationMs) else null,
-                      voice.tags.joinToString(" · ").ifBlank { null },
+                      voice.tags.joinToString(" · ") { VoiceLibrary.tagLabel(context, it) }.ifBlank { null },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1304,8 +1323,12 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   }
                   if (!compatible && !voice.isWav()) {
                     Text(
-                      "Bloqueada: esta voz es de ${requiredEngine?.label ?: "otro motor"} y el modelo activo es " +
-                        "${activeTtsType?.label ?: "ninguno"}. Activa ${requiredEngine?.label ?: "su motor"} para probarla o predeterminarla.",
+                      stringResource(
+                        R.string.vs_blocked_voice,
+                        requiredEngine?.label ?: stringResource(R.string.vs_other_engine),
+                        activeTtsType?.label ?: stringResource(R.string.vs_none_engine),
+                        requiredEngine?.label ?: stringResource(R.string.vs_its_engine),
+                      ),
                       style = MaterialTheme.typography.bodySmall,
                       color = MaterialTheme.colorScheme.error,
                     )
@@ -1343,7 +1366,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                       val key = if (voice.isWav()) "voice:${voice.id}" else "voice:${voice.id}:tts"
                       Icon(if (playing == key) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
                       Text(
-                        if (playing == key) "Detener" else "Probar voz",
+                        if (playing == key) stringResource(R.string.vs_stop) else stringResource(R.string.vs_preview_voice),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false,
@@ -1359,7 +1382,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                       ) {
                         Text(
-                          "Predeterminada",
+                          stringResource(R.string.vs_default_badge),
                           style = MaterialTheme.typography.labelMedium,
                           maxLines = 1,
                           softWrap = false,
@@ -1374,7 +1397,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                       ) {
                         Text(
-                          "Predeterminar",
+                          stringResource(R.string.vs_set_default),
                           style = MaterialTheme.typography.labelMedium,
                           maxLines = 1,
                           softWrap = false,
@@ -1384,13 +1407,13 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                     }
                   }
                   Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    IconButton(onClick = { editing = voice }) { Icon(Icons.Rounded.Edit, "Editar") }
+                    IconButton(onClick = { editing = voice }) { Icon(Icons.Rounded.Edit, stringResource(R.string.vs_cd_edit)) }
                     if (voice.isWav()) {
                       IconButton(onClick = { exporting = voice; exportWav.launch("${voice.name}.wav") }) {
-                        Icon(Icons.Rounded.Download, "Exportar")
+                        Icon(Icons.Rounded.Download, stringResource(R.string.vs_cd_export))
                       }
                     }
-                    IconButton(onClick = { deleting = voice }) { Icon(Icons.Rounded.Delete, "Borrar") }
+                    IconButton(onClick = { deleting = voice }) { Icon(Icons.Rounded.Delete, stringResource(R.string.vs_delete)) }
                   }
                 }
               }
@@ -1398,47 +1421,48 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           }
 
           3 -> {
-            Text("Importar voces para otros motores", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.vs_import_title), style = MaterialTheme.typography.titleMedium)
             Text(
-              "Pocket Sherpa se crea en «Estudio» grabando 5-12 s. Para los motores que no clonan un WAV, importa aquí voces ya preparadas (las voces solo se buscan con consentimiento y sin extraer recursos de pago).",
+              stringResource(R.string.vs_import_intro),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             HorizontalDivider()
-            Text("Datos comunes", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_import_common_data), style = MaterialTheme.typography.titleSmall)
             OutlinedTextField(
               value = importName,
               onValueChange = { importName = it },
-              label = { Text("Nombre de la voz (opcional, por defecto el nombre del archivo)") },
+              label = { Text(stringResource(R.string.vs_field_import_name)) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
               value = importTags,
               onValueChange = { importTags = it },
-              label = { Text("Etiquetas (separadas por comas)") },
+              label = { Text(stringResource(R.string.vs_field_tags)) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
               value = importNotes,
               onValueChange = { importNotes = it },
-              label = { Text("Notas / procedencia / consentimiento") },
+              label = { Text(stringResource(R.string.vs_field_import_notes)) },
               modifier = Modifier.fillMaxWidth(),
             )
-            SwitchRow("Usar como voz predeterminada al importar", "Se aplica a los personajes sin voz propia.", importUseDefault) { importUseDefault = it }
+            VoiceLanguageChips(selected = importLanguage, onSelect = { importLanguage = it })
+            SwitchRow(stringResource(R.string.vs_use_default_import_title), stringResource(R.string.vs_use_default_detail), importUseDefault) { importUseDefault = it }
             if (importStatus.isNotBlank()) {
               Text(importStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
             HorizontalDivider()
-            Text("Supertonic 3 · estilo propio", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_supertonic_section), style = MaterialTheme.typography.titleSmall)
             val activeSuper = activeTtsModel
             val superListo = activeSuper?.type == TtsModelType.SUPERTONIC && activeSuper.complete
             Text(
               if (superListo)
-                "Acepta un JSON de estilo de Supertonic 3 (style_ttl + style_dp) o un voice.bin de una sola voz. El JSON se convierte en el móvil a voice.bin (51.760 bytes) y se guarda en files/tts/voices/supertonic/; no duplica los ONNX. Para probarlo o asignarlo, activa un modelo Supertonic."
+                stringResource(R.string.vs_supertonic_ready_hint)
               else
-                "Activa primero un modelo Supertonic 3 completo para importar un estilo propio. Así no se mezclan voces de otros motores (Kokoro, Pocket MediaPipe o Pocket Sherpa).",
+                stringResource(R.string.vs_supertonic_not_ready_hint),
               style = MaterialTheme.typography.bodySmall,
               color = if (superListo) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -1446,15 +1470,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               onClick = { importSupertonic.launch(arrayOf("*/*")) },
               enabled = superListo,
               modifier = Modifier.fillMaxWidth(),
-            ) { Text("Elegir JSON o voice.bin de Supertonic") }
+            ) { Text(stringResource(R.string.vs_choose_supertonic_file)) }
             HorizontalDivider()
             val activeKokoro = TtsModels.active(context)
-            Text("Kokoro · mezcla de voces (NO clona)", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_kokoro_section), style = MaterialTheme.typography.titleSmall)
             Text(
               if (activeKokoro?.type == TtsModelType.KOKORO && activeKokoro.complete)
-                "Kokoro no clona un WAV: crea una voz nueva mezclando los vectores de estilo de voces ya existentes del modelo activo (por ejemplo 70 % Dora + 30 % Alex). Formato JSON: {\"voices\": {\"ef_dora\": 0.7, \"em_alex\": 0.3}}; las voces deben ser del mismo idioma."
+                stringResource(R.string.vs_kokoro_ready_hint)
               else
-                "Kokoro no clona voces: mezcla voces ya existentes del modelo. Activa primero un modelo Kokoro completo para importar un JSON de mezcla.",
+                stringResource(R.string.vs_kokoro_not_ready_hint),
               style = MaterialTheme.typography.bodySmall,
               color = if (activeKokoro?.type == TtsModelType.KOKORO) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -1462,15 +1486,15 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               onClick = { importKokoro.launch(arrayOf("*/*")) },
               enabled = activeKokoro?.type == TtsModelType.KOKORO && activeKokoro.complete,
               modifier = Modifier.fillMaxWidth(),
-            ) { Text("Elegir JSON de mezcla Kokoro") }
+            ) { Text(stringResource(R.string.vs_choose_kokoro_file)) }
             HorizontalDivider()
             val activeMedia = TtsModels.active(context)
-            Text("Pocket MediaPipe · voz lateral PKTV", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_mediapipe_section), style = MaterialTheme.typography.titleSmall)
             Text(
               if (activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete)
-                "Se copiará a la carpeta voices/ del modelo activo «${activeMedia.label}» como <id>.bin sin tocar el .litertlm. También puedes usar las voces integradas del modelo sin importar nada (por ejemplo lola en el paquete español; alba y las demás en el inglés/multilingüe)."
+                stringResource(R.string.vs_mediapipe_ready_hint, activeMedia.label)
               else
-                "Activa primero un modelo Pocket MediaPipe completo para poder importar voces laterales (.bin PKTV).",
+                stringResource(R.string.vs_mediapipe_not_ready_hint),
               style = MaterialTheme.typography.bodySmall,
               color = if (activeMedia?.type == TtsModelType.MEDIAPIPE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
@@ -1478,43 +1502,43 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
               onClick = { importMediaPipe.launch(arrayOf("*/*")) },
               enabled = activeMedia?.type == TtsModelType.MEDIAPIPE && activeMedia.complete,
               modifier = Modifier.fillMaxWidth(),
-            ) { Text("Elegir voz lateral (.bin PKTV)") }
+            ) { Text(stringResource(R.string.vs_choose_pktv_file)) }
             Text(
-              "Formato PKTV: cabecera «PKTV» + uint32 T + T tramas de 24.576 bytes (bfloat16). Se valida antes de copiar.",
+              stringResource(R.string.vs_pktv_format_hint),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = { tab = 2 }) { Text("Ver biblioteca") }
+            TextButton(onClick = { tab = 2 }) { Text(stringResource(R.string.vs_view_library)) }
           }
 
           4 -> {
-            Text("Guía rápida del estudio", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.vs_guide_title), style = MaterialTheme.typography.titleMedium)
             Text(
-              "Este es un estudio de voz, no un generador de texto. Para oír la voz hablando, abre «Texto a voz» y elige la muestra guardada aquí.",
+              stringResource(R.string.vs_guide_intro),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             listOf(
-              "1. Abre «Tomas» y lee el guion por defecto (o edítalo); el contador te dice si durará 5-12 s. Graba en silencio y sin saturar.",
-              "2. Toca la onda para poner el cursor y usa «Marcar inicio/fin»; también puedes arrastrar los tiradores. Luego «Aplicar recorte».",
-              "3. Elige un ajuste predefinido (Natural, Narración, Cercana, Susurro, Teléfono) y afina puerta, compresor, reductor de sibilantes y presencia.",
-              "4. Pulsa «Aplicar cadena y analizar»; compara A original / B con efectos / C Referencia / D Limpia / E RNNoise / F DPDFNet con auriculares. «Comprobar audio» marca silencios, saturación y saltos de volumen con su tramo.",
-              "5. Repite 3-5 tomas, puntúa cada una con estrellas y deja que «Elegir la mejor» traiga la ganadora al estudio.",
-              "6. Guarda con nombre, etiquetas y notas; márcala como predeterminada o expórtala a WAV.",
-              "7. En «Texto a voz», usa esa voz guardada y escribe el texto allí (además del refuerzo local).",
+              stringResource(R.string.vs_guide_step1),
+              stringResource(R.string.vs_guide_step2),
+              stringResource(R.string.vs_guide_step3),
+              stringResource(R.string.vs_guide_step4),
+              stringResource(R.string.vs_guide_step5),
+              stringResource(R.string.vs_guide_step6),
+              stringResource(R.string.vs_guide_step7),
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             HorizontalDivider()
-            Text("Límites honestos", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.vs_limits_title), style = MaterialTheme.typography.titleSmall)
             listOf(
-              "Importa WAV, MP3, M4A, OGG o FLAC: los comprimidos se convierten a WAV PCM16 mono 24 kHz con los códecs del sistema (sin librerías nuevas).",
-              "Grabación hasta 30 s; Pocket TTS solo aprovecha 12 s de referencia.",
-              "La variante «Referencia» conserva el ritmo hablado y es la que se guarda por defecto; «Limpia» acorta las pausas solo para comparar.",
-              "Es procesamiento local con DSP clásico, RNNoise o DPDFNet opcionales: no hay clonación tipo F5-TTS/OpenVoice ni conversión de timbre.",
-              "DPDFNet (10,5 MB) va incluido en el APK y funciona sin red; RNNoise y él limpian la misma muestra para poder compararlos.",
-              "La puntuación 0-100 es una guía heurística (duración, ruido y saturación), no una medida de laboratorio.",
-              "«Comprobar audio» es una auditoría de señal (silencio, saturación, volumen): avisa del tramo, pero no mide naturalidad ni parecido con la voz.",
-              "El guion de «Tomas» es solo referencia para leer: no genera voz. El estudio de voz no hace clonación ni conversión de timbre.",
-              "No hay historial de sesión persistente: las tomas y el deshacer viven mientras la pantalla está abierta (el guion sí se guarda).",
+              stringResource(R.string.vs_limit1),
+              stringResource(R.string.vs_limit2),
+              stringResource(R.string.vs_limit3),
+              stringResource(R.string.vs_limit4),
+              stringResource(R.string.vs_limit5),
+              stringResource(R.string.vs_limit6),
+              stringResource(R.string.vs_limit7),
+              stringResource(R.string.vs_limit8),
+              stringResource(R.string.vs_limit9),
             ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
           }
         }
@@ -1525,8 +1549,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
   deleting?.let { voice ->
     AlertDialog(
       onDismissRequest = { deleting = null },
-      title = { Text("Borrar voz") },
-      text = { Text("Se borrará «${voice.name}» de la biblioteca.") },
+      title = { Text(stringResource(R.string.vs_dialog_delete_title)) },
+      text = { Text(stringResource(R.string.vs_dialog_delete_message, voice.name)) },
       confirmButton = {
         TextButton(
           onClick = {
@@ -1541,9 +1565,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
             deleting = null
             refresh()
           },
-        ) { Text("Borrar") }
+        ) { Text(stringResource(R.string.vs_delete)) }
       },
-      dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.vs_cancel)) } },
     )
   }
 
@@ -1551,26 +1575,28 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     var editName by remember(voice.id) { mutableStateOf(voice.name) }
     var editTags by remember(voice.id) { mutableStateOf(voice.tags.joinToString(", ")) }
     var editNotes by remember(voice.id) { mutableStateOf(voice.notes) }
+    var editLanguage by remember(voice.id) { mutableStateOf(voice.language) }
     AlertDialog(
       onDismissRequest = { editing = null },
-      title = { Text("Editar voz") },
+      title = { Text(stringResource(R.string.vs_dialog_edit_title)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Nombre") }, singleLine = true)
-          OutlinedTextField(value = editTags, onValueChange = { editTags = it }, label = { Text("Etiquetas") }, singleLine = true)
-          OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text("Notas") })
+          OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text(stringResource(R.string.vs_field_name)) }, singleLine = true)
+          VoiceLanguageChips(selected = editLanguage, onSelect = { editLanguage = it })
+          OutlinedTextField(value = editTags, onValueChange = { editTags = it }, label = { Text(stringResource(R.string.vs_field_tags_short)) }, singleLine = true)
+          OutlinedTextField(value = editNotes, onValueChange = { editNotes = it }, label = { Text(stringResource(R.string.vs_field_notes)) })
         }
       },
       confirmButton = {
         TextButton(
           onClick = {
-            store.update(voice.id, editName, parseTags(editTags), editNotes)
+            store.update(voice.id, editName, parseTags(editTags), editNotes, editLanguage)
             editing = null
             refresh()
           },
-        ) { Text("Guardar") }
+        ) { Text(stringResource(R.string.vs_save)) }
       },
-      dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.vs_cancel)) } },
     )
   }
 
@@ -1580,26 +1606,35 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
     val info = sample?.let { VoiceLab.info(it.bytes) }
     AlertDialog(
       onDismissRequest = { showReport = false },
-      title = { Text("Informe técnico") },
+      title = { Text(stringResource(R.string.vs_technical_report)) },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("Archivo: ${sample?.name ?: "—"}")
-          Text("Formato: ${info?.format ?: "desconocido"} · ${info?.sampleRate ?: 0} Hz · ${info?.channels ?: 0} canal(es) · ${info?.bits ?: 0} bits")
-          Text("Duración: %.2f s · tamaño: %.0f KB".format(info?.seconds ?: 0f, (info?.bytes ?: 0L) / 1024f))
+          Text(stringResource(R.string.vs_report_file, sample?.name ?: "—"))
+          val formatText = info?.format ?: stringResource(R.string.vs_unknown)
+          Text(
+            stringResource(
+              R.string.vs_report_format,
+              formatText,
+              info?.sampleRate ?: 0,
+              info?.channels ?: 0,
+              info?.bits ?: 0,
+            ),
+          )
+          Text(stringResource(R.string.vs_report_duration, info?.seconds ?: 0f, (info?.bytes ?: 0L) / 1024f))
           analysis?.let { a ->
-            Text("Pico antes/después de efectos: %.0f / %.0f dBFS".format(a.before.peakDb, a.after.peakDb))
-            Text("RMS antes/después de efectos: %.0f / %.0f dBFS".format(a.before.rmsDb, a.after.rmsDb))
-            Text("Tono aproximado: ${a.pitchHz?.let { "%.0f Hz".format(it) } ?: "n/d"} · puerta: %.0f %%".format(a.gatePct))
-            Text("Original → limpia: %.1f s → %.1f s".format(a.basic.report.inSeconds, a.basic.report.outSeconds))
-            Text("SNR antes/después: %s → %s".format(
-              a.basic.report.snrDb?.let { "%.0f dB".format(it) } ?: "n/d",
-              a.basic.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: "n/d",
-            ))
+            Text(stringResource(R.string.vs_report_peak, a.before.peakDb, a.after.peakDb))
+            Text(stringResource(R.string.vs_report_rms, a.before.rmsDb, a.after.rmsDb))
+            val reportPitch = a.pitchHz?.let { "%.0f Hz".format(it) } ?: stringResource(R.string.vs_na)
+            Text(stringResource(R.string.vs_report_pitch, reportPitch, a.gatePct))
+            Text(stringResource(R.string.vs_report_duration_clean, a.basic.report.inSeconds, a.basic.report.outSeconds))
+            val reportSnrBefore = a.basic.report.snrDb?.let { "%.0f dB".format(it) } ?: stringResource(R.string.vs_na)
+            val reportSnrAfter = a.basic.report.snrAfterDb?.let { "%.0f dB".format(it) } ?: stringResource(R.string.vs_na)
+            Text(stringResource(R.string.vs_report_snr, reportSnrBefore, reportSnrAfter))
             (a.fxNotes + a.basic.notes + a.basic.assessment.tips).distinct().forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
           }
         }
       },
-      confirmButton = { TextButton(onClick = { showReport = false }) { Text("Cerrar") } },
+      confirmButton = { TextButton(onClick = { showReport = false }) { Text(stringResource(R.string.vs_close)) } },
     )
   }
 }
@@ -1635,5 +1670,25 @@ private fun SliderRow(
       Text(valueText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Slider(value = value.coerceIn(range), onValueChange = onChange, valueRange = range)
+  }
+}
+
+/** Chips para etiquetar una voz con su idioma (o dejarla sin idioma). */
+@Composable
+private fun VoiceLanguageChips(selected: String, onSelect: (String) -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.vs_field_language), style = MaterialTheme.typography.titleSmall)
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+      (listOf("" to stringResource(R.string.vs_language_none)) + VoiceLibrary.LANGUAGE_NAMES).forEach { (code, label) ->
+        FilterChip(
+          selected = VoiceLibrary.cleanLanguage(selected) == code,
+          onClick = { onSelect(code) },
+          label = { Text(label) },
+        )
+      }
+    }
   }
 }

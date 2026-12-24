@@ -66,12 +66,7 @@ fun AppTosDialog(onTosAccepted: () -> Unit, viewingMode: Boolean = false) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
           // Short content.
           MarkdownText(
-            "Al usar esta aplicación, aceptas los " +
-              "[Términos del Servicio de Google](https://policies.google.com/terms?hl=en-US).\n\n" +
-              "Para saber qué información recopilamos y por qué, cómo la usamos " +
-              "y cómo revisarla y actualizarla, consulta la " +
-              "[Política de Privacidad de Google](https://policies.google.com/privacy?hl=en-US).\n\n" +
-              "El uso de cada modelo está sujeto a los términos de licencia del modelo correspondiente.",
+            stringResource(R.string.common_tos_app_body),
             smallFontSize = true,
             textColor = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 16.dp),

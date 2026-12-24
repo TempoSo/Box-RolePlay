@@ -11,6 +11,8 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.VoiceLatency
 import com.google.ai.edge.gallery.data.characters.SpeechStreamer
 import com.google.ai.edge.gallery.data.characters.SpeechText
@@ -174,10 +176,22 @@ object TtsManager {
     }
   }
 
-  fun isModelReady(context: Context): Boolean = TtsModels.active(context)?.complete == true
+  fun isModelReady(context: Context): Boolean {
+    if (TtsModels.active(context)?.complete == true) return true
+    // El personaje abierto puede tener su propio modelo TTS aunque el global no esté listo.
+    val characterModel = TtsSettingsStore(context).characterVoiceModelId(currentCharacterId)
+    if (!characterModel.isNullOrBlank()) {
+      return TtsModels.list(context).any { it.id == characterModel && it.complete }
+    }
+    return false
+  }
 
   private fun toast(context: Context, msg: String) {
     main.post { Toast.makeText(context.applicationContext, msg, Toast.LENGTH_LONG).show() }
+  }
+
+  private fun toast(context: Context, @StringRes resId: Int, vararg args: Any) {
+    toast(context, context.getString(resId, *args))
   }
 
   private class Inputs(
@@ -196,49 +210,87 @@ object TtsManager {
   /** Voz concreta para una prueba (biblioteca de voces); solo vale durante la llamada a [speakAs]. */
   @Volatile private var voiceOverride: String? = null
 
-  /** Lee [message] con la voz [voiceRef] en vez de la del personaje o la predeterminada. */
-  fun speakAs(context: Context, message: String, voiceRef: String) {
+  /** Modelo de voz concreto para una prueba o vista previa; null = el del personaje o el global. */
+  @Volatile private var modelOverrideId: String? = null
+
+  /**
+   * Lee [message] con la voz [voiceRef] en vez de la del personaje o la predeterminada.
+   * Si [modelId] no es null, usa ese modelo TTS solo para esta lectura sin cambiar el global.
+   */
+  fun speakAs(context: Context, message: String, voiceRef: String, modelId: String? = null) {
     voiceOverride = voiceRef
+    modelOverrideId = modelId
     try {
       speak(context, message)
     } finally {
       voiceOverride = null
+      modelOverrideId = null
     }
   }
 
   /** Comprueba voz y modelo; si falta algo avisa con un mensaje y devuelve null. */
   private fun resolveInputs(app: Context, settings: TtsSettingsStore): Inputs? {
     val active = TtsModels.active(app)
-    if (active == null || !active.complete) {
-      toast(app, "Falta un modelo de voz: descárgalo o impórtalo en «Ajustes de voz».")
+    val overrideModel =
+      modelOverrideId?.let { wanted ->
+        TtsModels.list(app).firstOrNull { it.id == wanted && it.complete }
+          ?: run {
+            toast(app, R.string.ttsx_toast_model_unavailable)
+            return null
+          }
+      }
+    val characterModel =
+      if (voiceOverride == null) {
+        settings.characterVoiceModelId(currentCharacterId)?.let { wanted ->
+          TtsModels.list(app).firstOrNull { it.id == wanted && it.complete }
+            ?: run {
+              Log.w(TAG, "El modelo de voz del personaje '$wanted' no está instalado; se usa el global")
+              null
+            }
+        }
+      } else null
+    val model = overrideModel ?: characterModel ?: active
+    if (model == null || !model.complete) {
+      toast(app, R.string.ttsx_toast_no_model)
       return null
     }
-    // Una prueba explícita de la biblioteca no puede usar una voz de otro motor: antes se
-    // reproducía en silencio la voz por defecto del motor activo y parecía que la elegida fallaba.
+    // Una prueba explícita no puede usar una voz de otro motor: antes se reproducía en silencio
+    // la voz por defecto del motor y parecía que la elegida fallaba.
     voiceOverride?.let { override ->
       val overrideType = TtsVoiceRef.typeOf(override)
-      if (overrideType != active.type) {
+      if (overrideType != model.type) {
+        val engine = overrideType?.label ?: app.getString(R.string.ttsx_engine_other)
+        val compatible = overrideType?.label ?: app.getString(R.string.ttsx_engine_compatible)
         toast(
           app,
-          "Esa voz es de ${overrideType?.label ?: "otro motor"} y el modelo activo es ${active.type.label}. " +
-            "Activa un modelo ${overrideType?.label ?: "compatible"} para usarla.",
+          R.string.ttsx_toast_voice_engine_mismatch,
+          engine,
+          model.type.label,
+          compatible,
         )
         return null
       }
     }
-    val candidates = listOf(voiceOverride, settings.characterVoicePath(currentCharacterId), settings.defaultVoicePath())
-    when (active.type) {
+    val characterVoice = if (voiceOverride == null) settings.characterVoicePath(currentCharacterId) else null
+    val candidates = listOf(voiceOverride, characterVoice, settings.defaultVoicePath())
+    when (model.type) {
       TtsModelType.SUPERTONIC -> {
-        val files = SupertonicModelFiles.resolve(active.dir)
+        val files = SupertonicModelFiles.resolve(model.dir)
         if (files == null) {
-          toast(app, "El modelo Supertonic está incompleto.")
+          toast(app, R.string.ttsx_toast_supertonic_incomplete)
           return null
         }
         val ref = candidates.firstOrNull { TtsVoiceRef.isSupertonic(it) || TtsVoiceRef.isSupertonicFile(it) }
         val estiloPropio =
           TtsVoiceRef.supertonicFilePath(ref)?.let { File(it) }?.takeIf { it.isFile }
         val sid = if (estiloPropio != null) 0 else TtsVoiceRef.supertonicSid(ref) ?: settings.supertonicDefaultSid()
-        val lang = TtsVoiceRef.supertonicLang(ref) ?: settings.supertonicLang()
+        // Si es un estilo importado con etiqueta de idioma, se respeta; si no, el idioma global.
+        val styleLang =
+          estiloPropio?.let { f ->
+            val styleRef = TtsVoiceRef.supertonicFile(f.absolutePath)
+            VoiceStore(app).all().firstOrNull { it.ref == styleRef }?.language?.takeIf { it.isNotBlank() }
+          }
+        val lang = TtsVoiceRef.supertonicLang(ref) ?: styleLang ?: settings.supertonicLang()
         val styleFiles = if (estiloPropio != null) files.copy(voiceStyle = estiloPropio) else files
         val outRef =
           if (estiloPropio != null) TtsVoiceRef.supertonicFile(estiloPropio.absolutePath)
@@ -246,9 +298,9 @@ object TtsManager {
         return Inputs(TtsModelType.SUPERTONIC, outRef, null, null, styleFiles, lang)
       }
       TtsModelType.KOKORO -> {
-        val files = KokoroModelFiles.resolve(active.dir)
+        val files = KokoroModelFiles.resolve(model.dir)
         if (files == null) {
-          toast(app, "El modelo Kokoro está incompleto.")
+          toast(app, R.string.ttsx_toast_kokoro_incomplete)
           return null
         }
         // Voz Kokoro propia (mezcla de voces existentes): kokoro_file:<lang>|<ruta>.
@@ -272,9 +324,9 @@ object TtsManager {
         return Inputs(TtsModelType.KOKORO, ref, null, files)
       }
       TtsModelType.MEDIAPIPE -> {
-        val model = MediaPipePocketModelFiles.modelFile(active.dir)
-        if (model == null) {
-          toast(app, "El modelo Pocket MediaPipe está incompleto (falta el .litertlm).")
+        val mediaPipeModel = MediaPipePocketModelFiles.modelFile(model.dir)
+        if (mediaPipeModel == null) {
+          toast(app, R.string.ttsx_toast_mediapipe_incomplete)
           return null
         }
         val requested =
@@ -282,9 +334,9 @@ object TtsManager {
             ?: settings.mediaPipeVoice()
         // Un mismo id puede no existir en todos los bundles (p. ej. lola no está en el de inglés o
         // alba no está en el español): si no está en este modelo se usa su voz por defecto.
-        val voice = MediaPipePocketModelFiles.resolve(active.dir, requested)
+        val voice = MediaPipePocketModelFiles.resolve(model.dir, requested)
         if (!voice.id.equals(requested, ignoreCase = true)) {
-          Log.i(TAG, "Voz MediaPipe '$requested' no está en ${model.name}; se usa '${voice.id}' (${voice.locale})")
+          Log.i(TAG, "Voz MediaPipe '$requested' no está en ${mediaPipeModel.name}; se usa '${voice.id}' (${voice.locale})")
         }
         val ref = TtsVoiceRef.mediapipe(voice.id)
         return Inputs(
@@ -292,7 +344,7 @@ object TtsManager {
           ref,
           null,
           null,
-          mediaPipeModel = model,
+          mediaPipeModel = mediaPipeModel,
           mediaPipeVoice = voice.id,
           mediaPipeLocale = voice.locale,
         )
@@ -300,12 +352,12 @@ object TtsManager {
       else -> {
         val voicePath = candidates.firstOrNull { TtsVoiceRef.typeOf(it) == TtsModelType.POCKET }
         if (voicePath == null) {
-          toast(app, "Elige una muestra de voz (.wav) en «Ajustes de voz», o en el personaje.")
+          toast(app, R.string.ttsx_toast_pocket_no_sample)
           return null
         }
-        val files = PocketModelFiles.resolve(active.dir)
+        val files = PocketModelFiles.resolve(model.dir)
         if (files == null) {
-          toast(app, "El modelo Pocket TTS está incompleto.")
+          toast(app, R.string.ttsx_toast_pocket_incomplete)
           return null
         }
         return Inputs(TtsModelType.POCKET, voicePath, files, null)
@@ -378,7 +430,7 @@ object TtsManager {
     val text = SpeechText.extract(message, settings.scope(), speakMarkdownMarks)
     val chunks = SpeechText.chunks(text)
     if (chunks.isEmpty()) {
-      toast(app, "No hay texto para leer con este alcance (¿solo diálogo y no hay comillas?).")
+      toast(app, R.string.ttsx_toast_no_text)
       return
     }
     val inputs = resolveInputs(app, settings) ?: return
@@ -855,7 +907,7 @@ object TtsManager {
           Log.i(TAG, "Voz: síntesis cancelada; no se avisa de error")
         } else {
           Log.e(TAG, "TTS failed", e)
-          toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
+          toast(app, R.string.ttsx_toast_voice_error, e.message ?: e.javaClass.simpleName)
         }
         if (!playerStarted && generation.get() == myGen) finishJob()
       } finally {
@@ -1331,7 +1383,7 @@ object TtsManager {
     } catch (e: Throwable) {
       failed.set(true)
       Log.e(TAG, "Voz: no se pudo reproducir", e)
-      toast(app, "Voz: ${e.message ?: e.javaClass.simpleName}")
+      toast(app, R.string.ttsx_toast_voice_error, e.message ?: e.javaClass.simpleName)
       // Vaciar hasta el fin para que el sintetizador no se quede bloqueado con la cola llena.
       while (generation.get() == myGen) {
         val block = blocks.poll(250, TimeUnit.MILLISECONDS) ?: continue

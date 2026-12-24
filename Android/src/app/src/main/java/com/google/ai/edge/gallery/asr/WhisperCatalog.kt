@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.asr
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 
 /**
@@ -185,6 +188,85 @@ object WhisperCatalog {
       ),
     )
 
+  /**
+   * Nombres y descripciones visibles de cada archivo. [Model.name] y [Model.info] se conservan
+   * como identificadores/valores heredados estables; la interfaz usa [displayName] y
+   * [displayInfo] para mostrar los textos traducidos.
+   */
+  private val nameResByFile: Map<String, Int> =
+    mapOf(
+      "ggml-tiny.en.bin" to R.string.stt2_whisper_tiny_en_name,
+      "ggml-tiny.en-q8_0.bin" to R.string.stt2_whisper_tiny_en_q8_0_name,
+      "ggml-tiny.en-q5_1.bin" to R.string.stt2_whisper_tiny_en_q5_1_name,
+      "ggml-tiny.bin" to R.string.stt2_whisper_tiny_name,
+      "ggml-tiny-q8_0.bin" to R.string.stt2_whisper_tiny_q8_0_name,
+      "ggml-tiny-q5_1.bin" to R.string.stt2_whisper_tiny_q5_1_name,
+      "ggml-base.en.bin" to R.string.stt2_whisper_base_en_name,
+      "ggml-base.en-q8_0.bin" to R.string.stt2_whisper_base_en_q8_0_name,
+      "ggml-base.en-q5_1.bin" to R.string.stt2_whisper_base_en_q5_1_name,
+      "ggml-base.bin" to R.string.stt2_whisper_base_name,
+      "ggml-base-q8_0.bin" to R.string.stt2_whisper_base_q8_0_name,
+      "ggml-base-q5_1.bin" to R.string.stt2_whisper_base_q5_1_name,
+      "ggml-small.en.bin" to R.string.stt2_whisper_small_en_name,
+      "ggml-small.en-q8_0.bin" to R.string.stt2_whisper_small_en_q8_0_name,
+      "ggml-small.en-q5_1.bin" to R.string.stt2_whisper_small_en_q5_1_name,
+      "ggml-small.bin" to R.string.stt2_whisper_small_name,
+      "ggml-small-q8_0.bin" to R.string.stt2_whisper_small_q8_0_name,
+      "ggml-small-q5_1.bin" to R.string.stt2_whisper_small_q5_1_name,
+      "ggml-medium.bin" to R.string.stt2_whisper_medium_name,
+      "ggml-medium.en.bin" to R.string.stt2_whisper_medium_en_name,
+      "ggml-medium.en-q8_0.bin" to R.string.stt2_whisper_medium_en_q8_0_name,
+      "ggml-medium.en-q5_0.bin" to R.string.stt2_whisper_medium_en_q5_0_name,
+      "ggml-medium-q8_0.bin" to R.string.stt2_whisper_medium_q8_0_name,
+      "ggml-medium-q5_0.bin" to R.string.stt2_whisper_medium_q5_0_name,
+      "ggml-large-v3-turbo.bin" to R.string.stt2_whisper_large_v3_turbo_name,
+      "ggml-large-v3-turbo-q8_0.bin" to R.string.stt2_whisper_large_v3_turbo_q8_0_name,
+      "ggml-large-v3-turbo-q5_0.bin" to R.string.stt2_whisper_large_v3_turbo_q5_0_name,
+      "ggml-large-v3.bin" to R.string.stt2_whisper_large_v3_name,
+    )
+
+  private val infoResByFile: Map<String, Int> =
+    mapOf(
+      "ggml-tiny.en.bin" to R.string.stt2_whisper_tiny_en_info,
+      "ggml-tiny.en-q8_0.bin" to R.string.stt2_whisper_tiny_en_q8_0_info,
+      "ggml-tiny.en-q5_1.bin" to R.string.stt2_whisper_tiny_en_q5_1_info,
+      "ggml-tiny.bin" to R.string.stt2_whisper_tiny_info,
+      "ggml-tiny-q8_0.bin" to R.string.stt2_whisper_tiny_q8_0_info,
+      "ggml-tiny-q5_1.bin" to R.string.stt2_whisper_tiny_q5_1_info,
+      "ggml-base.en.bin" to R.string.stt2_whisper_base_en_info,
+      "ggml-base.en-q8_0.bin" to R.string.stt2_whisper_base_en_q8_0_info,
+      "ggml-base.en-q5_1.bin" to R.string.stt2_whisper_base_en_q5_1_info,
+      "ggml-base.bin" to R.string.stt2_whisper_base_info,
+      "ggml-base-q8_0.bin" to R.string.stt2_whisper_base_q8_0_info,
+      "ggml-base-q5_1.bin" to R.string.stt2_whisper_base_q5_1_info,
+      "ggml-small.en.bin" to R.string.stt2_whisper_small_en_info,
+      "ggml-small.en-q8_0.bin" to R.string.stt2_whisper_small_en_q8_0_info,
+      "ggml-small.en-q5_1.bin" to R.string.stt2_whisper_small_en_q5_1_info,
+      "ggml-small.bin" to R.string.stt2_whisper_small_info,
+      "ggml-small-q8_0.bin" to R.string.stt2_whisper_small_q8_0_info,
+      "ggml-small-q5_1.bin" to R.string.stt2_whisper_small_q5_1_info,
+      "ggml-medium.bin" to R.string.stt2_whisper_medium_info,
+      "ggml-medium.en.bin" to R.string.stt2_whisper_medium_en_info,
+      "ggml-medium.en-q8_0.bin" to R.string.stt2_whisper_medium_en_q8_0_info,
+      "ggml-medium.en-q5_0.bin" to R.string.stt2_whisper_medium_en_q5_0_info,
+      "ggml-medium-q8_0.bin" to R.string.stt2_whisper_medium_q8_0_info,
+      "ggml-medium-q5_0.bin" to R.string.stt2_whisper_medium_q5_0_info,
+      "ggml-large-v3-turbo.bin" to R.string.stt2_whisper_large_v3_turbo_info,
+      "ggml-large-v3-turbo-q8_0.bin" to R.string.stt2_whisper_large_v3_turbo_q8_0_info,
+      "ggml-large-v3-turbo-q5_0.bin" to R.string.stt2_whisper_large_v3_turbo_q5_0_info,
+      "ggml-large-v3.bin" to R.string.stt2_whisper_large_v3_info,
+    )
+
+  @StringRes fun nameRes(model: Model): Int? = nameResByFile[model.downloadFileName]
+
+  @StringRes fun infoRes(model: Model): Int? = infoResByFile[model.downloadFileName]
+
+  fun displayName(context: Context, model: Model): String =
+    nameRes(model)?.let { context.getString(it) } ?: model.name
+
+  fun displayInfo(context: Context, model: Model): String =
+    infoRes(model)?.let { context.getString(it) } ?: model.info
+
   /** Familia de una variante: Tiny, Base, Small, Medium, Large v3 Turbo o Large v3. */
   fun familyOf(model: Model): String {
     val f = model.downloadFileName.lowercase()
@@ -217,11 +299,12 @@ object WhisperCatalog {
       "english" in model.name.lowercase()
 
   /** Etiqueta corta de calidad para la interfaz. */
-  fun qualityLabel(model: Model): String =
+  @StringRes
+  fun qualityLabelRes(model: Model): Int =
     when (variantOf(model)) {
-      "q5_1", "q5_0" -> "Rápido"
-      "q8_0" -> "Calidad"
-      else -> "Máxima"
+      "q5_1", "q5_0" -> R.string.stt2_quality_fast
+      "q8_0" -> R.string.stt2_quality_quality
+      else -> R.string.stt2_quality_max
     }
 
   fun familyOrder(model: Model): Int =

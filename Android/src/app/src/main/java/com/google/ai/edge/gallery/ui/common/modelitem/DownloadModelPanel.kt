@@ -39,8 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
@@ -86,7 +88,7 @@ fun DownloadModelPanel(
           Icon(Icons.Rounded.PlayArrow, contentDescription = null)
           if (isExpanded) {
             Text(
-              "Probar",
+              stringResource(R.string.common_try_model),
               style = MaterialTheme.typography.titleMedium,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -105,7 +107,7 @@ fun DownloadModelPanel(
             Icon(Icons.Rounded.Edit, contentDescription = null)
             if (isExpanded) {
               Text(
-                "Editar",
+                stringResource(R.string.edit),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

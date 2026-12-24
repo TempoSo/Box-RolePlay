@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfClient
 import com.google.ai.edge.gallery.data.characters.HfFile
@@ -53,8 +54,16 @@ class HfBrowserViewModel @Inject constructor(@ApplicationContext private val con
         HfApi.parseRepoId(q)?.takeIf { q.contains('/') && !q.contains(' ') }?.let { openRepo(it); return }
         viewModelScope.launch(Dispatchers.IO) {
             _loading.value = true; _repo.value = null
-            try { _results.value = HfClient.search(q).also { if (it.isEmpty()) _message.value = "Sin resultados para «$q»." } }
-            catch (e: Exception) { _message.value = "No se pudo buscar: ${e.message ?: "sin conexión"}" }
+            try {
+                _results.value = HfClient.search(q).also {
+                    if (it.isEmpty()) _message.value = context.getString(R.string.misc1_hf_no_results, q)
+                }
+            } catch (e: Exception) {
+                _message.value = context.getString(
+                    R.string.misc1_hf_search_failed,
+                    e.message ?: context.getString(R.string.misc1_no_connection),
+                )
+            }
             finally { _loading.value = false }
         }
     }
@@ -65,8 +74,14 @@ class HfBrowserViewModel @Inject constructor(@ApplicationContext private val con
             try {
                 val f = HfClient.files(id)
                 _files.value = f; _repo.value = id
-                if (f.isEmpty()) _message.value = "Este repositorio no tiene archivos .gguf ni .litertlm."
-            } catch (e: Exception) { _message.value = "No se pudo abrir $id: ${e.message ?: "sin conexión"}" }
+                if (f.isEmpty()) _message.value = context.getString(R.string.misc1_hf_empty_repo)
+            } catch (e: Exception) {
+                _message.value = context.getString(
+                    R.string.misc1_hf_open_failed,
+                    id,
+                    e.message ?: context.getString(R.string.misc1_no_connection),
+                )
+            }
             finally { _loading.value = false }
         }
     }
@@ -77,8 +92,7 @@ class HfBrowserViewModel @Inject constructor(@ApplicationContext private val con
     fun warnIfSplit(file: HfFile): Boolean {
         val split = HfApi.kind(file) == HfFileKind.SPLIT
         if (split) {
-            _message.value =
-                "Este modelo viene partido en varios archivos y todavía no se puede descargar así. Busca una versión de un solo archivo."
+            _message.value = context.getString(R.string.misc1_hf_split_warning)
         }
         return split
     }

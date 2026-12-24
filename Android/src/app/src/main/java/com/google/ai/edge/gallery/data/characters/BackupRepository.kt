@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.data.characters
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.local.dao.CharacterDao
 import com.google.ai.edge.gallery.data.local.dao.MemoryDao
 import com.google.ai.edge.gallery.data.local.dao.PersonaDao
@@ -118,12 +119,14 @@ class BackupRepository @Inject constructor(
         val legacy = BackupFormat.isLegacy(entries.keys)
         val done = mutableListOf<String>()
 
+        val res = context.resources
+        fun q(id: Int, n: Int): String = res.getQuantityString(id, n, n)
         if (BackupSection.CHARACTERS in selected) {
             val tally = if (legacy) restoreLegacyCharacters(entries) else restoreCharacters(entries)
             val parts = buildList {
-                if (tally.created > 0) add("${tally.created} personaje(s) nuevo(s)")
-                if (tally.duplicated > 0) add("${tally.duplicated} copia(s) de personajes editados")
-                if (tally.unchanged > 0) add("${tally.unchanged} personaje(s) sin cambios")
+                if (tally.created > 0) add(q(R.plurals.sys_backup_new_char, tally.created))
+                if (tally.duplicated > 0) add(q(R.plurals.sys_backup_edited_char, tally.duplicated))
+                if (tally.unchanged > 0) add(q(R.plurals.sys_backup_unchanged_char, tally.unchanged))
             }
             if (parts.isNotEmpty()) done += parts.joinToString(", ")
         }
@@ -140,7 +143,7 @@ class BackupRepository @Inject constructor(
                     val list = RawMemoryJson.decode(String(raw)).filter { it.characterId in charIds }
                     RawMemoryStore(context).merge(list); n += list.size
                 }
-                if (n > 0) done += "$n recuerdo(s)"
+                if (n > 0) done += q(R.plurals.sys_backup_memories, n)
             }
             if (BackupSection.PERSONAS in selected) {
                 val incoming = entries[BackupFormat.PERSONAS]?.let { BackupFormat.decodePersonas(String(it)) }.orEmpty()
@@ -152,7 +155,7 @@ class BackupRepository @Inject constructor(
                         personaDao.insert(UserPersona(it.id, it.name, it.description, it.isActive, it.createdAt, it.updatedAt))
                     }
                     merged.firstOrNull { it.isActive }?.let { personaDao.setActiveOnly(it.id) }
-                    done += "${incoming.size} persona(s)"
+                    done += q(R.plurals.sys_backup_personas, incoming.size)
                 }
             }
             if (BackupSection.PRESETS in selected) {
@@ -167,16 +170,16 @@ class BackupRepository @Inject constructor(
                         SamplerSettings.decodeOrNull(enc)?.let { store.saveNamedPreset(name, it); n++ }
                     }
                 }
-                if (n > 0) done += "$n preset(s)"
+                if (n > 0) done += q(R.plurals.sys_backup_presets, n)
             }
             if (BackupSection.SCENES in selected) {
                 val incoming = entries[BackupFormat.SCENES]?.let { ScenarioJson.decode(String(it)) }.orEmpty()
                 incoming.forEach { scenarioStore.save(it) }
-                if (incoming.isNotEmpty()) done += "${incoming.size} escena(s)"
+                if (incoming.isNotEmpty()) done += q(R.plurals.sys_backup_scenes, incoming.size)
             }
         }
-        if (done.isEmpty()) "No había nada que restaurar de lo elegido."
-        else "Restaurado: ${done.joinToString(", ")}. Lo que ya tenías y no estaba en la copia se conserva."
+        if (done.isEmpty()) context.getString(R.string.sys_backup_nothing)
+        else context.getString(R.string.sys_backup_restored, done.joinToString(", "))
     }
 
     private fun avatarFile(id: String): File = File(File(context.filesDir, "characters").apply { mkdirs() }, "$id.png")

@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,9 +93,12 @@ fun PromoBannerGm4(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
           .padding(horizontal = 16.dp)
           .padding(top = 16.dp, bottom = 8.dp)
     ) {
-      Text(text = "Gemma 4: ya disponible", style = MaterialTheme.typography.titleMedium)
       Text(
-        "Gemma 4 lleva la inteligencia de vanguardia a tu móvil y a tus dispositivos locales.",
+        text = stringResource(R.string.misc1_promo_title),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+        stringResource(R.string.misc1_promo_desc),
         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
         modifier = Modifier.padding(top = 4.dp),
       )
@@ -103,13 +107,15 @@ fun PromoBannerGm4(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
       ) {
-        TextButton(onClick = onDismiss, contentPadding = BUTTON_PADDING) { Text("Descartar") }
+        TextButton(onClick = onDismiss, contentPadding = BUTTON_PADDING) {
+          Text(stringResource(R.string.misc1_dismiss))
+        }
         Button(
           onClick = { uriHandler.openUri("https://ai.google.dev/gemma") },
           modifier = Modifier.padding(start = 8.dp).height(32.dp),
           contentPadding = BUTTON_PADDING,
         ) {
-          Text("Leer más")
+          Text(stringResource(R.string.misc1_read_more))
         }
       }
     }

@@ -18,6 +18,7 @@ package com.temposo.nexo
 
 import android.app.Application
 import com.google.ai.edge.gallery.data.DataStoreRepository
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.gallery.security.OfflineMode
 import com.google.ai.edge.gallery.security.SecurityAuditLog
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
@@ -29,6 +30,10 @@ import javax.inject.Inject
 class GalleryApplication : Application() {
 
   @Inject lateinit var dataStoreRepository: DataStoreRepository
+
+  override fun attachBaseContext(base: android.content.Context) {
+    super.attachBaseContext(NexoLocale.wrap(base))
+  }
 
   override fun onCreate() {
     super.onCreate()

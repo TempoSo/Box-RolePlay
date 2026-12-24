@@ -165,7 +165,7 @@ fun ModelImportDialog(
       ) {
         // Title.
         Text(
-          "Importar modelo",
+          stringResource(R.string.misc1_import_model),
           style = MaterialTheme.typography.titleLarge,
           modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -177,8 +177,7 @@ fun ModelImportDialog(
           // Default configs for users to set.
           ConfigEditorsPanel(configs = IMPORT_CONFIGS_LLM, values = values)
           Text(
-            "El motor se elige solo: los GGUF usan llama.cpp en CPU; los LiteRT arrancan en CPU " +
-              "y pueden cambiarse a GPU en «Editar».",
+            stringResource(R.string.misc1_import_model_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -190,7 +189,7 @@ fun ModelImportDialog(
           horizontalArrangement = Arrangement.End,
         ) {
           // Cancel button.
-          TextButton(onClick = { onDismiss() }) { Text("Cancelar") }
+          TextButton(onClick = { onDismiss() }) { Text(stringResource(R.string.misc1_cancel)) }
 
           // Import button
           Button(
@@ -245,7 +244,7 @@ fun ModelImportDialog(
               onDone(importedModel)
             }
           ) {
-            Text("Importar")
+            Text(stringResource(R.string.misc1_import))
           }
         }
       }
@@ -290,7 +289,7 @@ fun ModelImportingDialog(
       ) {
         // Title.
         Text(
-          "Importar modelo",
+          stringResource(R.string.misc1_import_model),
           style = MaterialTheme.typography.titleLarge,
           modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -332,7 +331,7 @@ fun ModelImportingDialog(
             )
           }
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onClick = { onDismiss() }) { Text("Cerrar") }
+            Button(onClick = { onDismiss() }) { Text(stringResource(R.string.misc1_close)) }
           }
         }
       }
@@ -389,7 +388,7 @@ private fun importModel(
       }
     } catch (e: Exception) {
       e.printStackTrace()
-      onError(e.message ?: "Error al importar")
+      onError(e.message ?: context.getString(R.string.misc1_import_error))
       return@launch
     } finally {
       inputStream?.close()

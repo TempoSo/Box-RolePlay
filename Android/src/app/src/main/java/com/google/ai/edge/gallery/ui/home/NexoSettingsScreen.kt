@@ -2,8 +2,11 @@ package com.google.ai.edge.gallery.ui.home
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,11 +29,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.LogExporter
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.roleplay.EnginePerfScreen
 import com.google.ai.edge.gallery.ui.roleplay.RestoreBackupDialog
@@ -87,13 +95,9 @@ fun NexoSettingsScreen(
   if (showClearLogs) {
     AlertDialog(
       onDismissRequest = { showClearLogs = false },
-      title = { Text("Borrar registros guardados") },
+      title = { Text(stringResource(R.string.rpmain_clear_logs_title)) },
       text = {
-        Text(
-          "Se borrarán las sesiones de log guardadas, las últimas generaciones del modo " +
-            "diagnóstico y el último cierre inesperado. No se tocan chats, personajes, modelos " +
-            "ni ajustes. Las pruebas nuevas empezarán limpias."
-        )
+        Text(stringResource(R.string.rpmain_clear_logs_body))
       },
       confirmButton = {
         TextButton(
@@ -103,14 +107,14 @@ fun NexoSettingsScreen(
               val result = withContext(Dispatchers.IO) { runCatching { LogExporter.clearStoredLogs(context) } }
               clearLogsStatus =
                 result.fold(
-                  { "Registros borrados; la próxima prueba empieza limpia." },
-                  { "No se pudieron borrar: ${it.message}" },
+                  { context.getString(R.string.rpmain_logs_cleared) },
+                  { context.getString(R.string.rpmain_logs_clear_failed, it.message) },
                 )
             }
           }
-        ) { Text("Borrar") }
+        ) { Text(stringResource(R.string.rpmain_delete)) }
       },
-      dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { showClearLogs = false }) { Text(stringResource(R.string.rpmain_cancel)) } },
     )
   }
 
@@ -119,50 +123,107 @@ fun NexoSettingsScreen(
     showTts -> TtsSettingsScreen(onBack = { showTts = false })
     showSampler -> SamplerScreen(onBack = { showSampler = false })
     showPerf -> EnginePerfScreen(onBack = { showPerf = false })
-    else -> NexoScaffold(title = "Configuración", subtitle = "Preferencias, copias de seguridad y soporte", onBack = onBack) {
+    else -> NexoScaffold(title = stringResource(R.string.rpmain_settings_title), subtitle = stringResource(R.string.rpmain_settings_subtitle), onBack = onBack) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
       NexoActionCard(
         icon = Icons.Rounded.Memory,
-        title = "Configuración de inferencia",
-        subtitle = "Modelo, visión, personas y motores guardados",
+        title = stringResource(R.string.rpmain_inference_settings),
+        subtitle = stringResource(R.string.rpmain_inference_settings_subtitle),
         onClick = onOpenInference,
       )
       NexoActionCard(
         icon = Icons.Rounded.RecordVoiceOver,
-        title = "Configuración de texto a voz",
-        subtitle = "Modelos de voz (Pocket TTS, Kokoro), voces y lectura automática",
+        title = stringResource(R.string.rpmain_tts_settings),
+        subtitle = stringResource(R.string.rpmain_tts_settings_subtitle),
         onClick = { showTts = true },
       )
       NexoActionCard(
         icon = Icons.Rounded.Palette,
-        title = "Apariencia",
-        subtitle = "Tema claro/oscuro y paleta de colores (Material You o paletas Nexo)",
+        title = stringResource(R.string.rpmain_appearance),
+        subtitle = stringResource(R.string.rpmain_appearance_subtitle),
         onClick = { showAppearance = true },
       )
+
+      // Idioma de la interfaz: «Seguir sistema» por defecto y el resto en una lista.
+      NexoSectionLabel(stringResource(R.string.nexo_language_section))
+      var languageCode by remember { mutableStateOf(NexoLocale.saved(context)) }
+      val rawSystemTag = NexoLocale.systemTag(context)
+      fun nativeName(tag: String): String =
+        when (tag) {
+          "es" -> "Español"
+          "en" -> "English"
+          else -> {
+            val l = java.util.Locale.forLanguageTag(tag)
+            l.getDisplayLanguage(l).replaceFirstChar { it.uppercase() }
+          }
+        }
+      val systemLabel =
+        if (NexoLocale.systemIsSupported(context)) {
+          stringResource(R.string.nexo_language_system_detected, nativeName(rawSystemTag))
+        } else {
+          stringResource(
+            R.string.nexo_language_system_fallback,
+            nativeName(rawSystemTag),
+            nativeName("es"),
+          )
+        }
+      val languageOptions =
+        listOf(
+          "" to systemLabel,
+          "es" to stringResource(R.string.nexo_language_spanish),
+          "en" to stringResource(R.string.nexo_language_english),
+        )
+      languageOptions.forEach { (code, label) ->
+        Row(
+          Modifier
+            .fillMaxWidth()
+            .clickable {
+              if (languageCode != code) {
+                NexoLocale.set(context, code)
+                languageCode = code
+                NexoLocale.recreate(context)
+              }
+            }
+            .padding(vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          RadioButton(
+            selected = languageCode == code,
+            onClick = {
+              if (languageCode != code) {
+                NexoLocale.set(context, code)
+                languageCode = code
+                NexoLocale.recreate(context)
+              }
+            },
+          )
+          Text(label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+        }
+      }
       // Muestreo y rendimiento solo se aplican a modelos GGUF (llama.cpp): con un LiteRT-LM activo
       // no tienen efecto, así que se ocultan igual que «Visión LLM (solo GGUF)» en Inferencia.
       if (activeModelIsGguf) {
         NexoActionCard(
           icon = Icons.Rounded.Tune,
-          title = "Muestreo",
-          subtitle = "Temperatura, Min-P, XTC, DRY y ajustes guardados",
+          title = stringResource(R.string.rpmain_sampler),
+          subtitle = stringResource(R.string.rpmain_sampler_subtitle),
           onClick = { showSampler = true },
         )
         NexoActionCard(
           icon = Icons.Rounded.Speed,
-          title = "Rendimiento del motor",
-          subtitle = "Hilos, batch, flash attention y visión",
+          title = stringResource(R.string.rpmain_engine_perf),
+          subtitle = stringResource(R.string.rpmain_engine_perf_subtitle),
           onClick = { showPerf = true },
         )
       }
 
-      NexoSectionLabel("Soporte y datos")
+      NexoSectionLabel(stringResource(R.string.rpmain_support_section))
       NexoActionCard(
         icon = Icons.Rounded.Backup,
-        title = "Copia de seguridad",
-        subtitle = status ?: "Personajes, recuerdos, personas, ajustes guardados y escenas en un .zip (sin chats)",
+        title = stringResource(R.string.rpmain_backup_title),
+        subtitle = status ?: stringResource(R.string.rpmain_backup_subtitle),
         onClick = {
           scope.launch {
             runCatching {
@@ -178,39 +239,39 @@ fun NexoSettingsScreen(
                   putExtra(android.content.Intent.EXTRA_STREAM, uri)
                   addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-              context.startActivity(android.content.Intent.createChooser(send, "Guardar copia de seguridad"))
+              context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.rpmain_backup_chooser_title)))
             }
-              .onFailure { status = "No se pudo crear la copia: ${it.message}" }
+              .onFailure { status = context.getString(R.string.rpmain_backup_failed, it.message) }
           }
         },
       )
       NexoActionCard(
         icon = Icons.Rounded.Backup,
-        title = "Restaurar copia",
-        subtitle = restoreStatus ?: "Elige qué recuperar de un .zip (fusiona sin perder tus cambios) o importa una tarjeta .json/.png",
+        title = stringResource(R.string.rpmain_restore_title),
+        subtitle = restoreStatus ?: stringResource(R.string.rpmain_restore_subtitle),
         onClick = {
           restoreLauncher.launch(arrayOf("application/zip", "application/json", "image/png"))
         },
       )
       NexoActionCard(
         icon = Icons.Rounded.BugReport,
-        title = "Exportar registros",
-        subtitle = "Para reportar errores: registro de las últimas sesiones, equipo, último cierre y modo diagnóstico",
+        title = stringResource(R.string.rpmain_export_logs_title),
+        subtitle = stringResource(R.string.rpmain_export_logs_subtitle),
         onClick = {
           scope.launch(Dispatchers.IO) { runCatching { LogExporter.share(context) } }
         },
       )
       NexoActionCard(
         icon = Icons.Rounded.Delete,
-        title = "Borrar registros guardados",
+        title = stringResource(R.string.rpmain_clear_logs_title),
         subtitle = clearLogsStatus
-          ?: "Limpia las sesiones de registro y el diagnóstico anterior sin borrar chats ni modelos (para pruebas limpias)",
+          ?: stringResource(R.string.rpmain_clear_logs_subtitle),
         onClick = { showClearLogs = true },
       )
       NexoActionCard(
         icon = Icons.Rounded.BugReport,
-        title = "Modo diagnóstico",
-        subtitle = "Guarda en el registro la instrucción exacta, la respuesta sin procesar, los tokens/s y por qué paró cada respuesta (últimas 30). Incluye tus chats: revisa el informe antes de compartirlo.",
+        title = stringResource(R.string.rpmain_diag_mode_title),
+        subtitle = stringResource(R.string.rpmain_diag_mode_subtitle),
         onClick = {
           diagOn = !diagOn
           com.google.ai.edge.gallery.data.characters.DiagLog.setEnabled(context, diagOn)
@@ -231,8 +292,8 @@ fun NexoSettingsScreen(
       }
       NexoActionCard(
         icon = Icons.Rounded.BugReport,
-        title = "Permitir capturas de pantalla",
-        subtitle = "Deja que la app salga en capturas y grabaciones. Desactivado por defecto por privacidad.",
+        title = stringResource(R.string.rpmain_allow_screenshots),
+        subtitle = stringResource(R.string.rpmain_allow_screenshots_subtitle),
         onClick = {
           screenshotsOn = !screenshotsOn
           com.google.ai.edge.gallery.security.AppLockManager.setScreenshotsEnabled(context, screenshotsOn)

@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -53,20 +56,39 @@ object VoiceCleaner {
   /** Pocket TTS genera audio a 24 kHz; todas las voces guardadas salen a esa tasa. */
   private const val TARGET_RATE = 24000
 
+  private fun note(context: Context?, @StringRes resId: Int, fallback: String, vararg args: Any): String =
+    if (context != null) context.getString(resId, *args)
+    else if (args.isEmpty()) fallback else fallback.format(*args)
+
   fun clean(
     input: FloatArray,
     sampleRate: Int,
     maxSeconds: Float = MAX_REFERENCE_S,
     pauseMode: PauseMode = PauseMode.COMPACT,
     maxPauseSec: Float = DEFAULT_MAX_PAUSE_S,
+    context: Context? = null,
   ): Result {
     val notes = mutableListOf<String>()
     val inSec = input.size.toFloat() / sampleRate
     val clipped = if (input.isEmpty()) 0f else input.count { abs(it) >= 0.999f } * 100f / input.size
-    if (clipped > 0.5f) notes.add("La grabación está saturada (%.1f %% de muestras): graba más lejos o con menos volumen.".format(clipped))
+    if (clipped > 0.5f) {
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_clipped,
+          "La grabación está saturada (%.1f %% de muestras): graba más lejos o con menos volumen.",
+          clipped,
+        ),
+      )
+    }
     if (input.size < sampleRate / 2) {
       val short = resample(input, sampleRate, TARGET_RATE)
-      return Result(short, TARGET_RATE, Report(inSec, short.size.toFloat() / TARGET_RATE, null, clipped, null, notes + "Muestra demasiado corta."))
+      val shortNote = note(context, R.string.ttsx_clean_note_too_short, "Muestra demasiado corta.")
+      return Result(
+        short,
+        TARGET_RATE,
+        Report(inSec, short.size.toFloat() / TARGET_RATE, null, clipped, null, notes + shortNote),
+      )
     }
 
     var x = bandlimit(removeDcAndRumble(input, sampleRate), sampleRate)
@@ -74,7 +96,15 @@ object VoiceCleaner {
     x = denoise(x, sampleRate)
     val snrAfter = estimateSnr(frameRms(x, sampleRate))
     if (snr != null && snrAfter != null && snrAfter > snr + 1f) {
-      notes.add("Ruido estimado: %.0f dB → %.0f dB.".format(snr, snrAfter))
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_snr,
+          "Ruido estimado: %.0f dB → %.0f dB.",
+          snr,
+          snrAfter,
+        ),
+      )
     }
     // VAD suavizado: un pico suelto no cuenta como voz y un bache corto no la corta.
     val smooth = smoothRms(frameRms(x, sampleRate))
@@ -83,7 +113,12 @@ object VoiceCleaner {
     val voiced = BooleanArray(smooth.size) { smooth[it] > thr }
     if (voiced.none { it }) {
       val out = resample(x, sampleRate, TARGET_RATE)
-      return Result(out, TARGET_RATE, Report(inSec, out.size.toFloat() / TARGET_RATE, snr, clipped, snrAfter, notes + "No se detecta voz en la muestra."))
+      val noVoice = note(context, R.string.ttsx_clean_note_no_voice, "No se detecta voz en la muestra.")
+      return Result(
+        out,
+        TARGET_RATE,
+        Report(inSec, out.size.toFloat() / TARGET_RATE, snr, clipped, snrAfter, notes + noVoice),
+      )
     }
     // Recorte de bordes con 150 ms de margen. El modo compacto acorta las pausas largas a 0,3 s;
     // el natural las conserva hasta el límite que marque el usuario (por defecto 0,8 s).
@@ -121,7 +156,15 @@ object VoiceCleaner {
     var y = FloatArray(out.size) { out[it] }
     if (y.size > limit) {
       y = bestWindow(y, sampleRate, limit)
-      notes.add("Se eligió el tramo con más voz continua (%d s máximo): el motor solo usa %d s.".format(maxSeconds.toInt(), maxSeconds.toInt()))
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_window,
+          "Se eligió el tramo con más voz continua (%d s máximo): el motor solo usa %d s.",
+          maxSeconds.toInt(),
+          maxSeconds.toInt(),
+        ),
+      )
     }
     y = trimTail(y, sampleRate)
     y = normalize(y, sampleRate)
@@ -130,9 +173,36 @@ object VoiceCleaner {
     val (speechSec, longestPause) = voiceDensity(y, sampleRate)
     y = resample(y, sampleRate, TARGET_RATE)
     val outSec = y.size.toFloat() / TARGET_RATE
-    if (outSec < MIN_VOICE_S) notes.add("Quedan solo %.1f s de voz; con 5-12 s el clon sale mejor.".format(outSec))
-    if (snr != null && snr in 1f..15f) notes.add("Había bastante ruido de fondo (%.0f dB); se redujo, pero una grabación en silencio será mejor.".format(snr))
-    if (speechSec < outSec * 0.45f) notes.add("Solo %.0f %% del resultado es voz detectada; revisa el ruido de fondo o la puerta de ruido.".format(speechSec / outSec * 100f))
+    if (outSec < MIN_VOICE_S) {
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_short,
+          "Quedan solo %.1f s de voz; con 5-12 s el clon sale mejor.",
+          outSec,
+        ),
+      )
+    }
+    if (snr != null && snr in 1f..15f) {
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_noisy,
+          "Había bastante ruido de fondo (%.0f dB); se redujo, pero una grabación en silencio será mejor.",
+          snr,
+        ),
+      )
+    }
+    if (speechSec < outSec * 0.45f) {
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_clean_note_low_voice,
+          "Solo %.0f %% del resultado es voz detectada; revisa el ruido de fondo o la puerta de ruido.",
+          speechSec / outSec * 100f,
+        ),
+      )
+    }
     return Result(y, TARGET_RATE, Report(inSec, outSec, snr, clipped, snrAfter, notes, speechSec, longestPause))
   }
 

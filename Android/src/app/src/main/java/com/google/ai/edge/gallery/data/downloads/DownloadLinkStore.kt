@@ -30,6 +30,7 @@ object DownloadLinkStore {
   /** Se llama desde la app, el ViewModel y el worker; idempotente. */
   fun attach(context: Context) {
     if (ready) return
+    DownloadLinkCatalog.attach(context)
     synchronized(this) {
       if (ready) return
       prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

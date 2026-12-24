@@ -45,9 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
@@ -73,7 +75,7 @@ fun ImageGenScreen(
 
     LaunchedEffect(uiState.imageSaved) {
         if (uiState.imageSaved) {
-            snackbarHostState.showSnackbar("Guardado en Imágenes/LocalDiffusion")
+            snackbarHostState.showSnackbar(context.getString(R.string.misc2_imagegen_saved_snackbar))
             viewModel.clearSavedFlag()
         }
     }
@@ -102,7 +104,7 @@ fun ImageGenScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.FileOpen, contentDescription = null)
-                        Text("  Importar modelo GGUF", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.misc2_imagegen_import_model), fontWeight = FontWeight.SemiBold)
                     }
                     return@Column
                 }
@@ -115,7 +117,7 @@ fun ImageGenScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Outlined.Download, contentDescription = null)
-                        Text("  Guardar en la galería", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.misc2_imagegen_save_gallery), fontWeight = FontWeight.SemiBold)
                     }
                 } else if (!uiState.isGenerating) {
                     EmptyImagePlaceholder()
@@ -142,8 +144,8 @@ fun ImageGenScreen(
         OutlinedTextField(
             value = uiState.prompt,
             onValueChange = viewModel::updatePrompt,
-            label = { Text("Indicación") },
-            placeholder = { Text("Un gato fotorrealista en un sofá...") },
+            label = { Text(stringResource(R.string.misc2_imagegen_prompt_label)) },
+            placeholder = { Text(stringResource(R.string.misc2_imagegen_prompt_placeholder)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             maxLines = 4,
@@ -154,7 +156,7 @@ fun ImageGenScreen(
         OutlinedTextField(
             value = uiState.negativePrompt,
             onValueChange = viewModel::updateNegativePrompt,
-            label = { Text("Indicación negativa") },
+            label = { Text(stringResource(R.string.misc2_imagegen_negative_prompt_label)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 1,
             maxLines = 3,
@@ -170,7 +172,7 @@ fun ImageGenScreen(
 
         // Steps slider
         SettingSlider(
-            label = "Pasos",
+            label = stringResource(R.string.misc2_imagegen_steps),
             value = uiState.steps.toFloat(),
             valueRange = 1f..50f,
             displayValue = uiState.steps.toString(),
@@ -180,7 +182,7 @@ fun ImageGenScreen(
 
         // CFG scale slider
         SettingSlider(
-            label = "Escala CFG",
+            label = stringResource(R.string.misc2_imagegen_cfg_scale),
             value = uiState.cfgScale,
             valueRange = 1f..20f,
             displayValue = "%.1f".format(uiState.cfgScale),
@@ -195,7 +197,7 @@ fun ImageGenScreen(
                     enabled = !uiState.isGenerating && uiState.prompt.isNotBlank(),
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
-                    Text("  Generar", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.misc2_imagegen_generate), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -216,7 +218,7 @@ private fun GeneratedImageCard(bitmap: Bitmap) {
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "Imagen generada",
+            contentDescription = stringResource(R.string.misc2_imagegen_generated_image_cd),
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -242,7 +244,7 @@ private fun EmptyImagePlaceholder() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
             )
             Text(
-                "Escribe una indicación y pulsa Generar",
+                stringResource(R.string.misc2_imagegen_empty_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             )
@@ -267,7 +269,8 @@ private fun GenerationProgressCard(step: Int, total: Int) {
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            if (total > 0) "Paso $step / $total" else "Iniciando...",
+            if (total > 0) stringResource(R.string.misc2_imagegen_step_progress, step, total)
+            else stringResource(R.string.misc2_imagegen_starting),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -294,13 +297,13 @@ private fun ModelNotReadyPlaceholder(status: ModelInitializationStatusType?) {
             if (status == ModelInitializationStatusType.INITIALIZING) {
                 CircularProgressIndicator()
                 Text(
-                    "Cargando modelo...",
+                    stringResource(R.string.misc2_imagegen_loading_model),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(
-                    "Descarga un modelo para empezar",
+                    stringResource(R.string.misc2_imagegen_download_model_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -344,7 +347,7 @@ private fun SizeSelector(
     enabled: Boolean,
 ) {
     Column {
-        Text("Tamaño", style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.misc2_imagegen_size), style = MaterialTheme.typography.labelMedium)
         Spacer(modifier = Modifier.height(4.dp))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             IMAGE_SIZE_PRESETS.forEachIndexed { index, size ->
@@ -377,7 +380,7 @@ private fun ImportingDialog(progress: Float) {
                 modifier = Modifier.size(64.dp),
             )
             Text(
-                "Importando modelo… ${(progress * 100).toInt()}%",
+                stringResource(R.string.misc2_imagegen_importing, (progress * 100).toInt()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -6,6 +6,7 @@ import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.runtime.runtimeHelper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +56,7 @@ class MemoryAbsorber(
         onError: (String) -> Unit,
     ) {
         if (running) return
-        if (prompts.isEmpty()) { onError("No hay notas para absorber."); return }
+        if (prompts.isEmpty()) { onError(context.getString(R.string.misc2_mem_no_notes_absorb)); return }
         val task = modelManager.getTaskById(BuiltInTaskId.LLM_CHAT)
         val downloaded = task?.models?.filter {
             modelManager.uiState.value.modelDownloadStatus[it.name]?.status ==
@@ -63,7 +64,7 @@ class MemoryAbsorber(
         } ?: emptyList()
         val model: Model? = downloaded.firstOrNull { it.name == preferredModel } ?: downloaded.firstOrNull()
         if (task == null || model == null) {
-            onError("Elige un modelo en Configuración de inferencia para poder absorber recuerdos.")
+            onError(context.getString(R.string.misc2_mem_choose_model))
             return
         }
         running = true
@@ -80,7 +81,7 @@ class MemoryAbsorber(
                     while (model.instance == null) delay(150)
                     ready = true
                 }
-                if (!ready) { onError("El modelo no terminó de cargar."); return@launch }
+                if (!ready) { onError(context.getString(R.string.misc2_mem_model_not_loaded)); return@launch }
 
                 val outputs = mutableListOf<String>()
                 for ((index, prompt) in prompts.withIndex()) {
@@ -150,10 +151,18 @@ class MemoryAbsorber(
                             gotToken = gotToken,
                         )?.let { reason ->
                             when (reason) {
-                                "stall" -> "La generación de la tanda ${index + 1} de ${prompts.size} se " +
-                                    "detuvo (sin tokens nuevos en ${STALL_TIMEOUT_MS / 1000} s)."
-                                else -> "La tanda ${index + 1} de ${prompts.size} superó el límite de " +
-                                    "${TANDA_TIMEOUT_MS / 1000} s."
+                                "stall" -> context.getString(
+                                    R.string.misc2_mem_batch_stalled,
+                                    index + 1,
+                                    prompts.size,
+                                    (STALL_TIMEOUT_MS / 1000).toInt(),
+                                )
+                                else -> context.getString(
+                                    R.string.misc2_mem_batch_timeout,
+                                    index + 1,
+                                    prompts.size,
+                                    (TANDA_TIMEOUT_MS / 1000).toInt(),
+                                )
                             }
                         }
                         if (motivo != null) model.runtimeHelper.stopResponse(model) else delay(250)
@@ -170,7 +179,7 @@ class MemoryAbsorber(
                 onResult(outputs)
             } catch (e: Exception) {
                 Log.e("MemoryAbsorber", "Fallo al absorber", e)
-                onError(e.message ?: "Error desconocido")
+                onError(e.message ?: context.getString(R.string.misc2_unknown_error))
             } finally {
                 running = false
             }

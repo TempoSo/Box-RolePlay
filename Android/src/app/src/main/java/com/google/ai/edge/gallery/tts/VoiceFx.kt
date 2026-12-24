@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -47,16 +50,45 @@ object VoiceFx {
 
   private fun dbToLinear(db: Float): Float = 10.0.pow(db / 20.0).toFloat()
 
+  /** Nombre visible de un preset; la clave guardada en [Chain] no cambia. */
+  fun presetLabel(context: Context, name: String): String =
+    when (name) {
+      "Natural" -> context.getString(R.string.ttsx_fx_preset_natural)
+      "Narración" -> context.getString(R.string.ttsx_fx_preset_narration)
+      "Cercana" -> context.getString(R.string.ttsx_fx_preset_close)
+      "Susurro" -> context.getString(R.string.ttsx_fx_preset_whisper)
+      "Teléfono" -> context.getString(R.string.ttsx_fx_preset_phone)
+      else -> name
+    }
+
+  private fun note(context: Context?, @StringRes resId: Int, fallback: String, vararg args: Any): String =
+    if (context != null) context.getString(resId, *args)
+    else if (args.isEmpty()) fallback else fallback.format(*args)
+
   /** Aplica la cadena completa. Nunca devuelve NaN y deja la señal dentro de [-1, 1]. */
-  fun apply(input: FloatArray, sr: Int, chain: Chain): Result {
-    if (input.isEmpty() || sr <= 0) return Result(input, listOf("Muestra vacía: no se aplicaron efectos."), 0f)
+  fun apply(input: FloatArray, sr: Int, chain: Chain, context: Context? = null): Result {
+    if (input.isEmpty() || sr <= 0) {
+      return Result(
+        input,
+        listOf(note(context, R.string.ttsx_fx_note_empty, "Muestra vacía: no se aplicaron efectos.")),
+        0f,
+      )
+    }
     val notes = mutableListOf<String>()
 
     var x = input
     if (chain.trimSilence) {
       val trimmed = trim(x, sr)
       if (trimmed.size < x.size) {
-        notes.add("Se recortaron %.1f s de silencio en los bordes.".format((x.size - trimmed.size).toFloat() / sr))
+        val seconds = (x.size - trimmed.size).toFloat() / sr
+        notes.add(
+          note(
+            context,
+            R.string.ttsx_fx_note_trimmed,
+            "Se recortaron %.1f s de silencio en los bordes.",
+            seconds,
+          ),
+        )
         x = trimmed
       }
     }
@@ -67,7 +99,12 @@ object VoiceFx {
 
     if (abs(chain.brightness) > 0.01f) {
       x = tone(x, sr, chain.brightness)
-      notes.add(if (chain.brightness > 0) "Se añadió presencia a la voz." else "Se suavizó el agudo (perfil cálido).")
+      notes.add(
+        if (chain.brightness > 0)
+          note(context, R.string.ttsx_fx_note_presence_added, "Se añadió presencia a la voz.")
+        else
+          note(context, R.string.ttsx_fx_note_highs_softened, "Se suavizó el agudo (perfil cálido)."),
+      )
     }
 
     var gatePct = 0f
@@ -75,7 +112,16 @@ object VoiceFx {
       val gated = gate(x, sr, chain.gateDb)
       x = gated.samples
       gatePct = gated.gateReducedPct
-      if (gatePct > 15f) notes.add("Puerta de ruido activa en %.0f %% del tiempo.".format(gatePct))
+      if (gatePct > 15f) {
+        notes.add(
+          note(
+            context,
+            R.string.ttsx_fx_note_gate,
+            "Puerta de ruido activa en %.0f %% del tiempo.",
+            gatePct,
+          ),
+        )
+      }
     }
 
     if (chain.compRatio > 1.01f) {
@@ -84,7 +130,14 @@ object VoiceFx {
 
     if (chain.deEsser > 0.01f) {
       x = deEss(x, sr, chain.deEsser)
-      notes.add("De-esser al ${(chain.deEsser * 100).toInt()} % para domar las sibilancias.")
+      notes.add(
+        note(
+          context,
+          R.string.ttsx_fx_note_deesser,
+          "De-esser al %d %% para domar las sibilancias.",
+          (chain.deEsser * 100).toInt(),
+        ),
+      )
     }
 
     x = limitAndFade(x, sr, chain.fadeMs)

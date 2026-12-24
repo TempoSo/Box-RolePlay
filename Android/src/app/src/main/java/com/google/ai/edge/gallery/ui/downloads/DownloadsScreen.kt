@@ -30,10 +30,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfFit
 import com.google.ai.edge.gallery.data.downloads.DeviceProfile
 import com.google.ai.edge.gallery.data.downloads.DownloadLink
@@ -82,10 +84,10 @@ fun DownloadsCatalog(
   val cards = links.filter { it.groupId.isBlank() || it.kind == LinkKind.MODEL }
   val sections =
     listOf(
-      LinkCategory.RECOMMENDED to "Recomendados",
-      LinkCategory.ASSISTANT to "Asistentes",
-      LinkCategory.ROLEPLAY to "Juego de rol",
-      LinkCategory.OTHER to "Tus enlaces",
+      LinkCategory.RECOMMENDED to stringResource(R.string.misc2_downloads_section_recommended),
+      LinkCategory.ASSISTANT to stringResource(R.string.misc2_downloads_section_assistants),
+      LinkCategory.ROLEPLAY to stringResource(R.string.misc2_downloads_section_roleplay),
+      LinkCategory.OTHER to stringResource(R.string.misc2_downloads_section_links),
     )
 
   LazyColumn(
@@ -96,25 +98,27 @@ fun DownloadsCatalog(
     item {
       Column(Modifier.padding(top = 8.dp)) {
         Text(
-          "Dispositivo: ${device.soc} · ${DownloadLinkFormat.mb(device.ramBytes)} de RAM. " +
-            "Cada modelo debería quedar por debajo de " +
-            "${DownloadLinkFormat.mb(device.recommendedMaxBytes)}.",
+          stringResource(
+            R.string.misc2_downloads_device_info,
+            device.soc,
+            DownloadLinkFormat.mb(device.ramBytes),
+            DownloadLinkFormat.mb(device.recommendedMaxBytes),
+          ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          "Verde: cabe bien · Ámbar: justo · Rojo: demasiado grande.",
+          stringResource(R.string.misc2_downloads_fit_legend),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(top = 4.dp),
         )
         Button(onClick = onSearchHf, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
           Icon(Icons.Rounded.Search, null)
-          Text("  Buscar y enlazar desde Hugging Face")
+          Text(stringResource(R.string.misc2_downloads_search_hf))
         }
         Text(
-          "Elige la cuantización según tu RAM: el cálculo incluye el proyector de visión. " +
-            "Pausa y reanuda conserva lo ya bajado.",
+          stringResource(R.string.misc2_downloads_quant_help),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(top = 6.dp),
@@ -135,7 +139,7 @@ fun DownloadsCatalog(
             NexoSectionLabel(title)
             if (category == LinkCategory.RECOMMENDED) {
               Text(
-                "Empieza por aquí si es tu primer modelo.",
+                stringResource(R.string.misc2_downloads_first_model),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
@@ -234,7 +238,7 @@ private fun DownloadLinkCard(
       ) {
         Text(
           DownloadLinkFormat.size(link.sizeBytes) +
-            if (projector != null) " + ${DownloadLinkFormat.size(projector.sizeBytes)} de proyector" else "",
+            if (projector != null) stringResource(R.string.misc2_downloads_projector_size, DownloadLinkFormat.size(projector.sizeBytes)) else "",
           style = MaterialTheme.typography.bodySmall,
         )
         if (link.runtimeLabel.isNotBlank()) {
@@ -246,7 +250,7 @@ private fun DownloadLinkCard(
         }
         if (link.vision) {
           Text(
-            "visión",
+            stringResource(R.string.misc2_downloads_vision),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -258,9 +262,13 @@ private fun DownloadLinkCard(
       if (link.variants.isNotEmpty()) {
         Text(
           if (recommended == null) {
-            "Ninguna cuantización cabe con holgura en este dispositivo."
+            stringResource(R.string.misc2_downloads_no_variant_fits)
           } else {
-            "Recomendada: ${recommended.quant} (${DownloadLinkFormat.size(recommended.sizeBytes + extraBytes)})"
+            stringResource(
+              R.string.misc2_downloads_recommended,
+              recommended.quant,
+              DownloadLinkFormat.size(recommended.sizeBytes + extraBytes),
+            )
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -278,7 +286,7 @@ private fun DownloadLinkCard(
                   {
                     Icon(
                       Icons.Rounded.Check,
-                      contentDescription = "Cuantización ya descargada",
+                      contentDescription = stringResource(R.string.misc2_downloads_variant_installed_cd),
                       modifier = Modifier.size(16.dp),
                     )
                   }
@@ -306,7 +314,7 @@ private fun DownloadLinkCard(
       ProgressOrError(link)
       if (isPartialState(link.state) && partialBytes > 0L) {
         Text(
-          "Quedaron ${DownloadLinkFormat.size(partialBytes)} parciales",
+          stringResource(R.string.misc2_downloads_partial_bytes, DownloadLinkFormat.size(partialBytes)),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -322,13 +330,14 @@ private fun DownloadLinkCard(
         onDiscardPartial = onDiscardPartial,
         onOpenInstalled = onOpenInstalled,
       )
-      if (!link.pinned) TextButton(onClick = onRemove) { Text("Quitar enlace") }
+      if (!link.pinned) TextButton(onClick = onRemove) { Text(stringResource(R.string.misc2_downloads_remove_link)) }
 
       if (projector != null) {
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         Text(projector.label, style = MaterialTheme.typography.labelLarge)
+        val projectorState = stateLabel(projector.state)
         Text(
-          "${DownloadLinkFormat.size(projector.sizeBytes)} · ${stateLabel(projector.state)}",
+          "${DownloadLinkFormat.size(projector.sizeBytes)} · $projectorState",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -336,7 +345,7 @@ private fun DownloadLinkCard(
         ProgressOrError(projector)
         if (isPartialState(projector.state) && projectorPartialBytes > 0L) {
           Text(
-            "Quedaron ${DownloadLinkFormat.size(projectorPartialBytes)} parciales",
+            stringResource(R.string.misc2_downloads_partial_bytes, DownloadLinkFormat.size(projectorPartialBytes)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -364,7 +373,7 @@ private fun ProgressOrError(link: DownloadLink) {
   }
   if (link.error.isNotBlank()) {
     Text(
-      "Error: ${link.error}",
+      stringResource(R.string.misc2_downloads_error, link.error),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.error,
     )
@@ -384,33 +393,33 @@ private fun LinkActionButtons(
 ) {
   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     when (state) {
-      LinkState.IDLE -> Button(onClick = onDownload) { Text("Descargar") }
+      LinkState.IDLE -> Button(onClick = onDownload) { Text(stringResource(R.string.misc2_downloads_download)) }
       LinkState.DOWNLOADING -> {
-        OutlinedButton(onClick = onPause) { Text("Pausar") }
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        OutlinedButton(onClick = onPause) { Text(stringResource(R.string.misc2_downloads_pause)) }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.misc2_downloads_cancel)) }
       }
       LinkState.PAUSED -> {
-        Button(onClick = onRetry) { Text("Reanudar") }
+        Button(onClick = onRetry) { Text(stringResource(R.string.misc2_downloads_resume)) }
         if (partialBytes > 0L) {
           TextButton(onClick = onDiscardPartial) {
-            Text("Descartar parciales (${DownloadLinkFormat.size(partialBytes)})")
+            Text(stringResource(R.string.misc2_downloads_discard_partial, DownloadLinkFormat.size(partialBytes)))
           }
         }
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.misc2_downloads_cancel)) }
       }
       LinkState.FAILED -> {
-        Button(onClick = onRetry) { Text("Reintentar") }
+        Button(onClick = onRetry) { Text(stringResource(R.string.misc2_downloads_retry)) }
         if (partialBytes > 0L) {
           TextButton(onClick = onDiscardPartial) {
-            Text("Descartar parciales (${DownloadLinkFormat.size(partialBytes)})")
+            Text(stringResource(R.string.misc2_downloads_discard_partial, DownloadLinkFormat.size(partialBytes)))
           }
         }
-        TextButton(onClick = onCancel) { Text("Cancelar") }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.misc2_downloads_cancel)) }
       }
       // Lo descargado no se «usa» desde el catálogo: se gestiona en «Mis modelos».
       LinkState.COMPLETED -> {
         if (onOpenInstalled != null) {
-          OutlinedButton(onClick = onOpenInstalled) { Text("Abrir en Mis modelos") }
+          OutlinedButton(onClick = onOpenInstalled) { Text(stringResource(R.string.misc2_downloads_open_installed)) }
         }
       }
     }
@@ -425,7 +434,7 @@ private fun InstalledChip() {
     color = MaterialTheme.colorScheme.secondaryContainer,
   ) {
     Text(
-      "Instalado",
+      stringResource(R.string.misc2_downloads_installed),
       style = MaterialTheme.typography.labelSmall,
       color = MaterialTheme.colorScheme.onSecondaryContainer,
       modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -436,11 +445,12 @@ private fun InstalledChip() {
 private fun isPartialState(state: LinkState): Boolean =
   state == LinkState.PAUSED || state == LinkState.FAILED
 
+@Composable
 private fun stateLabel(state: LinkState): String =
   when (state) {
-    LinkState.IDLE -> "sin descargar"
-    LinkState.DOWNLOADING -> "descargando"
-    LinkState.PAUSED -> "en pausa"
-    LinkState.FAILED -> "fallido"
-    LinkState.COMPLETED -> "listo"
+    LinkState.IDLE -> stringResource(R.string.misc2_downloads_state_idle)
+    LinkState.DOWNLOADING -> stringResource(R.string.misc2_downloads_state_downloading)
+    LinkState.PAUSED -> stringResource(R.string.misc2_downloads_state_paused)
+    LinkState.FAILED -> stringResource(R.string.misc2_downloads_state_failed)
+    LinkState.COMPLETED -> stringResource(R.string.misc2_downloads_state_completed)
   }

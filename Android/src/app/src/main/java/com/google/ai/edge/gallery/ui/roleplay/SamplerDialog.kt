@@ -20,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.SamplerMode
 import com.google.ai.edge.gallery.data.characters.SamplerPresets
 import com.google.ai.edge.gallery.data.characters.SamplerSettings
@@ -54,8 +56,8 @@ fun SamplerScreen(onBack: () -> Unit) {
     }
 
     NexoScaffold(
-        title = "Muestreo",
-        subtitle = "Temperatura, Min-P, XTC, DRY y tus presets · solo modelos GGUF",
+        title = stringResource(R.string.rp_sampler_title),
+        subtitle = stringResource(R.string.rp_sampler_subtitle),
         onBack = onBack,
     ) {
         Column(
@@ -63,7 +65,7 @@ fun SamplerScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "Controla qué tan creativa o repetitiva es la respuesta. Los cambios se aplican en el siguiente mensaje. LiteRT usa sus propios ajustes del modelo.",
+                stringResource(R.string.rp_sampler_intro),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -77,8 +79,8 @@ fun SamplerScreen(onBack: () -> Unit) {
             PresetBar(
                 items = items,
                 selectedKey = selectedKey,
-                statusText = items.firstOrNull { it.key == selectedKey }?.let { "Usando «${it.label}»" }
-                    ?: "Valores personalizados (sin guardar). Toca «Nuevo» para guardarlos.",
+                statusText = items.firstOrNull { it.key == selectedKey }?.let { context.getString(R.string.rp_using_preset, it.label) }
+                    ?: context.getString(R.string.rp_custom_values_unsaved),
                 onPick = { key ->
                     if (key.startsWith("mode:")) {
                         persist(SamplerMode.fromId(key.removePrefix("mode:")), custom)
@@ -89,18 +91,18 @@ fun SamplerScreen(onBack: () -> Unit) {
                 onDelete = { key -> store.deleteNamedPreset(key.removePrefix("named:")); named = store.namedPresets() },
                 onNew = { name -> store.saveNamedPreset(name, shown); named = store.namedPresets() },
             )
-            NumField("Temperatura", shown.temperature) { v -> edit { it.copy(temperature = v) } }
-            NumField("Rango de temp. dinámica (0 = fija)", shown.dynTempRange) { v -> edit { it.copy(dynTempRange = v) } }
-            IntField("Top-K (0 = desactivado)", shown.topK) { v -> edit { it.copy(topK = v) } }
-            NumField("Top-P (1 = desactivado)", shown.topP) { v -> edit { it.copy(topP = v) } }
-            NumField("Min-P (0 = desactivado)", shown.minP) { v -> edit { it.copy(minP = v) } }
-            NumField("XTC probabilidad (0 = desactivado)", shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
-            NumField("XTC umbral", shown.xtcThreshold) { v -> edit { it.copy(xtcThreshold = v) } }
-            NumField("Penalización de repetición (1 = desactivado)", shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
-            IntField("Repetición: últimos N tokens", shown.repeatLastN) { v -> edit { it.copy(repeatLastN = v) } }
-            NumField("DRY multiplicador (0 = desactivado)", shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
-            NumField("DRY base", shown.dryBase) { v -> edit { it.copy(dryBase = v) } }
-            IntField("DRY longitud permitida", shown.dryAllowedLength) { v -> edit { it.copy(dryAllowedLength = v) } }
+            NumField(stringResource(R.string.rp_temperature), shown.temperature) { v -> edit { it.copy(temperature = v) } }
+            NumField(stringResource(R.string.rp_dyn_temp_range), shown.dynTempRange) { v -> edit { it.copy(dynTempRange = v) } }
+            IntField(stringResource(R.string.rp_top_k), shown.topK) { v -> edit { it.copy(topK = v) } }
+            NumField(stringResource(R.string.rp_top_p), shown.topP) { v -> edit { it.copy(topP = v) } }
+            NumField(stringResource(R.string.rp_min_p), shown.minP) { v -> edit { it.copy(minP = v) } }
+            NumField(stringResource(R.string.rp_xtc_probability), shown.xtcProbability) { v -> edit { it.copy(xtcProbability = v) } }
+            NumField(stringResource(R.string.rp_xtc_threshold), shown.xtcThreshold) { v -> edit { it.copy(xtcThreshold = v) } }
+            NumField(stringResource(R.string.rp_repeat_penalty), shown.repeatPenalty) { v -> edit { it.copy(repeatPenalty = v) } }
+            IntField(stringResource(R.string.rp_repeat_last_n), shown.repeatLastN) { v -> edit { it.copy(repeatLastN = v) } }
+            NumField(stringResource(R.string.rp_dry_multiplier), shown.dryMultiplier) { v -> edit { it.copy(dryMultiplier = v) } }
+            NumField(stringResource(R.string.rp_dry_base), shown.dryBase) { v -> edit { it.copy(dryBase = v) } }
+            IntField(stringResource(R.string.rp_dry_allowed_length), shown.dryAllowedLength) { v -> edit { it.copy(dryAllowedLength = v) } }
             Spacer(Modifier.height(24.dp))
         }
     }

@@ -19,6 +19,8 @@ package com.google.ai.edge.gallery.ui.common.chat
 // import androidx.compose.ui.tooling.preview.Preview
 // import com.google.ai.edge.gallery.ui.theme.GalleryTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Config
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.NumberSliderConfig
@@ -67,8 +69,8 @@ fun BenchmarkConfigDialog(
   onBenchmarkClicked: (ChatMessage, warmUpIterations: Int, benchmarkIterations: Int) -> Unit,
 ) {
   ConfigDialog(
-    title = "Configuración de la prueba de rendimiento",
-    okBtnLabel = "Iniciar",
+    title = stringResource(R.string.common_benchmark_config_title),
+    okBtnLabel = stringResource(R.string.common_start),
     configs = BENCHMARK_CONFIGS,
     initialValues = BENCHMARK_CONFIGS_INITIAL_VALUES,
     onDismissed = onDismissed,

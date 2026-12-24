@@ -10,6 +10,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.characters.HfClient
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkStore
@@ -57,13 +58,13 @@ class DownloadLinkWorker(context: Context, params: WorkerParameters) :
           .getOrDefault(LinkTarget.IMPORTS)
 
       if (id.isBlank() || url.isBlank() || fileName.isBlank()) {
-        return@withContext Result.failure(Data.Builder().putString("error", "Enlace incompleto").build())
+        return@withContext Result.failure(Data.Builder().putString("error", applicationContext.getString(R.string.sys_incomplete_link)).build())
       }
 
       try {
         com.google.ai.edge.gallery.security.OfflineMode.assertOnlineOrThrow()
       } catch (e: com.google.ai.edge.gallery.security.OfflineMode.OfflineModeException) {
-        store.update(id) { it.withState(LinkState.FAILED, e.message ?: "Modo sin conexión activo") }
+        store.update(id) { it.withState(LinkState.FAILED, e.message ?: applicationContext.getString(R.string.sys_offline_active)) }
         return@withContext Result.failure(Data.Builder().putString("error", e.message).build())
       }
 
@@ -111,7 +112,7 @@ class DownloadLinkWorker(context: Context, params: WorkerParameters) :
         Log.d(TAG, "Descarga completada: $fileName")
         Result.success()
       } catch (e: Exception) {
-        val message = e.message?.takeIf { it.isNotBlank() } ?: "La descarga falló"
+        val message = e.message?.takeIf { it.isNotBlank() } ?: applicationContext.getString(R.string.sys_download_failed)
         if (isStopped) {
           // Pausa o cancelación: se conserva el .part y el progreso para reanudar.
           store.update(id) { it.copy(state = LinkState.PAUSED, bytesPerSecond = 0L, remainingMs = 0L) }
@@ -126,7 +127,7 @@ class DownloadLinkWorker(context: Context, params: WorkerParameters) :
   private fun createChannel() {
     if (notificationManager.getNotificationChannel(CHANNEL_ID) == null) {
       notificationManager.createNotificationChannel(
-        NotificationChannel(CHANNEL_ID, "Descargas de modelos", NotificationManager.IMPORTANCE_LOW)
+        NotificationChannel(CHANNEL_ID, applicationContext.getString(R.string.sys_download_channel), NotificationManager.IMPORTANCE_LOW)
       )
     }
   }
@@ -135,7 +136,7 @@ class DownloadLinkWorker(context: Context, params: WorkerParameters) :
     val notification =
       NotificationCompat.Builder(applicationContext, CHANNEL_ID)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("Descargando modelo")
+        .setContentTitle(applicationContext.getString(R.string.sys_downloading_model))
         .setContentText(label)
         .setOngoing(true)
         .build()

@@ -37,8 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.EnginePerfSettings
 import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.characters.KvCacheFiles
@@ -82,7 +84,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     val name = withContext(Dispatchers.IO) { runCatching { MmprojFiles.import(context, uri) }.getOrNull() }
                     copying = false
                     if (name == null) {
-                        Toast.makeText(context, "Elige un archivo mmproj en formato .gguf.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.rp_mmproj_pick_error), Toast.LENGTH_LONG).show()
                     } else {
                         update(s.copy(mmproj = name))
                         mmprojRefresh++
@@ -92,8 +94,8 @@ fun EnginePerfScreen(onBack: () -> Unit) {
         }
 
     NexoScaffold(
-        title = "Rendimiento del motor",
-        subtitle = "Hilos, lotes, Flash Attention, caché KV y visión · solo modelos GGUF",
+        title = stringResource(R.string.rp_engine_perf_title),
+        subtitle = stringResource(R.string.rp_engine_perf_subtitle),
         onBack = onBack,
     ) {
         Column(
@@ -101,7 +103,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
                 Text(
-                    "Se aplican al volver a cargar el modelo. Solo afectan a modelos GGUF.",
+                    stringResource(R.string.rp_engine_perf_intro),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -117,7 +119,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                 PresetBar(
                     items = presets.map { PresetBarItem(it.id, it.name) },
                     selectedKey = current?.id,
-                    statusText = current?.let { "Usando «${it.name}»" } ?: "Valores personalizados (sin guardar). Toca «Nuevo» para guardarlos.",
+                    statusText = current?.let { context.getString(R.string.rp_using_preset, it.name) } ?: context.getString(R.string.rp_custom_values_unsaved),
                     onPick = { id -> presets.firstOrNull { it.id == id }?.let { update(applied(it)) } },
                     onDelete = { id -> presetStore.delete(id); presets = presetStore.all().filter { it.threads != null } },
                     onNew = { name ->
@@ -142,20 +144,20 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                 )
 
                 Section("CPU")
-                NumberField("Hilos (0 = automático)", s.threads) { update(s.copy(threads = it)) }
-                NumberField("Hilos de lectura (0 = igual que generación)", s.threadsBatch) {
+                NumberField(stringResource(R.string.rp_threads_label), s.threads) { update(s.copy(threads = it)) }
+                NumberField(stringResource(R.string.rp_threads_batch_label), s.threadsBatch) {
                     update(s.copy(threadsBatch = it))
                 }
-                NumberField("Tamaño de lote (n_batch)", s.nBatch) { update(s.copy(nBatch = it)) }
-                NumberField("Lote físico (n_ubatch)", s.nUBatch) { update(s.copy(nUBatch = it)) }
+                NumberField(stringResource(R.string.rp_batch_size_label), s.nBatch) { update(s.copy(nBatch = it)) }
+                NumberField(stringResource(R.string.rp_ubatch_size_label), s.nUBatch) { update(s.copy(nUBatch = it)) }
                 SwitchRow(
-                    "Sin mmap",
-                    "Carga el modelo entero en RAM en vez de mapearlo desde el archivo.",
+                    stringResource(R.string.rp_no_mmap_title),
+                    stringResource(R.string.rp_no_mmap_desc),
                     s.noMmap,
                 ) { update(s.copy(noMmap = it)) }
                 SwitchRow(
-                    "Reempaquetado de CPU",
-                    "Reordena los pesos al cargar para ir más rápido por token; tarda más en cargar.",
+                    stringResource(R.string.rp_repack_title),
+                    stringResource(R.string.rp_repack_desc),
                     s.repack,
                 ) { update(s.copy(repack = it)) }
 
@@ -170,9 +172,9 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     }
                 }
 
-                Section("Caché KV")
+                Section(stringResource(R.string.rp_section_kv_cache))
                 Text(
-                    "Cuantizar la caché ahorra RAM (q8_0 usa la mitad) y exige Flash Attention.",
+                    stringResource(R.string.rp_kv_quant_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -186,20 +188,19 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     }
                 }
 
-                Section("Respuesta")
+                Section(stringResource(R.string.rp_section_response))
                 Text(
-                    "El contexto se elige por modelo en «Mis modelos → Editar».",
+                    stringResource(R.string.rp_context_per_model_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                NumberField("Longitud máx. de respuesta (-1 = sin límite)", s.maxResponse, allowNegative = true) {
+                NumberField(stringResource(R.string.rp_max_response_label), s.maxResponse, allowNegative = true) {
                     update(s.copy(maxResponse = it))
                 }
 
-                Section("Visión (mmproj)")
+                Section(stringResource(R.string.rp_section_vision))
                 Text(
-                    "Para enviar imágenes a un modelo GGUF hace falta su archivo mmproj (el que coincide con ese " +
-                        "modelo). Marca «soporta imágenes» al importar el modelo y úsalo en «AI Chat con imágenes».",
+                    stringResource(R.string.rp_vision_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -208,7 +209,7 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = s.mmproj.isEmpty(), onClick = { update(s.copy(mmproj = "")) })
-                    Text("Ninguno (solo texto)", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.rp_vision_none), style = MaterialTheme.typography.bodyMedium)
                 }
                 mmprojFiles.forEach { name ->
                     Row(
@@ -220,23 +221,21 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     }
                 }
                 OutlinedButton(onClick = { pickMmproj.launch(arrayOf("*/*")) }, enabled = !copying) {
-                    Text(if (copying) "Copiando…" else "Importar mmproj (.gguf)")
+                    Text(if (copying) stringResource(R.string.rp_copying) else stringResource(R.string.rp_import_mmproj))
                 }
-                NumberField("Reducir imagen enviada (px, lado máximo)", s.imageMaxSide) {
+                NumberField(stringResource(R.string.rp_image_max_side_label), s.imageMaxSide) {
                     update(s.copy(imageMaxSide = it))
                 }
 
-                Section("Caché en disco")
+                Section(stringResource(R.string.rp_section_disk_cache))
                 SwitchRow(
-                    "Caché del sistema",
-                    "Guarda la ficha del personaje ya procesada: el primer mensaje tras cargar el modelo " +
-                        "tarda mucho menos. No guarda la conversación.",
+                    stringResource(R.string.rp_system_cache_title),
+                    stringResource(R.string.rp_system_cache_desc),
                     s.kvCacheSystem,
                 ) { update(s.copy(kvCacheSystem = it)) }
                 SwitchRow(
-                    "Caché del chat completo",
-                    "Guarda también la conversación (solo si pasa de ~1000 tokens; máx. 2 chats y 400 MB en total) para reanudar chats largos sin reprocesarlos. Se borra al eliminar un chat. " +
-                        "ATENCIÓN: el contenido del chat queda SIN CIFRAR en el almacenamiento de la app.",
+                    stringResource(R.string.rp_chat_cache_title),
+                    stringResource(R.string.rp_chat_cache_desc),
                     s.kvCacheChat,
                 ) { update(s.copy(kvCacheChat = it)) }
                 var cacheMb by remember { mutableStateOf(KvCacheFiles.sizeMb(context)) }
@@ -244,25 +243,29 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     onClick = {
                         val n = KvCacheFiles.clear(context)
                         cacheMb = KvCacheFiles.sizeMb(context)
-                        Toast.makeText(context, "Cachés borradas ($n)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.rp_caches_cleared, n), Toast.LENGTH_SHORT).show()
                     }
                 ) {
-                    Text("Borrar cachés (ocupan $cacheMb MB)")
+                    Text(stringResource(R.string.rp_clear_caches, cacheMb))
                 }
                 Text(
-                    "Los cambios se aplican al volver a cargar el modelo.",
+                    stringResource(R.string.rp_changes_on_reload),
                     style = MaterialTheme.typography.bodySmall,
                 )
 
-                Section("Último turno")
+                Section(stringResource(R.string.rp_section_last_turn))
                 val st = LastEnginePerf.stats
                 Text(
-                    if (st == null) "Aún no hay datos: envía un mensaje con un modelo GGUF."
+                    if (st == null) stringResource(R.string.rp_no_last_turn_data)
                     else
-                        "Carga del modelo: ${"%.1f".format(LastEnginePerf.loadSeconds)} s\n" +
-                            "Prompt: ${st.promptTokens} tokens, ${"%.1f".format(st.promptTokensPerSecond)} t/s\n" +
-                            "Generación: ${st.generatedTokens} tokens, " +
-                            "${"%.2f".format(st.generationTokensPerSecond)} t/s",
+                        stringResource(
+                            R.string.rp_last_turn_stats,
+                            "%.1f".format(LastEnginePerf.loadSeconds),
+                            st.promptTokens,
+                            "%.1f".format(st.promptTokensPerSecond),
+                            st.generatedTokens,
+                            "%.2f".format(st.generationTokensPerSecond),
+                        ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(
@@ -270,9 +273,9 @@ fun EnginePerfScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(onClick = { update(EnginePerfSettings()) }) { Text("Restablecer") }
+                    OutlinedButton(onClick = { update(EnginePerfSettings()) }) { Text(stringResource(R.string.rp_reset)) }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = onBack) { Text("Listo") }
+                    Button(onClick = onBack) { Text(stringResource(R.string.rp_done)) }
                 }
                 Spacer(Modifier.padding(bottom = 20.dp))
             }

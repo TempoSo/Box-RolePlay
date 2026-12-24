@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.common.cleanUpMediapipeTaskErrorMessage
 import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.characters.LiteRtPerf
@@ -95,6 +96,11 @@ private fun readLiteRtPerf(conversation: Conversation, modelName: String) {
 }
 
 object LlmChatModelHelper : LlmModelHelper {
+  private var appContext: Context? = null
+
+  private fun res(resId: Int, vararg args: Any): String =
+    checkNotNull(appContext).getString(resId, *args)
+
   // Indexed by model name.
   private val cleanUpListeners: MutableMap<String, CleanUpListener> = mutableMapOf()
 
@@ -172,6 +178,7 @@ object LlmChatModelHelper : LlmModelHelper {
     enableConversationConstrainedDecoding: Boolean,
     coroutineScope: CoroutineScope?,
   ) {
+    appContext = context.applicationContext
     // Prepare options.
     val maxTokens =
       model.getIntConfigValue(key = ConfigKeys.MAX_TOKENS, defaultValue = DEFAULT_MAX_TOKEN)
@@ -309,7 +316,7 @@ object LlmChatModelHelper : LlmModelHelper {
           } catch (ignored: Exception) {}
         }
       }
-      val engine: Engine = created ?: throw (firstError ?: IllegalStateException("No se pudo crear el motor"))
+      val engine: Engine = created ?: throw (firstError ?: IllegalStateException(res(R.string.common_engine_create_failed)))
 
       ExperimentalFlags.enableConversationConstrainedDecoding =
         enableConversationConstrainedDecoding
@@ -334,7 +341,7 @@ object LlmChatModelHelper : LlmModelHelper {
       model.instance = LlmModelInstance(engine = engine, conversation = conversation)
     } catch (e: Exception) {
       ExperimentalFlags.enableBenchmark = benchmarkBefore
-      onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: "Error desconocido"))
+      onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: res(R.string.unknown_error)))
       return
     }
     ExperimentalFlags.enableBenchmark = benchmarkBefore
@@ -603,7 +610,7 @@ object LlmChatModelHelper : LlmModelHelper {
     synchronized(gateFor(model.name)) {
       val instance = model.instance as? LlmModelInstance
       if (instance == null) {
-        onError("La instancia del modelo no está inicializada.")
+        onError(res(R.string.common_model_not_initialized))
         return
       }
 
@@ -620,9 +627,7 @@ object LlmChatModelHelper : LlmModelHelper {
         // ella: se avisa para que el chat limpie y recargue en vez de devolver un vacío silencioso.
         Log.w(TAG, "La conversación de '${model.name}' no está viva; no se envía")
         cancelledTurns.add(model.name)
-        onError(
-          "La conversación del modelo quedó inservible. Se reinicia; vuelve a enviar el mensaje."
-        )
+        onError(res(R.string.common_conversation_corrupt_restart))
         return
       }
 
@@ -667,7 +672,7 @@ object LlmChatModelHelper : LlmModelHelper {
           }
           throwable != null -> {
             Log.e(TAG, "onError", throwable)
-            onError("Error: ${throwable.message}")
+            onError(res(R.string.common_error_message, throwable.message ?: ""))
           }
           // I-6: tras cancelar, la conversación podía quedar inservible y el motor devolvía un
           // "done" vacío en ~500 ms. Eso no es una respuesta: se trata como error para que el
@@ -679,10 +684,7 @@ object LlmChatModelHelper : LlmModelHelper {
             )
             // La conversación que acaba de fallar no se reutiliza.
             cancelledTurns.add(model.name)
-            onError(
-              "El modelo devolvió una respuesta vacía. Se reinicia la conversación; " +
-                "vuelve a enviar el mensaje."
-            )
+            onError(res(R.string.common_empty_response_restart))
           }
           else -> resultListener("", true, null)
         }

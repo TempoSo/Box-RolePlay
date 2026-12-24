@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.common.LOCAL_URL_BASE
 import com.google.ai.edge.gallery.common.SkillTryOutChip
 import com.google.ai.edge.gallery.common.getJsonResponse
@@ -62,60 +63,60 @@ private const val TAG = "AGSkillManagerVM"
 
 private const val SKILL_ALLOWLIST_URL = ""
 
-val TRYOUT_CHIPS: List<SkillTryOutChip> =
+fun getTryoutChips(context: Context): List<SkillTryOutChip> =
   listOf(
     SkillTryOutChip(
       icon = Icons.Outlined.Map,
-      label = "Mapa interactivo",
+      label = context.getString(R.string.ct_tryout_map_label),
       prompt = "Muéstrame Googleplex en el mapa interactivo.",
       skillName = "interactive-map",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Password,
-      label = "Generador de contraseñas",
+      label = context.getString(R.string.ct_tryout_password_label),
       prompt = "Genera una contraseña segura de 20 caracteres con símbolos",
       skillName = "password-generator",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Tag,
-      label = "Calcular hash",
+      label = context.getString(R.string.ct_tryout_hash_label),
       prompt = "¿Cuál es el hash sha1 de \"gemma\"?",
       skillName = "calculate-hash",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Savings,
-      label = "Control de gastos",
+      label = context.getString(R.string.ct_tryout_budget_label),
       prompt = "Apunta 12 $ de café hoy y muéstrame mi panel de presupuesto",
       skillName = "budget-tracker",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Translate,
-      label = "Traductor",
+      label = context.getString(R.string.ct_tryout_translator_label),
       prompt = "Traduce 'Buenos días, ¿qué tal?' al japonés",
       skillName = "translator",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Email,
-      label = "Enviar correo",
+      label = context.getString(R.string.ct_tryout_email_label),
       prompt = "Envía un correo con 'Buenos días' a abc@example.com. Contenido: '¿Planes para esta noche?'",
       skillName = "send-email",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.SentimentVerySatisfied,
-      label = "Registrar mi ánimo",
+      label = context.getString(R.string.ct_tryout_mood_label),
       prompt =
         "Apunta el ánimo de ayer como 2 porque llovió bastante y el de hoy como 9 porque me lo pasé genial jugando al pickleball. Luego muéstrame mi panel de ánimo.",
       skillName = "mood-tracker",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.LocalLibrary,
-      label = "Consultar Wikipedia",
+      label = context.getString(R.string.ct_tryout_wikipedia_label),
       prompt = "Consulta Wikipedia sobre los Óscar 2026. Dime quién ganó a mejor película.",
       skillName = "query-wikipedia",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.QrCode,
-      label = "Generar código QR",
+      label = context.getString(R.string.ct_tryout_qr_label),
       prompt = "Generate QR code for https://deepmind.google/models/gemma/",
       skillName = "qr-code",
     ),

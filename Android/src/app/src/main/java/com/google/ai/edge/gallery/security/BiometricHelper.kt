@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.security
 
+import com.google.ai.edge.gallery.R
+
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricManager
@@ -100,7 +102,7 @@ class BiometricHelper(private val activity: FragmentActivity) {
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
                 SecurityAuditLog.log(activity, "BIOMETRIC_AUTH_FAILED")
-                onFailure(-1, "Autenticación fallida")
+                onFailure(-1, activity.getString(R.string.sys_auth_failed))
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -112,8 +114,8 @@ class BiometricHelper(private val activity: FragmentActivity) {
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
-            .setSubtitle("Autentícate para acceder a tus chats")
-            .setNegativeButtonText("Cancelar")
+            .setSubtitle(activity.getString(R.string.sys_auth_chats))
+            .setNegativeButtonText(activity.getString(R.string.sys_cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
 
@@ -149,7 +151,7 @@ class BiometricHelper(private val activity: FragmentActivity) {
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
                 SecurityAuditLog.log(activity, "BIOMETRIC_AUTH_FAILED")
-                onFailure(-1, "Autenticación fallida")
+                onFailure(-1, activity.getString(R.string.sys_auth_failed))
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -161,8 +163,8 @@ class BiometricHelper(private val activity: FragmentActivity) {
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
-            .setSubtitle("Autentícate para acceder a tus chats")
-            .setNegativeButtonText("Cancelar")
+            .setSubtitle(activity.getString(R.string.sys_auth_chats))
+            .setNegativeButtonText(activity.getString(R.string.sys_cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
 

@@ -29,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.MemoryPromptBuilder
 import com.google.ai.edge.gallery.data.characters.RoleplaySettingsStore
 import com.google.ai.edge.gallery.data.local.entities.CharacterMemory
@@ -59,15 +61,15 @@ fun MemoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Memoria de ${character.name}") },
+        title = { Text(stringResource(R.string.rp_memory_of, character.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Al abrir un chat nuevo, los recuerdos más recientes se añaden a la indicación para que el personaje recuerde charlas anteriores.",
+                    stringResource(R.string.rp_memory_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Usar memoria con este personaje", Modifier.weight(1f))
+                    Text(stringResource(R.string.rp_memory_enable), Modifier.weight(1f))
                     Switch(checked = enabled, onCheckedChange = {
                         enabled = it
                         store.setMemoryEnabled(character.id, it)
@@ -79,16 +81,16 @@ fun MemoryDialog(
                         maxText = t
                         t.toIntOrNull()?.let { store.setMemoryMaxInjections(it) }
                     },
-                    label = { Text("Máx. de recuerdos por chat (0-20)") },
+                    label = { Text(stringResource(R.string.rp_memory_max_injections)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(onClick = { editText = ""; editing = CharacterMemory(characterId = character.id, content = "") }) {
-                    Text("+ Añadir recuerdo")
+                    Text(stringResource(R.string.rp_add_memory))
                 }
                 if (memories.isEmpty()) {
-                    Text("Todavía no hay recuerdos.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.rp_no_memories), style = MaterialTheme.typography.bodySmall)
                 }
                 memories.forEach { m ->
                     MemoryCard(
@@ -98,17 +100,17 @@ fun MemoryDialog(
                     )
                 }
                 if (memories.isNotEmpty()) {
-                    TextButton(onClick = { confirmClear = true }) { Text("Borrar todos los recuerdos") }
+                    TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.rp_clear_all_memories)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rp_done)) } },
     )
 
     editing?.let { target ->
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(if (target.content.isEmpty()) "Nuevo recuerdo" else "Editar recuerdo") },
+            title = { Text(if (target.content.isEmpty()) stringResource(R.string.rp_new_memory) else stringResource(R.string.rp_edit_memory)) },
             text = {
                 OutlinedTextField(
                     value = editText,
@@ -122,21 +124,21 @@ fun MemoryDialog(
                 TextButton(onClick = {
                     viewModel.saveMemory(target.copy(content = editText))
                     editing = null
-                }) { Text("Guardar") }
+                }) { Text(stringResource(R.string.rp_save)) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.rp_cancel)) } },
         )
     }
 
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("¿Borrar todos los recuerdos?") },
-            text = { Text("Se borran los recuerdos de ${character.name}. No se puede deshacer.") },
+            title = { Text(stringResource(R.string.rp_confirm_clear_memories_title)) },
+            text = { Text(stringResource(R.string.rp_confirm_clear_memories_body, character.name)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clearMemories(character.id); confirmClear = false }) { Text("Borrar") }
+                TextButton(onClick = { viewModel.clearMemories(character.id); confirmClear = false }) { Text(stringResource(R.string.rp_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.rp_cancel)) } },
         )
     }
 }

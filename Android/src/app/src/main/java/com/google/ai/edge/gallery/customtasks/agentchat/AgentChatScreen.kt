@@ -142,7 +142,7 @@ fun AgentChatScreen(
     navigateUp = navigateUp,
     autoResumeConversation = false,
     onFirstToken = { model ->
-      updateProgressPanel(viewModel = viewModel, model = model, agentTools = agentTools)
+      updateProgressPanel(viewModel = viewModel, model = model, agentTools = agentTools, context = context)
     },
     onGenerateResponseDone = { model ->
       // Show any image produced by tools.
@@ -186,7 +186,7 @@ fun AgentChatScreen(
         agentTools.resultWebviewToShow = null
       }
 
-      updateProgressPanel(viewModel = viewModel, model = model, agentTools = agentTools)
+      updateProgressPanel(viewModel = viewModel, model = model, agentTools = agentTools, context = context)
     },
     onResetSessionClickedOverride = { task, model ->
       resetSessionWithCurrentSkills(
@@ -403,7 +403,7 @@ fun AgentChatScreen(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        for (promptChip in TRYOUT_CHIPS) {
+        for (promptChip in getTryoutChips(context)) {
           FilledTonalButton(
             enabled =
               modelInitializationStatus?.status == ModelInitializationStatusType.INITIALIZED &&
@@ -487,7 +487,9 @@ fun AgentChatScreen(
   if (showAlertForDisabledSkill) {
     AlertDialog(
       onDismissRequest = { showAlertForDisabledSkill = false },
-      title = { Text("La habilidad \"$disabledSkillName\" está desactivada actualmente") },
+      title = {
+        Text(stringResource(R.string.ct_disabled_skill_title, disabledSkillName))
+      },
       text = { Text(stringResource(R.string.enable_skill_dialog_content)) },
       confirmButton = {
         Button(onClick = { showAlertForDisabledSkill = false }) {
@@ -498,7 +500,12 @@ fun AgentChatScreen(
   }
 }
 
-private fun updateProgressPanel(viewModel: LlmChatViewModel, model: Model, agentTools: AgentTools) {
+private fun updateProgressPanel(
+  viewModel: LlmChatViewModel,
+  model: Model,
+  agentTools: AgentTools,
+  context: Context,
+) {
   // Update status.
   val lastProgressPanelMessage =
     viewModel.getLastMessageWithType(
@@ -509,24 +516,21 @@ private fun updateProgressPanel(viewModel: LlmChatViewModel, model: Model, agent
     lastProgressPanelMessage != null &&
       lastProgressPanelMessage is ChatMessageCollapsableProgressPanel
   ) {
-    if (lastProgressPanelMessage.title.startsWith("Cargando")) {
+    val loadingPrefix = context.getString(R.string.ct_skill_loading_prefix)
+    val loadedPrefix = context.getString(R.string.ct_skill_loaded_prefix)
+    val executingPrefix = context.getString(R.string.ct_skill_executing_prefix)
+    val executedPrefix = context.getString(R.string.ct_skill_executed_prefix)
+    if (lastProgressPanelMessage.title.startsWith(loadingPrefix)) {
       agentTools.sendAgentAction(
         SkillProgressAgentAction(
-          label = lastProgressPanelMessage.title.replace("Cargando", "Cargada"),
+          label = lastProgressPanelMessage.title.replace(loadingPrefix, loadedPrefix),
           inProgress = false,
         )
       )
-    } else if (lastProgressPanelMessage.title.startsWith("Ejecutando")) {
+    } else if (lastProgressPanelMessage.title.startsWith(executingPrefix)) {
       agentTools.sendAgentAction(
         SkillProgressAgentAction(
-          label = lastProgressPanelMessage.title.replace("Ejecutando", "Ejecutado"),
-          inProgress = false,
-        )
-      )
-    } else if (lastProgressPanelMessage.title.startsWith("Executing")) {
-      agentTools.sendAgentAction(
-        SkillProgressAgentAction(
-          label = lastProgressPanelMessage.title.replace("Executing", "Executed"),
+          label = lastProgressPanelMessage.title.replace(executingPrefix, executedPrefix),
           inProgress = false,
         )
       )

@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.io.File
 
 /**
@@ -74,6 +76,14 @@ object SupertonicVoices {
 
   val languages: List<Pair<String, String>> =
     listOf("es" to "Español", "en" to "Inglés", "fr" to "Francés", "pt" to "Portugués", "ko" to "Coreano")
+
+  /** Nombre visible de un idioma de Supertonic en el idioma de la interfaz. */
+  fun languageName(context: Context, code: String): String =
+    ttsLanguageName(context, code, languages.firstOrNull { it.first == code }?.second ?: code)
+
+  /** Pares (código, nombre visible) con los nombres resueltos con los recursos de la app. */
+  fun localizedLanguages(context: Context): List<Pair<String, String>> =
+    languages.map { (code, fallback) -> code to ttsLanguageName(context, code, fallback) }
 
   fun sample(lang: String): String =
     when (lang) {

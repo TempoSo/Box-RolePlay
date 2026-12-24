@@ -1,6 +1,53 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import java.io.File
+
+/** Recurso del nombre visible de un idioma (sin región) según su código. */
+@StringRes
+fun ttsLanguageNameRes(code: String?): Int {
+  val lang = code?.trim()?.lowercase()?.replace('_', '-')?.substringBefore('-').orEmpty()
+  return when (lang) {
+    "es" -> R.string.ttsx_lang_es
+    "en" -> R.string.ttsx_lang_en
+    "fr" -> R.string.ttsx_lang_fr
+    "pt" -> R.string.ttsx_lang_pt
+    "de" -> R.string.ttsx_lang_de
+    "it" -> R.string.ttsx_lang_it
+    "nl" -> R.string.ttsx_lang_nl
+    "ja" -> R.string.ttsx_lang_ja
+    "zh" -> R.string.ttsx_lang_zh
+    "ko" -> R.string.ttsx_lang_ko
+    "hi" -> R.string.ttsx_lang_hi
+    "ru" -> R.string.ttsx_lang_ru
+    else -> 0
+  }
+}
+
+/** Nombre visible de un idioma; si no hay recurso, devuelve [fallback] o el propio código. */
+fun ttsLanguageName(context: Context, code: String?, fallback: String = ""): String {
+  val res = ttsLanguageNameRes(code)
+  return if (res != 0) context.getString(res) else fallback.ifEmpty { code.orEmpty() }
+}
+
+/** Recurso del nombre visible de un idioma en el catálogo de Kokoro (distingue variantes regionales). */
+@StringRes
+fun ttsKokoroLanguageRes(code: String?): Int {
+  val lang = code?.trim()?.lowercase()?.replace('_', '-').orEmpty()
+  return when (lang) {
+    "en-us" -> R.string.ttsx_lang_en_us
+    "en-gb" -> R.string.ttsx_lang_en_gb
+    "pt-br" -> R.string.ttsx_lang_pt_br
+    else -> ttsLanguageNameRes(lang)
+  }
+}
+
+fun ttsKokoroLanguageName(context: Context, code: String?, fallback: String = ""): String {
+  val res = ttsKokoroLanguageRes(code)
+  return if (res != 0) context.getString(res) else fallback.ifEmpty { code.orEmpty() }
+}
 
 /**
  * Archivos de un modelo Kokoro para sherpa-onnx: model.onnx, voices.bin (todas las voces), tokens.txt y la
@@ -63,6 +110,17 @@ data class KokoroModelFiles(
 data class KokoroVoice(val sid: Int, val id: String, val langCode: String, val language: String, val female: Boolean) {
   val displayName: String get() = id.substringAfter('_').replaceFirstChar { it.uppercase() }
   val subtitle: String get() = "$language · ${if (female) "mujer" else "hombre"}"
+
+  /** Nombre visible del idioma en el idioma de la interfaz. */
+  fun languageName(context: Context): String = ttsKokoroLanguageName(context, langCode, language)
+
+  /** Subtítulo visible con el idioma y el género traducidos. */
+  fun localizedSubtitle(context: Context): String =
+    context.getString(
+      R.string.ttsx_voice_subtitle,
+      languageName(context),
+      context.getString(if (female) R.string.ttsx_gender_female else R.string.ttsx_gender_male),
+    )
 }
 
 /**

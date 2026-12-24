@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.DEFAULT_MAX_TOKEN
 import com.google.ai.edge.gallery.data.characters.ContextWindowPlanner
@@ -46,6 +47,7 @@ import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ToolProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -59,10 +61,11 @@ private const val TAG = "AGLlmChatViewModel"
 // BUG-016: el primer mensaje se encola hasta que el motor esté listo, con un límite para no
 // dejar la interfaz esperando indefinidamente si la carga falló.
 private const val ESPERA_MODELO_MS = 180_000L
-private const val ERROR_CARGA_MODELO = "El modelo sigue cargando"
 
 @OptIn(ExperimentalApi::class)
-open class LlmChatViewModelBase() : ChatViewModel() {
+open class LlmChatViewModelBase(protected val context: Context) : ChatViewModel() {
+  private val ERROR_CARGA_MODELO: String
+    get() = context.getString(R.string.common_model_still_loading)
 
   // Nexo: Chat persistence — will be injected by Hilt in concrete subclasses
   override lateinit var chatRepository: ChatRepository
@@ -181,7 +184,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
     val truncated =
       com.google.ai.edge.gallery.data.characters.Continuation.cutForContinuation(last.content)
     if (truncated == null) {
-      onError("La respuesta es demasiado corta para continuar")
+      onError(context.getString(R.string.common_response_too_short_to_continue))
       return
     }
     replaceMessage(
@@ -325,7 +328,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         conversationMutex.withLock { repo.deleteMessagesFrom(convId, position) }
       } catch (e: Exception) {
         Log.e(TAG, "Failed to delete messages", e)
-        onError("No se pudo borrar el mensaje: ${e.message ?: e.javaClass.simpleName}")
+        onError(context.getString(R.string.common_delete_message_failed, e.message ?: e.javaClass.simpleName))
       }
     }
   }
@@ -446,16 +449,26 @@ open class LlmChatViewModelBase() : ChatViewModel() {
   ): String {
     val st = if (isGguf) com.google.ai.edge.gallery.data.characters.LastEnginePerf.stats else null
     return if (st != null && st.generatedTokens > 0) {
-      "⚡ gen %.1f t/s · indicación %.0f t/s (%d tok) · %d tok · %.1f s"
-        .format(st.generationTokensPerSecond, st.promptTokensPerSecond, st.promptTokens, st.generatedTokens, totalMs / 1000f)
+      context.getString(
+        R.string.common_perf_gguf,
+        st.generationTokensPerSecond,
+        st.promptTokensPerSecond,
+        st.promptTokens,
+        st.generatedTokens,
+        totalMs / 1000f,
+      )
     } else if (!isGguf && com.google.ai.edge.gallery.data.characters.LiteRtPerf.kvTokens > 0) {
       // Métrica del propio motor LiteRT: no comparable con GGUF (BUG-019), pero dice si el
       // historial se releyó (prefilling alto) o si se reutilizó la caché KV de la conversación.
       val perf = com.google.ai.edge.gallery.data.characters.LiteRtPerf
-      "⚡ LiteRT · precarga ${perf.prefillTokens} tok · KV ${perf.kvTokens} tok · 1er token %.2f s"
-        .format(perf.timeToFirstTokenSeconds)
+      context.getString(
+        R.string.common_perf_litert,
+        perf.prefillTokens,
+        perf.kvTokens,
+        perf.timeToFirstTokenSeconds,
+      )
     } else if (chunks > 0 && genMs > 0) {
-      "⚡ ~%.1f frag/s · 1er token %.1f s · %.1f s".format(chunks * 1000f / genMs, ttftMs / 1000f, totalMs / 1000f)
+      context.getString(R.string.common_perf_frag, chunks * 1000f / genMs, ttftMs / 1000f, totalMs / 1000f)
     } else ""
   }
 
@@ -999,7 +1012,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
       val start = System.currentTimeMillis()
       var perfFirstAt = 0L
       var perfChunks = 0
-      _perfLine.value = "⏳ procesando…"
+      _perfLine.value = context.getString(R.string.common_status_processing)
       // Voz en vivo (opcional): habla frase a frase mientras el modelo sigue escribiendo.
       val liveText = StringBuilder()
       var liveTried = false
@@ -1349,7 +1362,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         // BUG-016 (vía A): no inferir mientras el modelo recién seleccionado se está cargando.
         // `model.instance` puede apuntar todavía al motor anterior durante el cambio, así que se
         // pregunta al runtime (isModelReady) en vez de mirar solo esa referencia.
-        _perfLine.value = "⏳ cargando modelo…"
+        _perfLine.value = context.getString(R.string.common_status_loading_model)
         val esperaInicio = System.currentTimeMillis()
         var pedidosDeCarga = 0
         var ultimoAviso = 0L
@@ -1357,7 +1370,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           val transcurrido = System.currentTimeMillis() - esperaInicio
           if (transcurrido > ESPERA_MODELO_MS) {
             Log.e(TAG, "Timeout esperando a que cargue ${model.name}")
-            errorListener("$ERROR_CARGA_MODELO (${model.name}). Vuelve a enviar el mensaje en unos segundos.")
+            errorListener(context.getString(R.string.common_model_still_loading_detail, ERROR_CARGA_MODELO, model.name))
             return@launch
           }
           // BUG-016: a los 15 s, y como máximo 3 veces, pedir que se (re)inicie el modelo. Si ya
@@ -1379,7 +1392,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
         }
         // I-6: terminada la espera, la línea de estado vuelve a "procesando…"; antes se quedaba en
         // "⏳ cargando modelo…" durante toda la generación (no se actualiza hasta el `done`).
-        _perfLine.value = "⏳ procesando…"
+        _perfLine.value = context.getString(R.string.common_status_processing)
         delay(500)
         // Un turno con mensaje nuevo suma usuario + asistente; sin él (escenas, continuation)
         // sólo suma la burbuja del asistente. Saberlo evita reseteos falsos por desincronización.
@@ -1580,7 +1593,7 @@ open class LlmChatViewModelBase() : ChatViewModel() {
           // Add a warning message for re-initializing the session.
           addMessage(
             model = model,
-            message = ChatMessageWarning(content = "Sesión reiniciada"),
+            message = ChatMessageWarning(content = context.getString(R.string.common_session_restarted)),
           )
         },
       )
@@ -1589,9 +1602,10 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 }
 
 @HiltViewModel class LlmChatViewModel @Inject constructor(
+  @ApplicationContext context: Context,
   repo: ChatRepository,
   memoryRepo: com.google.ai.edge.gallery.data.characters.MemoryRepository,
-) : LlmChatViewModelBase() {
+) : LlmChatViewModelBase(context) {
   init {
     chatRepository = repo
     memoryRepository = memoryRepo
@@ -1599,13 +1613,15 @@ open class LlmChatViewModelBase() : ChatViewModel() {
 }
 
 @HiltViewModel class LlmAskImageViewModel @Inject constructor(
+  @ApplicationContext context: Context,
   repo: ChatRepository
-) : LlmChatViewModelBase() {
+) : LlmChatViewModelBase(context) {
   init { chatRepository = repo }
 }
 
 @HiltViewModel class LlmAskAudioViewModel @Inject constructor(
+  @ApplicationContext context: Context,
   repo: ChatRepository
-) : LlmChatViewModelBase() {
+) : LlmChatViewModelBase(context) {
   init { chatRepository = repo }
 }

@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.data.characters
 
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
+
 /**
  * Idioma de una escena de roleplay. `auto` sigue al jugador (y, si no hay mensajes, al prompt de la
  * escena); un código fijo (`es`, `en`…) fuerza ese idioma en la narración y el diálogo aunque las
@@ -23,15 +26,16 @@ object SceneLanguage {
             else -> code
         }
 
-    /** Nombre para la interfaz. */
-    fun label(code: String): String =
+    /** Recurso del nombre visible en la interfaz (null = código sin traducción). */
+    @StringRes
+    fun labelRes(code: String): Int? =
         when (code.lowercase()) {
-            AUTO -> "Automático"
-            "es" -> "Español"
-            "en" -> "English"
-            "pt" -> "Português"
-            "fr" -> "Français"
-            else -> code
+            AUTO -> R.string.data_scene_language_auto
+            "es" -> R.string.data_scene_language_es
+            "en" -> R.string.data_scene_language_en
+            "pt" -> R.string.data_scene_language_pt
+            "fr" -> R.string.data_scene_language_fr
+            else -> null
         }
 
     /** Devuelve "es", "en" o null si no hay pistas suficientes. */

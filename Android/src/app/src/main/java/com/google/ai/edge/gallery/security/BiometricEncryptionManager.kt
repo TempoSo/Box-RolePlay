@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.security
 
+import com.google.ai.edge.gallery.R
+
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
@@ -112,12 +114,12 @@ object BiometricEncryptionManager {
         val cipher = try {
             getEncryptCipher()
         } catch (e: Exception) {
-            onError(-1, "No se pudo preparar el cifrado: ${e.message}")
+            onError(-1, activity.getString(R.string.sys_encrypt_prepare_failed, e.message))
             return
         }
         showPrompt(
             activity = activity,
-            subtitle = "Autentícate para activar el cifrado de la base de datos",
+            subtitle = activity.getString(R.string.sys_auth_encrypt),
             cryptoObject = BiometricPrompt.CryptoObject(cipher),
             onSuccess = { result -> result.cryptoObject?.cipher?.let(onSuccess) },
             onFailure = onFailure,
@@ -135,12 +137,12 @@ object BiometricEncryptionManager {
         val cipher = try {
             getDecryptCipher(context)
         } catch (e: Exception) {
-            onError(-1, "No se pudo preparar el descifrado: ${e.message}")
+            onError(-1, context.getString(R.string.sys_decrypt_prepare_failed, e.message))
             return
         }
         showPrompt(
             activity = activity,
-            subtitle = "Autentícate para descifrar tus chats",
+            subtitle = context.getString(R.string.sys_auth_decrypt),
             cryptoObject = BiometricPrompt.CryptoObject(cipher),
             onSuccess = { result -> result.cryptoObject?.cipher?.let(onSuccess) },
             onFailure = onFailure,
@@ -162,7 +164,7 @@ object BiometricEncryptionManager {
                 onSuccess(result)
             }
             override fun onAuthenticationFailed() {
-                onFailure(-1, "Autenticación fallida")
+                onFailure(-1, activity.getString(R.string.sys_auth_failed))
             }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 onError(errorCode, errString)
@@ -171,7 +173,7 @@ object BiometricEncryptionManager {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Nexo")
             .setSubtitle(subtitle)
-            .setNegativeButtonText("Cancelar")
+            .setNegativeButtonText(activity.getString(R.string.sys_cancel))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
         BiometricPrompt(activity, executor, callback).authenticate(promptInfo, cryptoObject)

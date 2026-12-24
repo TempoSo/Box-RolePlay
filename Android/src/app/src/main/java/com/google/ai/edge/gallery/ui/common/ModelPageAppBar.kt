@@ -230,7 +230,7 @@ fun ModelPageAppBar(
       modelConfigs.removeIf { it.key == ConfigKeys.ENABLE_THINKING }
     }
     ConfigDialog(
-      title = "Configurations",
+      title = stringResource(R.string.data_config_dialog_title),
       configs = modelConfigs,
       initialValues = model.configValues,
       onDismissed = { showConfigDialog = false },

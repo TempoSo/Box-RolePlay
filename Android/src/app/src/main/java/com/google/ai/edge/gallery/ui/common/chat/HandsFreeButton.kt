@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -33,6 +34,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.AsrDictationViewModel
 import com.google.ai.edge.gallery.asr.SherpaOfflineDictationViewModel
 import com.google.ai.edge.gallery.asr.SttEngine
@@ -303,7 +305,7 @@ fun HandsFreeButton(
       // en bucle (el sistema es para el botón de conversación).
       android.widget.Toast.makeText(
         context,
-        "Dictado local no disponible: descarga un modelo en «Voz a texto».",
+        context.getString(R.string.common_local_dictation_unavailable),
         android.widget.Toast.LENGTH_LONG,
       ).show()
       activo = false
@@ -426,9 +428,9 @@ fun HandsFreeButton(
     Icon(
       imageVector = if (activo) Icons.Rounded.MicOff else Icons.Rounded.Mic,
       contentDescription =
-        if (activo) "Detener dictado"
-        else if (autoSend) "Conversación manos libres"
-        else "Dictar en el mensaje",
+        if (activo) stringResource(R.string.common_cd_stop_dictation)
+        else if (autoSend) stringResource(R.string.common_cd_hands_free_conversation)
+        else stringResource(R.string.common_cd_dictate_in_message),
       modifier = Modifier.size(iconSize),
     )
   }

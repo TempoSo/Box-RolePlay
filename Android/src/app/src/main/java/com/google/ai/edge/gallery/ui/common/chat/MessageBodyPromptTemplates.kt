@@ -43,9 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.PromptTemplate
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.common.getTaskIconColor
@@ -67,7 +69,7 @@ fun MessageBodyPromptTemplates(
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-      "Prueba con un ejemplo",
+      stringResource(R.string.common_try_example),
       style =
         MaterialTheme.typography.titleLarge.copy(
           fontWeight = FontWeight.Bold,
@@ -78,7 +80,7 @@ fun MessageBodyPromptTemplates(
     )
     if (message.showMakeYourOwn) {
       Text(
-        "O crea el tuyo",
+        stringResource(R.string.common_or_create_your_own),
         style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.fillMaxWidth().offset(y = (-4).dp),
         textAlign = TextAlign.Center,

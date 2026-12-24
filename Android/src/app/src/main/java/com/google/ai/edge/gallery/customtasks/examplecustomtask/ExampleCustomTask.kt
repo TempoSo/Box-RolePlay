@@ -20,12 +20,14 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.runtime.Composable
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.customtasks.common.CustomTask
 import com.google.ai.edge.gallery.customtasks.common.CustomTaskData
 import com.google.ai.edge.gallery.data.CategoryInfo
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.min
@@ -57,18 +59,16 @@ import kotlinx.coroutines.launch
  *   model's content. It uses a `ViewModel` to manage UI state, such as text color, and reacts to
  *   changes in model configurations, like font size.
  */
-class ExampleCustomTask @Inject constructor() : CustomTask {
+class ExampleCustomTask
+@Inject
+constructor(@ApplicationContext private val context: Context) : CustomTask {
   override val task: Task =
     Task(
       id = "example_custom_task",
-      label = "Visor de modelos",
-      category = CategoryInfo(id = "example", label = "Ejemplo"),
+      label = context.getString(R.string.ct_example_task_label),
+      category = CategoryInfo(id = "example", label = context.getString(R.string.ct_example_category_label)),
       icon = Icons.Outlined.TextFields,
-      description =
-        "Esta tarea de ejemplo demuestra una tarea personalizada que lee y muestra el contenido de un " +
-          "archivo de modelo (con texto de demostración). Los \"modelos\" de abajo están " +
-          "configurados de distintas formas según cómo se proporcione el archivo " +
-          "(copiado a mano al teléfono o descargado de internet).",
+      description = context.getString(R.string.ct_example_task_description),
       docUrl =
         "https://github.com/google-ai-edge/gallery/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/common/CustomTask.kt",
       sourceCodeUrl =
@@ -76,17 +76,15 @@ class ExampleCustomTask @Inject constructor() : CustomTask {
       models =
         mutableListOf(
           Model(
-            name = "Modelo local",
-            info =
-              "Lee el archivo de modelo `model.txt` copiado manualmente a `{ext_files_dir}/example_task/`.",
+            name = context.getString(R.string.ct_example_model_local_name),
+            info = context.getString(R.string.ct_example_model_local_info),
             localFileRelativeDirPathOverride = "example_task/",
             bestForTaskIds = listOf("example_custom_task"),
             configs = EXAMPLE_CUSTOM_TASK_CONFIGS,
           ),
           Model(
-            name = "Modelo remoto",
-            info =
-              "Descarga el archivo de modelo (un README.md de demostración) desde internet.",
+            name = context.getString(R.string.ct_example_model_remote_name),
+            info = context.getString(R.string.ct_example_model_remote_info),
             url =
               "https://raw.githubusercontent.com/google-ai-edge/gallery/refs/heads/main/README.md",
             sizeInBytes = 3798L,

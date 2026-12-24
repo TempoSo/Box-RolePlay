@@ -17,9 +17,11 @@ package com.google.ai.edge.gallery.ui.benchmark
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.BuildConfig
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.DataStoreRepository
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.proto.BenchmarkResult
@@ -45,11 +47,11 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "AGBenchmarkVM"
 
-enum class Aggregation(val label: String) {
-  AVG(label = "Promedio"),
-  MEDIAN(label = "Mediana"),
-  MIN(label = "Mín."),
-  MAX(label = "Máx."),
+enum class Aggregation(@StringRes val labelRes: Int) {
+  AVG(labelRes = R.string.misc2_benchmark_avg),
+  MEDIAN(labelRes = R.string.misc2_benchmark_median),
+  MIN(labelRes = R.string.misc2_benchmark_min),
+  MAX(labelRes = R.string.misc2_benchmark_max),
   // P25(label = "p25"),
   // P75(label = "p75"),
 }

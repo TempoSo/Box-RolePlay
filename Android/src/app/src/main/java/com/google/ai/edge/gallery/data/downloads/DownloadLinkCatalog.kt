@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.data.downloads
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfFit
 
@@ -17,7 +19,17 @@ import com.google.ai.edge.gallery.data.characters.HfFit
  * (ver [DownloadLinkStore]).
  */
 object DownloadLinkCatalog {
-  const val VERSION = 4
+  const val VERSION = 5
+
+  @Volatile private var appContext: Context? = null
+
+  /** Guarda el contexto de la app para resolver los textos visibles del catálogo. */
+  fun attach(context: Context) {
+    appContext = context.applicationContext
+  }
+
+  internal fun resolveString(resId: Int, vararg args: Any): String? =
+    appContext?.getString(resId, *args)
 
   private const val GEMMA3_COMMIT = "42d538a932e8d5b12e6b3b455f5572560bd60b2c"
   private const val QWEN_COMMIT = "19edb84c69a0212f29a6ef17ba0d6f278b6a1614"
@@ -188,10 +200,11 @@ object DownloadLinkCatalog {
     size: Long,
     groupId: String,
     category: LinkCategory,
+    strings: (Int) -> String,
   ) =
     DownloadLink(
       id = "catalog-$groupId-mmproj",
-      label = "Visión (mmproj F16)",
+      label = strings(R.string.ct_catalog_mmproj_label),
       url = "https://huggingface.co/$repo/resolve/main/mmproj-F16.gguf?download=true",
       fileName = fileName,
       sizeBytes = size,
@@ -200,64 +213,64 @@ object DownloadLinkCatalog {
       pinned = true,
       groupId = groupId,
       category = category,
-      note = "Archivo necesario para enviar imágenes al modelo. Descárgalo junto al modelo.",
+      note = strings(R.string.ct_catalog_mmproj_note),
     )
 
-  val base: List<DownloadLink> =
+  private fun buildBase(strings: (Int) -> String): List<DownloadLink> =
     listOf(
       // --- Recomendados -------------------------------------------------------
       litert(
         id = "catalog-gemma4-e4b-litert",
-        label = "Gemma 4 E4B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_gemma4_e4b_litert_label),
         repo = "litert-community/gemma-4-E4B-it-litert-lm",
         commit = E4B_LITERT_COMMIT,
         fileName = "gemma-4-E4B-it.litertlm",
         sizeBytes = 3_659_530_240L,
         vision = true,
         category = LinkCategory.RECOMMENDED,
-        note = "El oficial de Google. Chat, visión y audio en un solo archivo: el mejor equilibrio en un móvil de 12 GB.",
+        note = strings(R.string.ct_catalog_gemma4_e4b_litert_note),
       ),
       litert(
         id = "catalog-gemma4-e2b-litert",
-        label = "Gemma 4 E2B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_gemma4_e2b_litert_label),
         repo = "litert-community/gemma-4-E2B-it-litert-lm",
         commit = E2B_LITERT_COMMIT,
         fileName = "gemma-4-E2B-it.litertlm",
         sizeBytes = 2_588_147_712L,
         vision = true,
         category = LinkCategory.RECOMMENDED,
-        note = "La versión ligera del E4B, también con visión y audio. La opción segura con 8 GB.",
+        note = strings(R.string.ct_catalog_gemma4_e2b_litert_note),
       ),
       E4B.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-gemma4-e4b",
-        label = "Gemma 4 E4B · GGUF",
+        label = strings(R.string.ct_catalog_gemma4_e4b_gguf_label),
         groupId = "gemma4-e4b",
         vision = true,
         allVariants = E4B,
         category = LinkCategory.RECOMMENDED,
-        note = "Unsloth. Con visión al añadir el proyector F16. Elige la cuantización que quepa en tu RAM.",
+        note = strings(R.string.ct_catalog_gemma4_e4b_gguf_note),
       ),
-      mmproj(UNSLOTH_E4B, "mmproj-gemma-4-E4B-it-F16.gguf", 990_372_672L, "gemma4-e4b", LinkCategory.RECOMMENDED),
+      mmproj(UNSLOTH_E4B, "mmproj-gemma-4-E4B-it-F16.gguf", 990_372_672L, "gemma4-e4b", LinkCategory.RECOMMENDED, strings),
       E2B.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-gemma4-e2b",
-        label = "Gemma 4 E2B · GGUF",
+        label = strings(R.string.ct_catalog_gemma4_e2b_gguf_label),
         groupId = "gemma4-e2b",
         vision = true,
         allVariants = E2B,
         category = LinkCategory.RECOMMENDED,
-        note = "Unsloth. Visión con proyector; cabe mejor que el E4B en móviles de 8 GB.",
+        note = strings(R.string.ct_catalog_gemma4_e2b_gguf_note),
       ),
-      mmproj(UNSLOTH_E2B, "mmproj-gemma-4-E2B-it-F16.gguf", 985_654_080L, "gemma4-e2b", LinkCategory.RECOMMENDED),
+      mmproj(UNSLOTH_E2B, "mmproj-gemma-4-E2B-it-F16.gguf", 985_654_080L, "gemma4-e2b", LinkCategory.RECOMMENDED, strings),
 
       // --- Asistentes ---------------------------------------------------------
       QWEN3_VL.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-qwen3-vl-4b",
-        label = "Qwen3 VL 4B · GGUF",
+        label = strings(R.string.ct_catalog_qwen3_vl_label),
         groupId = "qwen3-vl-4b",
         vision = true,
         allVariants = QWEN3_VL,
         category = LinkCategory.ASSISTANT,
-        note = "Multimodal de Alibaba. Alternativa a Gemma cuando quieras otra voz.",
+        note = strings(R.string.ct_catalog_qwen3_vl_note),
       ),
       mmproj(
         UNSLOTH_QWEN3_VL,
@@ -265,104 +278,115 @@ object DownloadLinkCatalog {
         836_180_640L,
         "qwen3-vl-4b",
         LinkCategory.ASSISTANT,
+        strings,
       ),
       litert(
         id = "catalog-gemma3-1b",
-        label = "Gemma 3 1B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_gemma3_1b_label),
         repo = "litert-community/Gemma3-1B-IT",
         commit = GEMMA3_COMMIT,
         fileName = "gemma3-1b-it-int4.litertlm",
         sizeBytes = 584_417_280L,
         vision = false,
         category = LinkCategory.ASSISTANT,
-        note = "El más pequeño: arranca en casi cualquier móvil y responde rápido.",
+        note = strings(R.string.ct_catalog_gemma3_1b_note),
       ),
       litert(
         id = "catalog-qwen-1p5b",
-        label = "Qwen2.5 1.5B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_qwen_1p5b_label),
         repo = "litert-community/Qwen2.5-1.5B-Instruct",
         commit = QWEN_COMMIT,
         fileName = "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm",
         sizeBytes = 1_597_931_520L,
         vision = false,
         category = LinkCategory.ASSISTANT,
-        note = "Compacto y rápido para charlas cortas.",
+        note = strings(R.string.ct_catalog_qwen_1p5b_note),
       ),
       litert(
         id = "catalog-deepseek-r1-1p5b",
-        label = "DeepSeek R1 1.5B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_deepseek_r1_label),
         repo = "litert-community/DeepSeek-R1-Distill-Qwen-1.5B",
         commit = DEEPSEEK_COMMIT,
         fileName = "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm",
         sizeBytes = 1_833_451_520L,
         vision = false,
         category = LinkCategory.ASSISTANT,
-        note = "Razonamiento paso a paso. Más lento y verboso que Gemma.",
+        note = strings(R.string.ct_catalog_deepseek_r1_note),
       ),
       LLAMA.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-llama3p2-3b",
-        label = "Llama 3.2 3B · GGUF",
+        label = strings(R.string.ct_catalog_llama_label),
         groupId = "llama3p2-3b",
         vision = false,
         allVariants = LLAMA,
         category = LinkCategory.ASSISTANT,
-        note = "Texto rápido y compacto, sin visión.",
+        note = strings(R.string.ct_catalog_llama_note),
       ),
 
       // --- Roleplay -----------------------------------------------------------
       litert(
         id = "catalog-abliterado-e4b-litert",
-        label = "Abliterado · Gemma 4 E4B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_abliterado_e4b_litert_label),
         repo = ABLITERADO_E4B,
         commit = ABLITERADO_E4B_COMMIT,
         fileName = "gemma-4-E4B-it-abliterated.litertlm",
         sizeBytes = 3_659_530_240L,
         vision = true,
         category = LinkCategory.ROLEPLAY,
-        note = "Conversión comunitaria del E4B oficial con los rechazos quitados; visión y audio intactos. La forma más rápida de tener E4B sin filtros en 12 GB.",
+        note = strings(R.string.ct_catalog_abliterado_e4b_litert_note),
       ),
       litert(
         id = "catalog-abliterado-e2b-litert",
-        label = "Abliterado · Gemma 4 E2B · LiteRT-LM",
+        label = strings(R.string.ct_catalog_abliterado_e2b_litert_label),
         repo = ABLITERADO_E2B,
         commit = ABLITERADO_E2B_COMMIT,
         fileName = "gemma-4-E2B-it-abliterated.litertlm",
         sizeBytes = 2_588_147_712L,
         vision = true,
         category = LinkCategory.ROLEPLAY,
-        note = "Abliteración moderada en tamaño E2B, con visión y audio intactos. Cabe bien incluso en 8 GB.",
+        note = strings(R.string.ct_catalog_abliterado_e2b_litert_note),
       ),
       DARKIDOL_2B.first { it.quant == "Q4_K_M" }.asLink(
         id = "catalog-darkidol-e2b",
-        label = "DarkIdol · Gemma 4 E2B",
+        label = strings(R.string.ct_catalog_darkidol_e2b_label),
         groupId = "darkidol-e2b",
         vision = true,
         allVariants = DARKIDOL_2B,
         category = LinkCategory.ROLEPLAY,
-        note = "Roleplay sin filtros para personajes. Usa el proyector F16 original de Gemma 4 E2B.",
+        note = strings(R.string.ct_catalog_darkidol_e2b_note),
         projectorGroupId = "gemma4-e2b",
       ),
       DARKIDOL_4B.first { it.quant == "IQ3_M" }.asLink(
         id = "catalog-darkidol-e4b",
-        label = "DarkIdol · Gemma 4 E4B",
+        label = strings(R.string.ct_catalog_darkidol_e4b_label),
         groupId = "darkidol-e4b",
         vision = true,
         allVariants = DARKIDOL_4B,
         category = LinkCategory.ROLEPLAY,
-        note = "Roleplay con más matices; usa el proyector F16 original de Gemma 4 E4B. En 12 GB va justo.",
+        note = strings(R.string.ct_catalog_darkidol_e4b_note),
         projectorGroupId = "gemma4-e4b",
       ),
       ABLITERIX.first { it.quant == "IQ3_M" }.asLink(
         id = "catalog-abliterix-e4b",
-        label = "Abliterix · Gemma 4 E4B",
+        label = strings(R.string.ct_catalog_abliterix_label),
         groupId = "abliterix-e4b",
         vision = true,
         allVariants = ABLITERIX,
         category = LinkCategory.ROLEPLAY,
-        note = "Abliteración total: sin rechazos. Visión con el proyector F16 original de Gemma 4 E4B.",
+        note = strings(R.string.ct_catalog_abliterix_note),
         projectorGroupId = "gemma4-e4b",
       ),
     )
+
+  val base: List<DownloadLink>
+    get() {
+      val context = appContext
+      return if (context != null) {
+        buildBase { context.getString(it) }
+      } else {
+        buildBase { "ct-string-$it" }
+      }
+    }
 
   /** Convierte un archivo del navegador HF en enlace de la lista unificada. */
   fun fromHfFile(
@@ -415,10 +439,19 @@ data class DeviceProfile(val ramBytes: Long, val soc: String) {
     // falso en un teléfono grande. El aviso se calcula sobre el grupo modelo + proyector.
     if (link.kind == LinkKind.MMPROJ) return null
     return when (fit(totalBytes)) {
-      HfFit.TIGHT -> "Justo para $soc con ${ramBytes / GB} GB de RAM: puede ir lento."
+      HfFit.TIGHT ->
+        DownloadLinkCatalog.resolveString(
+          R.string.ct_catalog_warning_tight,
+          soc,
+          ramBytes / GB,
+        ) ?: "Justo para $soc con ${ramBytes / GB} GB de RAM: puede ir lento."
       HfFit.TOO_BIG ->
-        "${DownloadLinkFormat.size(totalBytes)} no caben con holgura en $soc " +
-          "(${ramBytes / GB} GB): elige una cuantización menor."
+        DownloadLinkCatalog.resolveString(
+          R.string.ct_catalog_warning_too_big,
+          DownloadLinkFormat.size(totalBytes),
+          soc,
+          ramBytes / GB,
+        ) ?: (DownloadLinkFormat.size(totalBytes) + " no caben con holgura en $soc (${ramBytes / GB} GB): elige una cuantización menor.")
       else -> null
     }
   }

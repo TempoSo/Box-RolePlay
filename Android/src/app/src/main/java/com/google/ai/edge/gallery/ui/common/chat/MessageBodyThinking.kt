@@ -68,7 +68,7 @@ fun MessageBodyThinking(thinkingText: String, inProgress: Boolean) {
       )
       Icon(
         imageVector = if (isExpanded) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown,
-        contentDescription = if (isExpanded) "Ocultar razonamiento" else "Mostrar razonamiento",
+        contentDescription = if (isExpanded) stringResource(R.string.common_cd_hide_thinking) else stringResource(R.string.common_cd_show_thinking),
       )
     }
 

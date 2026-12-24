@@ -87,7 +87,7 @@ fun BenchmarkValueSeriesViewer(title: String, valueSeries: ValueSeries, onDismis
             if (tappedValue == null) {
               stringResource(R.string.tap_to_see_value)
             } else {
-              "Valor: ${String.format(Locale.getDefault(), "%.2f", tappedValue)}"
+              stringResource(R.string.misc2_benchmark_value, String.format(Locale.getDefault(), "%.2f", tappedValue))
             },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -192,10 +192,10 @@ fun BenchmarkValueSeriesViewer(title: String, valueSeries: ValueSeries, onDismis
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxWidth(),
       ) {
-        StatCell(key = "Promedio", value = valueSeries.avg)
-        StatCell(key = "Mediana", value = valueSeries.medium)
-        StatCell(key = "Mín.", value = valueSeries.min)
-        StatCell(key = "Máx.", value = valueSeries.max)
+        StatCell(key = stringResource(R.string.misc2_benchmark_avg), value = valueSeries.avg)
+        StatCell(key = stringResource(R.string.misc2_benchmark_median), value = valueSeries.medium)
+        StatCell(key = stringResource(R.string.misc2_benchmark_min), value = valueSeries.min)
+        StatCell(key = stringResource(R.string.misc2_benchmark_max), value = valueSeries.max)
       }
     }
   }

@@ -16,7 +16,9 @@
 
 package com.google.ai.edge.gallery.data
 
+import android.content.Context
 import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import kotlin.math.abs
 
 /**
@@ -76,7 +78,54 @@ object ConfigKeys {
   val PREFILL_TOKENS = ConfigKey("prefill_tokens", "Tokens de prefill")
   val DECODE_TOKENS = ConfigKey("decode_tokens", "Tokens de decodificación")
   val NUMBER_OF_RUNS = ConfigKey("number_of_runs", "Número de pasadas")
+
+  private val LABEL_RES_BY_ID: Map<String, Int> =
+    mapOf(
+      "max_tokens" to R.string.data_config_max_tokens,
+      "topk" to R.string.data_config_topk,
+      "topp" to R.string.data_config_topp,
+      "temperature" to R.string.data_config_temperature,
+      "default_max_tokens" to R.string.data_config_default_max_tokens,
+      "default_topk" to R.string.data_config_default_topk,
+      "default_topp" to R.string.data_config_default_topp,
+      "default_temperature" to R.string.data_config_default_temperature,
+      "support_image" to R.string.data_config_support_image,
+      "support_audio" to R.string.data_config_support_audio,
+      "support_tiny_garden" to R.string.data_config_support_tiny_garden,
+      "support_mobile_actions" to R.string.data_config_support_mobile_actions,
+      "support_thinking" to R.string.data_config_support_thinking,
+      "enable_thinking" to R.string.data_config_enable_thinking,
+      "max_result_count" to R.string.data_config_max_result_count,
+      "use_gpu" to R.string.data_config_use_gpu,
+      "accelerator" to R.string.data_config_accelerator,
+      "vision_accelerator" to R.string.data_config_vision_accelerator,
+      "compatible_accelerators" to R.string.data_config_compatible_accelerators,
+      "warm_up_iterations" to R.string.data_config_warm_up_iterations,
+      "benchmark_iterations" to R.string.data_config_benchmark_iterations,
+      "iterations" to R.string.data_config_iterations,
+      "theme" to R.string.data_config_theme,
+      "name" to R.string.data_config_name,
+      "model_type" to R.string.data_config_model_type,
+      "model" to R.string.data_config_model,
+      "reset_conversation_turn_count" to R.string.data_config_reset_conversation_turn_count,
+      "prefill_tokens" to R.string.data_config_prefill_tokens,
+      "decode_tokens" to R.string.data_config_decode_tokens,
+      "number_of_runs" to R.string.data_config_number_of_runs,
+    )
+
+  /**
+   * Recurso de texto visible para la etiqueta de una clave. El campo [ConfigKey.label] se conserva
+   * tal cual porque es la clave con la que se guardan los valores de configuración de los modelos.
+   */
+  @StringRes fun labelRes(key: ConfigKey): Int? = LABEL_RES_BY_ID[key.id]
+
+  /** Etiqueta traducida para mostrar en la interfaz. */
+  fun label(context: Context, key: ConfigKey): String =
+    labelRes(key)?.let { context.getString(it) } ?: key.label
 }
+
+/** Etiqueta traducida de una clave de configuración para mostrar en la interfaz. */
+fun ConfigKey.displayLabel(context: Context): String = ConfigKeys.label(context, this)
 
 /**
  * Base class for configuration settings.

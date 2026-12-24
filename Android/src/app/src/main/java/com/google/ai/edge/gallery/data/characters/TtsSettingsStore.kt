@@ -63,6 +63,13 @@ class TtsSettingsStore(context: Context) {
   fun setCharacterVoicePath(characterId: String, p: String?) =
     prefs.edit().putString("voice_$characterId", p ?: "").apply()
 
+  /** Modelo TTS propio del personaje (carpeta de la biblioteca de modelos); vacío = modelo global. */
+  fun characterVoiceModelId(characterId: String): String? =
+    prefs.getString("voice_model_$characterId", null)?.takeIf { it.isNotBlank() }
+
+  fun setCharacterVoiceModelId(characterId: String, modelId: String?) =
+    prefs.edit().putString("voice_model_$characterId", modelId ?: "").apply()
+
   /** Voz de Kokoro por defecto (número de voz); -1 = automática (Dora si el modelo es multilingüe). */
   fun kokoroDefaultSid(): Int = prefs.getInt("kokoro_sid", -1)
 

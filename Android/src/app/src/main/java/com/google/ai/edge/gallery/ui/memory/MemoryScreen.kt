@@ -39,10 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterRepository
 import com.google.ai.edge.gallery.data.characters.MemoryAbsorbPrompt
 import com.google.ai.edge.gallery.data.characters.MemoryConsolidation
@@ -73,7 +75,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MemoryViewModel @Inject constructor(
-  @ApplicationContext context: Context,
+  @ApplicationContext private val context: Context,
   private val characterRepository: CharacterRepository,
   private val memoryRepository: MemoryRepository,
   private val personaRepository: PersonaRepository,
@@ -102,7 +104,7 @@ class MemoryViewModel @Inject constructor(
       val ahora = System.currentTimeMillis()
       val cohortes = MemoryConsolidation.cohortes(memoryRepository.getAll(character.id), ahora)
       if (notes.isEmpty() && cohortes.isEmpty()) {
-        onMessage("No hay notas ni recuerdos antiguos suficientes para consolidar (3 recuerdos de al menos 7 días).")
+        onMessage(context.getString(R.string.misc2_memory_consolidate_nothing))
         return@launch
       }
       val persona = personaRepository.getActive()
@@ -131,12 +133,15 @@ class MemoryViewModel @Inject constructor(
         }
       absorber.run(preferredModel, prompts,
         onProgress = { done, total ->
-          onMessage(if (total <= 1) "Consolidando…" else "Consolidando tanda ${done + 1} de $total…")
+          onMessage(
+            if (total <= 1) context.getString(R.string.misc2_memory_consolidating)
+            else context.getString(R.string.misc2_memory_consolidating_batch, done + 1, total),
+          )
         },
         onResult = { outputs ->
           val extraidos = outputs.map { MemoryAbsorbPrompt.parse(it) }
           if (extraidos.all { it == null }) {
-            onMessage("El modelo no generó un resumen útil. No se ha borrado nada.")
+            onMessage(context.getString(R.string.misc2_memory_consolidate_no_summary))
             return@run
           }
           viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -197,8 +202,13 @@ class MemoryViewModel @Inject constructor(
             val borradas = notes.size
             if (borradas > 0) { rawStore.remove(notes.map { it.id }.toSet()); refreshRaw() }
             onMessage(
-              "$destilados recuerdo(s) destilado(s), $consolidados consolidado(s); " +
-                "${idsInvalidados.size} original(es) dejado(s) de inyectar y $borradas nota(s) eliminada(s).",
+              context.getString(
+                R.string.misc2_memory_consolidate_done,
+                destilados,
+                consolidados,
+                idsInvalidados.size,
+                borradas,
+              ),
             )
           }
         },
@@ -273,10 +283,14 @@ fun MemoryScreen(
   val current = characters.firstOrNull { it.id == selected }
   val shown = memories.filter { query.isBlank() || it.content.contains(query, true) }
 
-  NexoScaffold(title = "Memoria a largo plazo", subtitle = "Ver y editar lo que recuerda cada personaje", onBack = onBack) {
+  NexoScaffold(
+    title = stringResource(R.string.misc2_memory_title),
+    subtitle = stringResource(R.string.misc2_memory_subtitle),
+    onBack = onBack,
+  ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
       if (characters.isEmpty()) {
-        Text("Aún no hay personajes.", modifier = Modifier.padding(16.dp))
+        Text(stringResource(R.string.misc2_memory_no_characters), modifier = Modifier.padding(16.dp))
         return@Column
       }
       LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
@@ -286,20 +300,20 @@ fun MemoryScreen(
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          "Recuerdos de ${current?.name ?: ""}",
+          stringResource(R.string.misc2_memory_of_character, current?.name ?: ""),
           style = MaterialTheme.typography.titleLarge,
           modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = { mostrarGrafo = true }) { Text("Ver grafo") }
+        TextButton(onClick = { mostrarGrafo = true }) { Text(stringResource(R.string.misc2_memory_view_graph)) }
       }
       OutlinedTextField(
         value = query, onValueChange = { query = it },
-        placeholder = { Text("Buscar recuerdos…") },
+        placeholder = { Text(stringResource(R.string.misc2_memory_search)) },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
       )
       LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (shown.isEmpty()) item { Text("Sin recuerdos todavía.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (shown.isEmpty()) item { Text(stringResource(R.string.misc2_memory_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(shown, key = { it.id }) { m ->
           MemoryCard(
             memory = m,
@@ -308,32 +322,37 @@ fun MemoryScreen(
           )
         }
         item {
-          NexoSectionLabel("Ajustes por personaje")
+          NexoSectionLabel(stringResource(R.string.misc2_memory_settings_title))
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Usar memoria con este personaje", Modifier.weight(1f))
+            Text(stringResource(R.string.misc2_memory_use_toggle), Modifier.weight(1f))
             Switch(checked = enabled, onCheckedChange = { enabled = it; store.setMemoryEnabled(selected, it) })
           }
           Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Recopilar recuerdos automáticamente", Modifier.weight(1f))
+            Text(stringResource(R.string.misc2_memory_auto_toggle), Modifier.weight(1f))
             Switch(checked = auto, onCheckedChange = { auto = it; store.setAutoMemory(selected, it) })
           }
-          NexoSectionLabel("Recuerdos sin procesar (${rawNotes.size})")
+          NexoSectionLabel(stringResource(R.string.misc2_memory_raw_title, rawNotes.size))
           Text(
-            note ?: "Notas ligeras que se guardan al instante mientras chateas. Cada una ya nace como recuerdo estructurado y suma nodos al grafo; «Consolidar» las destila, re-resume los recuerdos antiguos y elimina todas las notas, incluidas las 2 puente.",
+            note ?: stringResource(R.string.misc2_memory_raw_description),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Button(
             onClick = {
               current?.let { c ->
-                consolidating = true; note = "Consolidando… (puede tardar si el modelo debe cargarse; no salgas de esta pantalla)"
+                consolidating = true; note = context.getString(R.string.misc2_memory_consolidating_note)
                 viewModel.consolidate(c, absorber, preferredModel) { msg -> note = msg; consolidating = false }
               }
             },
             enabled = (rawNotes.isNotEmpty() || memories.size >= 3) && !consolidating,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-          ) { Text(if (consolidating) "Consolidando…" else "Consolidar (absorber + limpiar)") }
+          ) {
+            Text(
+              if (consolidating) stringResource(R.string.misc2_memory_consolidating)
+              else stringResource(R.string.misc2_memory_consolidate_button),
+            )
+          }
           Text(
-            "«Consolidar» sustituye a «Absorber»: destila notas, re-resume recuerdos antiguos, limpia sus nodos del grafo y elimina TODAS las notas puente.",
+            stringResource(R.string.misc2_memory_consolidate_description),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -344,14 +363,18 @@ fun MemoryScreen(
                   Text(relativeTime(r.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                   Text(r.text, maxLines = 4, style = MaterialTheme.typography.bodyMedium)
                 }
-                IconButton(onClick = { editingRaw = r; editRawText = r.text }) { Icon(Icons.Rounded.Edit, "Editar nota") }
-                IconButton(onClick = { viewModel.deleteRaw(r.id) }) { Icon(Icons.Rounded.Delete, "Borrar nota", tint = MaterialTheme.colorScheme.error) }
+                IconButton(onClick = { editingRaw = r; editRawText = r.text }) {
+                  Icon(Icons.Rounded.Edit, stringResource(R.string.misc2_memory_edit_note))
+                }
+                IconButton(onClick = { viewModel.deleteRaw(r.id) }) {
+                  Icon(Icons.Rounded.Delete, stringResource(R.string.misc2_memory_delete_note), tint = MaterialTheme.colorScheme.error)
+                }
               }
             }
           }
           Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Número total de recuerdos: ${memories.size}", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { confirmClear = true }, enabled = memories.isNotEmpty()) { Text("Borrar todos") }
+            Text(stringResource(R.string.misc2_memory_total, memories.size), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { confirmClear = true }, enabled = memories.isNotEmpty()) { Text(stringResource(R.string.misc2_memory_delete_all)) }
           }
         }
       }
@@ -361,38 +384,38 @@ fun MemoryScreen(
   editing?.let { target ->
     AlertDialog(
       onDismissRequest = { editing = null },
-      title = { Text("Editar recuerdo") },
+      title = { Text(stringResource(R.string.misc2_memory_edit_title)) },
       text = { OutlinedTextField(value = editText, onValueChange = { editText = it }, minLines = 4, modifier = Modifier.fillMaxWidth()) },
-      confirmButton = { TextButton(onClick = { viewModel.save(target.copy(content = editText)); editing = null }) { Text("Guardar") } },
-      dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } },
+      confirmButton = { TextButton(onClick = { viewModel.save(target.copy(content = editText)); editing = null }) { Text(stringResource(R.string.misc2_memory_save)) } },
+      dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.misc2_memory_cancel)) } },
     )
   }
   editingRaw?.let { target ->
     AlertDialog(
       onDismissRequest = { editingRaw = null },
-      title = { Text("Editar nota") },
+      title = { Text(stringResource(R.string.misc2_memory_edit_note)) },
       text = { OutlinedTextField(value = editRawText, onValueChange = { editRawText = it }, minLines = 4, modifier = Modifier.fillMaxWidth()) },
       confirmButton = {
         TextButton(
           onClick = { viewModel.editRaw(target.id, editRawText); editingRaw = null },
           enabled = editRawText.isNotBlank(),
-        ) { Text("Guardar") }
+        ) { Text(stringResource(R.string.misc2_memory_save)) }
       },
-      dismissButton = { TextButton(onClick = { editingRaw = null }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { editingRaw = null }) { Text(stringResource(R.string.misc2_memory_cancel)) } },
     )
   }
   if (confirmClear) {
     AlertDialog(
       onDismissRequest = { confirmClear = false },
-      title = { Text("¿Borrar todos los recuerdos de ${current?.name ?: ""}?") },
-      confirmButton = { TextButton(onClick = { viewModel.clear(selected); confirmClear = false }) { Text("Borrar") } },
-      dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
+      title = { Text(stringResource(R.string.misc2_memory_delete_all_confirm, current?.name ?: "")) },
+      confirmButton = { TextButton(onClick = { viewModel.clear(selected); confirmClear = false }) { Text(stringResource(R.string.misc2_memory_delete)) } },
+      dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.misc2_memory_cancel)) } },
     )
   }
   if (mostrarGrafo) {
     AlertDialog(
       onDismissRequest = { mostrarGrafo = false },
-      title = { Text("Grafo de ${current?.name ?: ""}") },
+      title = { Text(stringResource(R.string.misc2_memory_graph_title, current?.name ?: "")) },
       text = {
         Column {
           Row(
@@ -403,16 +426,16 @@ fun MemoryScreen(
               FilterChip(
                 selected = filtro == filtroGrafo,
                 onClick = { filtroGrafo = filtro },
-                label = { Text(filtro.etiqueta) },
+                label = { Text(filtro.etiquetaRes?.let { stringResource(it) } ?: filtro.name) },
               )
             }
           }
           val g = grafo
           if (g == null) {
-            Text("Cargando grafo…", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.misc2_memory_graph_loading), style = MaterialTheme.typography.bodySmall)
           } else {
             Text(
-              "${g.nodes.size} nodos · ${g.edges.size} relaciones",
+              stringResource(R.string.misc2_memory_graph_counts, g.nodes.size, g.edges.size),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -426,7 +449,7 @@ fun MemoryScreen(
           }
         }
       },
-      confirmButton = { TextButton(onClick = { mostrarGrafo = false }) { Text("Cerrar") } },
+      confirmButton = { TextButton(onClick = { mostrarGrafo = false }) { Text(stringResource(R.string.misc2_memory_close)) } },
     )
   }
 }

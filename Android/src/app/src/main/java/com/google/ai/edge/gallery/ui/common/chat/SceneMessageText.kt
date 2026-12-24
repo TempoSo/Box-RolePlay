@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 import com.google.ai.edge.gallery.ui.common.MarkdownText
 
@@ -72,7 +74,7 @@ fun SceneMessageText(
         if (block.speaker.isNotBlank()) {
           val isPersona = personaName != null && block.speaker.equals(personaName, ignoreCase = true)
           Text(
-            if (block.narrator) "Narrador" else block.speaker,
+            if (block.narrator) stringResource(R.string.common_narrator) else block.speaker,
             style = MaterialTheme.typography.titleSmall,
             color =
               when {

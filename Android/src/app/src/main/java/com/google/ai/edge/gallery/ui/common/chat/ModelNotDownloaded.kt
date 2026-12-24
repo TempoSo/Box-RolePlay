@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.google.ai.edge.gallery.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 
 /**
  * Composable function to display a button to download model if the model has not been downloaded.
@@ -38,7 +40,7 @@ fun ModelNotDownloaded(modifier: Modifier = Modifier, onClicked: () -> Unit) {
     verticalArrangement = Arrangement.Center,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Button(onClick = onClicked) { Text("Descargar y probar", maxLines = 1) }
+    Button(onClick = onClicked) { Text(stringResource(R.string.common_download_and_try), maxLines = 1) }
   }
 }
 

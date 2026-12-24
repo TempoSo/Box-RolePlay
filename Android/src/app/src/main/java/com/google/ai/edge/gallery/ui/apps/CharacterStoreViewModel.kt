@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.ui.apps
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.data.characters.CharacterCardException
@@ -33,9 +34,9 @@ class CharacterStoreViewModel
 @Inject
 constructor(
   private val repository: CharacterRepository,
-  @ApplicationContext context: Context,
+  @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
-  private val prefs = StorePrefs(context)
+  private val prefs = StorePrefs(appContext)
 
   val text = MutableStateFlow("")
   private val _sort = MutableStateFlow(StoreSort.POPULAR)
@@ -120,10 +121,10 @@ constructor(
         _pageToken.value++
         prefs.lastText = q.text; prefs.lastSort = q.sort.name; prefs.lastPage = target
         val card = StorePager.randomCard(res.cards, _added.value)
-        if (card == null) _message.value = "Ya tienes todos los personajes de esta página; prueba otra vez"
+        if (card == null) _message.value = appContext.getString(R.string.sys_store_all_added)
         else open(card)
       } catch (e: Exception) {
-        _message.value = "No se pudo buscar: ${e.message ?: "sin conexión"}"
+        _message.value = appContext.getString(R.string.sys_store_search_failed, e.message ?: appContext.getString(R.string.sys_no_connection))
       } finally {
         _loading.value = false
       }
@@ -144,7 +145,7 @@ constructor(
         _pageToken.value++
         prefs.lastText = q.text; prefs.lastSort = q.sort.name; prefs.lastPage = target
       } catch (e: Exception) {
-        _message.value = "No se pudo buscar: ${e.message ?: "sin conexión"}"
+        _message.value = appContext.getString(R.string.sys_store_search_failed, e.message ?: appContext.getString(R.string.sys_no_connection))
       } finally {
         _loading.value = false
       }

@@ -22,10 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.AsrModelInfo
 import com.google.ai.edge.gallery.asr.AsrModelKind
 import com.google.ai.edge.gallery.asr.AsrModels
+import com.google.ai.edge.gallery.asr.AsrPresets
 import com.google.ai.edge.gallery.asr.SherpaOffline
 import com.google.ai.edge.gallery.asr.SherpaStreamingDictation
 import com.google.ai.edge.gallery.asr.SttModels
@@ -67,24 +70,39 @@ fun AsrSettingsSection() {
   toDelete?.let { m ->
     AlertDialog(
       onDismissRequest = { toDelete = null },
-      title = { Text("Borrar modelo de dictado") },
-      text = { Text("¿Borrar «${m.label}» (${m.sizeMb} MB)? Se puede volver a descargar.") },
+      title = { Text(stringResource(R.string.app_asr_settings_delete_title)) },
+      text = {
+        Text(
+          stringResource(
+            R.string.app_asr_settings_delete_message,
+            AsrPresets.displayLabel(context, m.label),
+            m.sizeMb,
+          )
+        )
+      },
       confirmButton = {
         TextButton(onClick = { AsrModels.delete(context, m.id); toDelete = null; refresh++ }) {
-          Text("Borrar")
+          Text(stringResource(R.string.app_asr_settings_delete))
         }
       },
-      dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+      dismissButton = {
+        TextButton(onClick = { toDelete = null }) {
+          Text(stringResource(R.string.app_asr_settings_cancel))
+        }
+      },
     )
   }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text("Modelos Kroko y Parakeet (sherpa-onnx)", style = MaterialTheme.typography.titleSmall)
+    Text(
+      stringResource(R.string.app_asr_settings_models_title),
+      style = MaterialTheme.typography.titleSmall,
+    )
     Text(
       if (libOk) {
-        "Habla y el texto aparece en el chat. El turno se envía solo al callarte. Funciona sin conexión."
+        stringResource(R.string.app_asr_settings_intro_ok)
       } else {
-        "Falta la librería sherpa-onnx en la aplicación: copia el .aar a Android/src/app/libs/ y recompila."
+        stringResource(R.string.app_asr_settings_intro_missing_lib)
       },
       style = MaterialTheme.typography.bodySmall,
       color = if (libOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -96,19 +114,22 @@ fun AsrSettingsSection() {
         onCheckedChange = { enabled = it; AsrModels.setEnabled(context, it) },
       )
       Spacer(Modifier.width(8.dp))
-      Text("Usar el dictado local en el chat", style = MaterialTheme.typography.bodyMedium)
+      Text(
+        stringResource(R.string.app_asr_settings_use_local_toggle),
+        style = MaterialTheme.typography.bodyMedium,
+      )
     }
     if (whisperListo && !sherpaListo) {
       Text(
-        "Whisper está instalado: el dictado local funciona aunque no haya Kroko/Parakeet.",
+        stringResource(R.string.app_asr_settings_whisper_ready_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     if (models.isEmpty()) {
       Text(
-        if (whisperListo) "No hay modelos de Kroko/Parakeet; se usará Whisper."
-        else "No hay ningún modelo de dictado instalado.",
+        if (whisperListo) stringResource(R.string.app_asr_settings_no_models_whisper)
+        else stringResource(R.string.app_asr_settings_no_models),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -122,28 +143,33 @@ fun AsrSettingsSection() {
           onClick = { AsrModels.setActive(context, m.id, m.kind); refresh++ },
         )
         Column(Modifier.weight(1f)) {
-          Text(m.label, style = MaterialTheme.typography.bodyMedium)
+          Text(
+            AsrPresets.displayLabel(context, m.label),
+            style = MaterialTheme.typography.bodyMedium,
+          )
           Text(
             if (m.complete) {
               "${m.sizeMb} MB · " +
                 when (m.kind) {
-                  AsrModelKind.OFFLINE -> "por turnos (Parakeet)"
+                  AsrModelKind.OFFLINE -> stringResource(R.string.app_asr_settings_kind_offline)
                   AsrModelKind.STREAMING ->
-                    if (m.hasVad) "en tiempo real · con detector de voz"
-                    else "en tiempo real · sin detector de voz"
+                    if (m.hasVad) stringResource(R.string.app_asr_settings_kind_streaming_vad)
+                    else stringResource(R.string.app_asr_settings_kind_streaming_no_vad)
                 }
             } else {
-              "Incompleto, faltan: ${m.missing.joinToString(", ")}"
+              stringResource(R.string.app_asr_settings_incomplete, m.missing.joinToString(", "))
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (m.complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
           )
         }
-        TextButton(onClick = { toDelete = m }) { Text("Borrar") }
+        TextButton(onClick = { toDelete = m }) {
+          Text(stringResource(R.string.app_asr_settings_delete))
+        }
       }
     }
     OutlinedButton(onClick = { showDownload = true }, enabled = libOk) {
-      Text("Descargar modelo de Kroko/Parakeet")
+      Text(stringResource(R.string.app_asr_settings_download_model))
     }
   }
 }

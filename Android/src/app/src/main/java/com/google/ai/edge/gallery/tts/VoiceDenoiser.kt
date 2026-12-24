@@ -1,6 +1,8 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
 import cn.enaium.rnnoise.createRnnoise
+import com.google.ai.edge.gallery.R
 import kotlin.math.roundToInt
 
 /**
@@ -49,5 +51,9 @@ object VoiceDenoiser {
   }
 
   /** Probabilidad media de voz, para el informe (0 = silencio/ruido, 1 = voz continua). */
-  fun describe(speechProbability: Float): String = "Voz detectada en el ${(speechProbability * 100).roundToInt()} % de los bloques."
+  fun describe(speechProbability: Float, context: Context? = null): String {
+    val pct = (speechProbability * 100).roundToInt()
+    return if (context != null) context.getString(R.string.ttsx_denoiser_describe, pct)
+    else "Voz detectada en el $pct % de los bloques."
+  }
 }

@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
@@ -22,13 +24,13 @@ object VoiceQualityAudit {
   private const val MIN_DEVIATION_SEC = 0.5f
   private const val MAX_WARNINGS = 100
 
-  enum class Kind(val label: String) {
-    EMPTY("Audio vacío"),
-    INVALID("Muestras inválidas"),
-    CLIPPING("Clipping"),
-    SILENCE("Silencio largo"),
-    QUIET("Volumen bajo"),
-    LOUD("Volumen alto"),
+  enum class Kind(val label: String, @StringRes val labelRes: Int) {
+    EMPTY("Audio vacío", R.string.ttsx_audit_empty),
+    INVALID("Muestras inválidas", R.string.ttsx_audit_invalid),
+    CLIPPING("Clipping", R.string.ttsx_audit_clipping),
+    SILENCE("Silencio largo", R.string.ttsx_audit_silence),
+    QUIET("Volumen bajo", R.string.ttsx_audit_quiet),
+    LOUD("Volumen alto", R.string.ttsx_audit_loud),
   }
 
   data class Warning(val kind: Kind, val startSec: Float, val endSec: Float)

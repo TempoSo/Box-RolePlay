@@ -45,8 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterSearch
 import com.google.ai.edge.gallery.data.characters.SearchableCharacter
 import com.google.ai.edge.gallery.data.characters.toStringList
@@ -108,7 +110,7 @@ fun CharacterLibrary(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Buscar personajes") },
+            label = { Text(stringResource(R.string.rp_search_characters)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
@@ -121,7 +123,7 @@ fun CharacterLibrary(
                     FilterChip(
                         selected = activeGroup?.id == g?.id,
                         onClick = { groupId = g?.id },
-                        label = { Text(g?.name ?: "Todos") },
+                        label = { Text(g?.name ?: stringResource(R.string.rp_all)) },
                     )
                 }
             }
@@ -142,7 +144,7 @@ fun CharacterLibrary(
         }
         if (visible.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text("Ningún personaje coincide", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.rp_no_characters_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyVerticalGrid(
@@ -218,21 +220,22 @@ private fun CharacterTile(
                     Text(character.name.take(1).uppercase(), style = MaterialTheme.typography.displayMedium)
                 }
                 Box(Modifier.align(Alignment.TopEnd)) {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Más acciones") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.rp_more_actions)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Memoria") }, leadingIcon = { Icon(Icons.Rounded.Psychology, null) }, onClick = { menu = false; onMemories() })
-                        DropdownMenuItem(text = { Text("Editar") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
-                        DropdownMenuItem(text = { Text("Duplicar") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
-                        DropdownMenuItem(text = { Text("Compartir") }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onShare() })
-                        DropdownMenuItem(text = { Text("Borrar") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_memory)) }, leadingIcon = { Icon(Icons.Rounded.Psychology, null) }, onClick = { menu = false; onMemories() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_edit)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_duplicate)) }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_share)) }, leadingIcon = { Icon(Icons.Rounded.Share, null) }, onClick = { menu = false; onShare() })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.rp_delete)) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
                     }
                 }
             }
             Column(Modifier.padding(10.dp)) {
                 Text(character.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // BUG-011: macros sustituidas también en la vista previa de la biblioteca.
+                val emptyDescription = stringResource(R.string.rp_no_description)
                 val sub = com.google.ai.edge.gallery.data.characters.CharacterPromptBuilder.applyMacros(
-                    character.description.ifBlank { character.personality }.ifBlank { "Sin descripción" },
+                    character.description.ifBlank { character.personality }.ifBlank { emptyDescription },
                     character.name,
                     userName,
                 )

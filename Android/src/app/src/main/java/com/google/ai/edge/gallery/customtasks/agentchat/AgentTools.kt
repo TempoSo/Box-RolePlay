@@ -17,6 +17,7 @@ package com.google.ai.edge.gallery.customtasks.agentchat
 
 import android.content.Context
 import android.util.Log
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.common.AgentAction
 import com.google.ai.edge.gallery.common.AskInfoAgentAction
 import com.google.ai.edge.gallery.common.CallJsAgentAction
@@ -64,17 +65,17 @@ class AgentTools() : ToolSet {
       if (skill != null) {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "Cargando habilidad \"$skillName\"",
+            label = context.getString(R.string.ct_skill_loading_label, skillName),
             inProgress = true,
-            addItemTitle = "Cargar \"${skill.name}\"",
-            addItemDescription = "Descripción: ${skill.description}",
+            addItemTitle = context.getString(R.string.ct_skill_load_title, skill.name),
+            addItemDescription = context.getString(R.string.ct_skill_load_desc, skill.description),
             customData = skill,
           )
         )
       } else {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "No se pudo cargar la habilidad \"$skillName\"",
+            label = context.getString(R.string.ct_skill_load_failed, skillName),
             inProgress = false,
           )
         )
@@ -108,7 +109,7 @@ class AgentTools() : ToolSet {
       if (skill == null) {
         _actionChannel.send(
           SkillProgressAgentAction(
-            label = "No se pudo ejecutar la habilidad \"$scriptName\"",
+            label = context.getString(R.string.ct_skill_execute_failed, scriptName),
             inProgress = false,
           )
         )
@@ -161,10 +162,16 @@ class AgentTools() : ToolSet {
       // Update progress.
       _actionChannel.send(
         SkillProgressAgentAction(
-          label = "Ejecutando script JS \"${skillName}/${scriptName}\"",
+          label = context.getString(R.string.ct_js_script_executing, skillName, scriptName),
           inProgress = true,
-          addItemTitle = "Ejecutar script JS: \"${skillName}/${scriptName}\"",
-          addItemDescription = "- URL: ${url.replace(LOCAL_URL_BASE, "")}\n- Datos: $data",
+          addItemTitle =
+            context.getString(R.string.ct_js_script_execute_title, skillName, scriptName),
+          addItemDescription =
+            context.getString(
+              R.string.ct_js_script_details,
+              url.replace(LOCAL_URL_BASE, ""),
+              data,
+            ),
           customData = skill,
         )
       )
@@ -233,10 +240,10 @@ class AgentTools() : ToolSet {
       Log.d(TAG, "Run intent. Intent: '$intent', parameters: '$parameters'")
       _actionChannel.send(
         SkillProgressAgentAction(
-          label = "Ejecutando intent \"$intent\"",
+          label = context.getString(R.string.ct_intent_executing, intent),
           inProgress = true,
-          addItemTitle = "Ejecutar intent \"$intent\"",
-          addItemDescription = "Parámetros: $parameters",
+          addItemTitle = context.getString(R.string.ct_intent_execute_title, intent),
+          addItemDescription = context.getString(R.string.ct_intent_parameters, parameters),
         )
       )
       if (IntentHandler.handleAction(context, intent, parameters)) {

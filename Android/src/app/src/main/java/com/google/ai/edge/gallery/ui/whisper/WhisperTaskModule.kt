@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.runtime.Composable
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.WhisperCatalog
 import com.google.ai.edge.gallery.customtasks.common.CustomTask
 import com.google.ai.edge.gallery.customtasks.common.CustomTaskData
@@ -15,6 +16,7 @@ import com.google.ai.edge.gallery.whisper.WhisperEngine
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
@@ -22,14 +24,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class WhisperTask @Inject constructor() : CustomTask {
+class WhisperTask @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : CustomTask {
     override val task: Task = Task(
         id = BuiltInTaskId.WHISPER,
-        label = "Entrada de voz",
+        label = context.getString(R.string.misc2_whisper_task_label),
         category = Category.VOICE,
         icon = Icons.Outlined.Mic,
-        description = "Transcripción de voz en el dispositivo con Whisper. Totalmente sin conexión: el audio nunca sale de tu teléfono.",
-        shortDescription = "Transcripción de voz local",
+        description = context.getString(R.string.misc2_whisper_task_description),
+        shortDescription = context.getString(R.string.misc2_whisper_task_short_description),
         models = WhisperCatalog.models.toMutableList(),
     )
 
@@ -47,7 +51,7 @@ class WhisperTask @Inject constructor() : CustomTask {
                 model.instance = engine
                 onDone("")
             } else {
-                onDone("No se pudo cargar el modelo Whisper desde $modelPath")
+                onDone(context.getString(R.string.misc2_whisper_load_error, modelPath))
             }
         }
     }
@@ -77,5 +81,5 @@ class WhisperTask @Inject constructor() : CustomTask {
 internal object WhisperTaskModule {
     @Provides
     @IntoSet
-    fun provideTask(): CustomTask = WhisperTask()
+    fun provideTask(@ApplicationContext context: Context): CustomTask = WhisperTask(context)
 }

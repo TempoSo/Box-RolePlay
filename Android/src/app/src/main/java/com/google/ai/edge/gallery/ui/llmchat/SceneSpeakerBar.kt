@@ -31,7 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 
 /**
@@ -65,8 +67,8 @@ fun SceneSpeakerBar(
     ) {
         item {
             SceneActionChip(
-                title = "Aleatorio",
-                description = "Que responda alguien al azar",
+                title = stringResource(R.string.common_scene_random),
+                description = stringResource(R.string.common_scene_random_desc),
                 icon = Icons.Rounded.Casino,
                 enabled = enabled,
                 onClick = onRandom,
@@ -75,8 +77,8 @@ fun SceneSpeakerBar(
         if (narrator) {
             item {
                 SceneActionChip(
-                    title = "Narrador",
-                    description = "Habla la escena (narrador)",
+                    title = stringResource(R.string.common_narrator),
+                    description = stringResource(R.string.common_scene_narrator_desc),
                     icon = Icons.Rounded.AutoStories,
                     selected = selected == ScenePromptBuilder.NARRATOR,
                     enabled = enabled,
@@ -85,8 +87,8 @@ fun SceneSpeakerBar(
             }
             item {
                 SceneActionChip(
-                    title = "Sugerir",
-                    description = "El narrador propone una acción",
+                    title = stringResource(R.string.common_scene_suggest),
+                    description = stringResource(R.string.common_scene_suggest_desc),
                     icon = Icons.Rounded.AutoAwesome,
                     enabled = enabled,
                     onClick = onSuggest,
@@ -110,7 +112,7 @@ fun SceneSpeakerBar(
                     selected = selected == null,
                     onClick = { onSelect(null) },
                     enabled = enabled,
-                    label = { Text(personaName?.trim()?.takeIf { it.isNotEmpty() } ?: "Yo") },
+                    label = { Text(personaName?.trim()?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.common_scene_me)) },
                 )
             }
         }
@@ -125,7 +127,7 @@ fun SceneSpeakerBar(
                         {
                             Icon(
                                 Icons.AutoMirrored.Rounded.VolumeOff,
-                                contentDescription = "Silenciado",
+                                contentDescription = stringResource(R.string.common_scene_muted),
                                 modifier = Modifier.size(16.dp),
                             )
                         }

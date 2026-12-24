@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.ui.roleplay
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,9 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterBudget
 import com.google.ai.edge.gallery.data.characters.CharacterPromptBuilder
 import com.google.ai.edge.gallery.data.characters.toCard
@@ -93,19 +97,31 @@ fun CharacterDetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
+    val budgetStrings = remember(context) { AndroidCharacterBudgetStrings(context) }
     // -1 = saludo aleatorio; si no, índice en detail.greetings.
     var greetingIdx by remember { mutableIntStateOf(-1) }
     val greetings = detail?.greetings.orEmpty()
     // Diagnóstico del contexto: se recalcula al cambiar de saludo, de modelo o al editar la ficha.
-    val budget = remember(character, detail?.greetings, greetingIdx, userName, contextTokens, loreMaxEntries) {
-        CharacterBudget.analyze(
-            card = character.toCard(),
-            userName = userName,
-            maxTokens = contextTokens,
-            greeting = detail?.greetings?.getOrNull(greetingIdx),
-            loreMaxEntries = loreMaxEntries,
-        )
-    }
+    val budget =
+        remember(
+            character,
+            detail?.greetings,
+            greetingIdx,
+            userName,
+            contextTokens,
+            loreMaxEntries,
+            budgetStrings,
+        ) {
+            CharacterBudget.analyze(
+                card = character.toCard(),
+                userName = userName,
+                maxTokens = contextTokens,
+                greeting = detail?.greetings?.getOrNull(greetingIdx),
+                loreMaxEntries = loreMaxEntries,
+                strings = budgetStrings,
+            )
+        }
     val avatar = remember(character.avatarPath) {
         if (character.avatarPath.isEmpty()) null
         else runCatching {
@@ -135,21 +151,21 @@ fun CharacterDetailSheet(
                     Column {
                         Text(character.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         if (character.creator.isNotBlank()) {
-                            Text("por ${character.creator}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.rp_by_creator, character.creator), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
 
-                OutlinedButton(onClick = onGroups, modifier = Modifier.fillMaxWidth()) { Text("Grupos") }
+                OutlinedButton(onClick = onGroups, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.rp_groups)) }
                 if (enginePresets.isNotEmpty()) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
                         OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Motor: " + (enginePresets.firstOrNull { it.id == enginePresetId }?.name ?: "el de Configuración"))
+                            Text(stringResource(R.string.rp_engine_label, enginePresets.firstOrNull { it.id == enginePresetId }?.name ?: stringResource(R.string.rp_engine_config_default)))
                         }
                         androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("El de Configuración") },
+                                text = { Text(stringResource(R.string.rp_engine_from_settings)) },
                                 onClick = { menu = false; onPickEngine("") },
                             )
                             enginePresets.forEach { pr ->
@@ -163,38 +179,38 @@ fun CharacterDetailSheet(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCard("${detail?.messages ?: 0}", "Mensajes · ${detail?.chats ?: 0} chats", Modifier.weight(1f))
-                    StatCard("$memoriesCount", "Recuerdos", Modifier.weight(1f), onClick = onMemories)
+                    StatCard("${detail?.messages ?: 0}", stringResource(R.string.rp_stat_messages_chats, detail?.chats ?: 0), Modifier.weight(1f))
+                    StatCard("$memoriesCount", stringResource(R.string.rp_memories), Modifier.weight(1f), onClick = onMemories)
                 }
 
                 ContextBudgetCard(report = budget, modelName = modelName)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Editar")
+                        Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.rp_edit))
                     }
                     FilledTonalButton(onClick = onShare, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Compartir")
+                        Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.rp_share))
                     }
                     Button(
                         onClick = onDelete,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
                     ) {
-                        Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Borrar")
+                        Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.rp_delete))
                     }
                 }
 
                 // BUG-011: la ficha muestra las macros ya sustituidas ({{char}}/{{user}} y <BOT>/<USER>).
                 // Las llaves simples ({user}) no son macros y se conservan literales, como en SillyTavern.
                 val shown = { t: String -> CharacterPromptBuilder.applyMacros(t, character.name, userName) }
-                ExpandableBlock("Descripción", shown(character.description))
-                ExpandableBlock("Personalidad", shown(character.personality))
-                ExpandableBlock("Escenario actual", shown(character.scenario), emptyText = "No hay escenario establecido.")
+                ExpandableBlock(stringResource(R.string.rp_description), shown(character.description))
+                ExpandableBlock(stringResource(R.string.rp_personality), shown(character.personality))
+                ExpandableBlock(stringResource(R.string.rp_scenario_current), shown(character.scenario), emptyText = stringResource(R.string.rp_no_scenario))
 
                 if (greetings.isNotEmpty()) {
-                    Text("SELECCIONAR SALUDO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                    GreetingOption("Saludo aleatorio", selected = greetingIdx == -1) { greetingIdx = -1 }
+                    Text(stringResource(R.string.rp_select_greeting), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    GreetingOption(stringResource(R.string.rp_random_greeting), selected = greetingIdx == -1) { greetingIdx = -1 }
                     greetings.forEachIndexed { i, g ->
                         GreetingOption(g, selected = greetingIdx == i) { greetingIdx = i }
                     }
@@ -207,11 +223,11 @@ fun CharacterDetailSheet(
                     onClick = onContinue,
                     enabled = detail?.latestConversationId != null,
                     modifier = Modifier.weight(1f),
-                ) { Icon(Icons.Rounded.Forum, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Continuar chat") }
+                ) { Icon(Icons.Rounded.Forum, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.rp_continue_chat)) }
                 Button(
                     onClick = { onNewChat(greetings.getOrNull(greetingIdx)) },
                     modifier = Modifier.weight(1f),
-                ) { Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text("Nuevo chat") }
+                ) { Icon(Icons.Rounded.ChatBubbleOutline, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.rp_new_chat)) }
             }
         }
     }
@@ -244,13 +260,13 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "CONTEXTO DEL PERSONAJE",
+                    stringResource(R.string.rp_character_context),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f),
                 )
                 if (report.maxTokens > 0) {
                     Text(
-                        "~${report.percent} %",
+                        stringResource(R.string.rp_context_percent, report.percent),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -270,14 +286,16 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
                     )
                 }
                 Text(
-                    "~${CharacterBudget.group(report.promptTokens)} de " +
-                        "${CharacterBudget.group(report.maxTokens)} tokens" +
-                        (modelName?.let { " · $it" } ?: ""),
+                    stringResource(
+                        R.string.rp_context_tokens_usage,
+                        CharacterBudget.group(report.promptTokens),
+                        CharacterBudget.group(report.maxTokens),
+                    ) + (modelName?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (report.freeTokens > 0) {
                     Text(
-                        "Quedan ~${CharacterBudget.group(report.freeTokens)} tokens para la conversación.",
+                        stringResource(R.string.rp_context_tokens_left, CharacterBudget.group(report.freeTokens)),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -293,20 +311,23 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
             }
 
             TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
-                Text(if (open) "Ocultar desglose" else "Revisar")
+                Text(if (open) stringResource(R.string.rp_hide_breakdown) else stringResource(R.string.rp_review))
             }
 
             if (open) {
                 Text(
-                    "No incluye el historial del chat ni los recuerdos: esos crecen con cada turno.",
+                    stringResource(R.string.rp_context_excludes_history),
                     style = MaterialTheme.typography.labelSmall,
                 )
                 report.parts.filter { it.chars > 0 }.sortedByDescending { it.tokens }.forEach { p ->
                     Row(verticalAlignment = Alignment.Top) {
                         Text(p.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Text(
-                            "${CharacterBudget.group(p.chars)} car. · ~${CharacterBudget.group(p.tokens)} tok" +
-                                (if (p.inPrompt) "" else " · fuera del prompt"),
+                            stringResource(
+                                R.string.rp_part_chars_tokens,
+                                CharacterBudget.group(p.chars),
+                                CharacterBudget.group(p.tokens),
+                            ) + (if (p.inPrompt) "" else stringResource(R.string.rp_part_outside_prompt)),
                             style = MaterialTheme.typography.labelSmall,
                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
                         )
@@ -314,16 +335,21 @@ private fun ContextBudgetCard(report: CharacterBudget.Report, modelName: String?
                 }
                 if (report.loreEntries > 0) {
                     Text(
-                        "Mundo: ${CharacterBudget.group(report.loreEntries)} entradas · entran hasta " +
-                            "${CharacterBudget.group(report.loreMaxEntries)} por turno.",
+                        stringResource(
+                            R.string.rp_world_entries,
+                            CharacterBudget.group(report.loreEntries),
+                            CharacterBudget.group(report.loreMaxEntries),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 if (report.greetingCount > 0) {
                     Text(
-                        "Saludos: ${CharacterBudget.group(report.greetingCount)} · " +
-                            "${CharacterBudget.group(report.greetingChars)} caracteres en total" +
-                            (if (report.greetingPicked) " (medido el elegido)." else " (medido el más largo)."),
+                        stringResource(
+                            R.string.rp_greetings_summary,
+                            CharacterBudget.group(report.greetingCount),
+                            CharacterBudget.group(report.greetingChars),
+                        ) + (if (report.greetingPicked) stringResource(R.string.rp_measured_selected) else stringResource(R.string.rp_measured_longest)),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
@@ -350,7 +376,7 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
 }
 
 @Composable
-internal fun ExpandableBlock(title: String, text: String, emptyText: String = "Sin datos.") {
+internal fun ExpandableBlock(title: String, text: String, emptyText: String? = null) {
     var expanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -360,13 +386,13 @@ internal fun ExpandableBlock(title: String, text: String, emptyText: String = "S
         Column(Modifier.padding(12.dp)) {
             Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text(
-                text.ifBlank { emptyText },
+                text.ifBlank { emptyText ?: stringResource(R.string.rp_no_data) },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = TextOverflow.Ellipsis,
             )
             if (text.length > 180) {
-                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Mostrar menos" else "Mostrar más") }
+                TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) stringResource(R.string.rp_show_less) else stringResource(R.string.rp_show_more)) }
             }
         }
     }
@@ -387,4 +413,98 @@ private fun GreetingOption(text: String, selected: Boolean, onClick: () -> Unit)
             Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+private class AndroidCharacterBudgetStrings(private val context: Context) :
+    CharacterBudget.Strings {
+    override val partDescription: String
+        get() = context.getString(R.string.data_budget_part_description)
+    override val partPersonality: String
+        get() = context.getString(R.string.data_budget_part_personality)
+    override val partScenario: String
+        get() = context.getString(R.string.data_budget_part_scenario)
+    override val partExampleDialogue: String
+        get() = context.getString(R.string.data_budget_part_example_dialogue)
+    override val partSystemPrompt: String
+        get() = context.getString(R.string.data_budget_part_system_prompt)
+    override val partAuthorInstructions: String
+        get() = context.getString(R.string.data_budget_part_author_instructions)
+    override val partChosenGreeting: String
+        get() = context.getString(R.string.data_budget_part_greeting_chosen)
+    override val partAlternateGreetings: String
+        get() = context.getString(R.string.data_budget_part_alternate_greetings)
+    override val partLorebook: String
+        get() = context.getString(R.string.data_budget_part_lorebook)
+    override val partCreatorNotes: String
+        get() = context.getString(R.string.data_budget_part_creator_notes)
+
+    override fun warningNoModel(): String =
+        context.getString(R.string.data_budget_warning_no_model)
+
+    override fun warningOverflow(promptTokens: String, maxTokens: String, percent: Int): String =
+        context.getString(
+            R.string.data_budget_warning_overflow,
+            promptTokens,
+            maxTokens,
+            percent,
+        )
+
+    override fun warningHighUsage(
+        percent: Int,
+        promptTokens: String,
+        maxTokens: String,
+        freeTokens: String,
+    ): String =
+        context.getString(
+            R.string.data_budget_warning_high_usage,
+            percent,
+            promptTokens,
+            maxTokens,
+            freeTokens,
+        )
+
+    override fun warningHeaviestPart(
+        label: String,
+        chars: String,
+        tokens: String,
+        percent: Int,
+    ): String =
+        context.getString(
+            R.string.data_budget_warning_heaviest,
+            label,
+            chars,
+            tokens,
+            percent,
+        )
+
+    override fun warningHugeGreeting(tokens: String, percent: Int): String =
+        context.getString(R.string.data_budget_warning_huge_greeting, tokens, percent)
+
+    override fun warningManyAlternates(count: String, chars: String): String =
+        context.getString(R.string.data_budget_warning_many_alternates, count, chars)
+
+    override fun warningExampleBlocks(blocks: String, biggest: String): String =
+        context.getString(R.string.data_budget_warning_example_blocks, blocks, biggest)
+
+    override fun warningLoreTooBig(entries: String, tokens: String, maxEntries: String): String =
+        context.getString(
+            R.string.data_budget_warning_lore_too_big,
+            entries,
+            tokens,
+            maxEntries,
+        )
+
+    override fun warningLoreBig(
+        entries: String,
+        tokens: String,
+        maxEntries: String,
+        biggest: String,
+    ): String =
+        context.getString(
+            R.string.data_budget_warning_lore_big,
+            entries,
+            tokens,
+            maxEntries,
+            biggest,
+        )
 }

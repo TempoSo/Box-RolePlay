@@ -96,6 +96,7 @@ import com.google.ai.edge.gallery.data.BooleanSwitchConfig
 import com.google.ai.edge.gallery.data.BottomSheetSelectorConfig
 import com.google.ai.edge.gallery.data.BottomSheetSelectorItem
 import com.google.ai.edge.gallery.data.Config
+import com.google.ai.edge.gallery.data.ConfigKey
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.LabelConfig
 import com.google.ai.edge.gallery.data.NumberSliderConfig
@@ -114,6 +115,10 @@ private val TABS =
     Tab(labelResId = R.string.config_dialog_tab_model_configs),
     Tab(labelResId = R.string.config_dialog_tab_system_prompt),
   )
+
+@Composable
+private fun localizedConfigLabel(key: ConfigKey): String =
+  ConfigKeys.labelRes(key)?.let { stringResource(it) } ?: key.label
 
 /**
  * Displays a configuration dialog allowing users to modify settings through various input controls.
@@ -244,7 +249,7 @@ fun ConfigDialog(
           ) {
             // Cancel button.
             if (showCancel) {
-              TextButton(onClick = { onDismissed() }) { Text("Cancelar") }
+              TextButton(onClick = { onDismissed() }) { Text(stringResource(R.string.cancel)) }
             }
 
             // Ok button
@@ -302,7 +307,7 @@ fun ConfigEditorsPanel(configs: List<Config>, values: SnapshotStateMap<String, A
 fun LabelRow(config: LabelConfig, values: SnapshotStateMap<String, Any>) {
   Column(modifier = Modifier.fillMaxWidth()) {
     // Field label.
-    Text(config.key.label, style = MaterialTheme.typography.titleSmall)
+    Text(localizedConfigLabel(config.key), style = MaterialTheme.typography.titleSmall)
     // Content label.
     val label =
       try {
@@ -347,7 +352,7 @@ fun NumberSliderRow(config: NumberSliderConfig, values: SnapshotStateMap<String,
 
   Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
     // Field label.
-    Text(config.key.label, style = MaterialTheme.typography.titleSmall)
+    Text(localizedConfigLabel(config.key), style = MaterialTheme.typography.titleSmall)
 
     // Controls row.
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -466,7 +471,7 @@ fun BooleanSwitchRow(config: BooleanSwitchConfig, values: SnapshotStateMap<Strin
       false
     }
   Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-    Text(config.key.label, style = MaterialTheme.typography.titleSmall)
+    Text(localizedConfigLabel(config.key), style = MaterialTheme.typography.titleSmall)
     Switch(checked = switchValue, onCheckedChange = { values[config.key.label] = it })
   }
 }
@@ -487,7 +492,7 @@ fun SegmentedButtonRow(config: SegmentedButtonConfig, values: SnapshotStateMap<S
   }
 
   Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-    Text(config.key.label, style = MaterialTheme.typography.titleSmall)
+    Text(localizedConfigLabel(config.key), style = MaterialTheme.typography.titleSmall)
     MultiChoiceSegmentedButtonRow {
       config.options.forEachIndexed { index, label ->
         SegmentedButton(
@@ -523,7 +528,7 @@ fun SegmentedButtonRow(config: SegmentedButtonConfig, values: SnapshotStateMap<S
     val selectedLabel = config.options.filterIndexed { i, _ -> selectionStates[i] }.firstOrNull() ?: ""
     if (selectedLabel.equals("NPU", ignoreCase = true)) {
       Text(
-        "Experimental: requiere hardware con NPU en este dispositivo",
+        stringResource(R.string.common_experimental_npu_required),
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(top = 4.dp),
@@ -564,7 +569,7 @@ fun BottomSheetSelectorRow(
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     if (showLabel) {
-      Text(config.key.label, style = MaterialTheme.typography.titleSmall)
+      Text(localizedConfigLabel(config.key), style = MaterialTheme.typography.titleSmall)
     }
     Row(
       horizontalArrangement = Arrangement.SpaceBetween,

@@ -38,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.AutoTune
@@ -148,7 +150,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             for (c in cands) {
               if (c.encode() in measured) continue
               n++
-              progress = "Auto-optimizando $name · etapa ${si + 1} de 5 (${stage.param}) · prueba $n"
+              progress = context.getString(R.string.app_bench_auto_progress, name, si + 1, stage.param, n)
               val row = BenchRunner.measure(context, modelManagerViewModel, task, m, maxTokens, c, 1, true, { status = it }, prefillTokens = minOf(prefillTokens, 64))
               store.add(row)
               rows = store.load()
@@ -156,14 +158,14 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             }
             best = AutoTune.pickWinner(cands, measured)
           }
-          summary.append("Mejor para $name: ${best.label()}\n")
+          summary.append(context.getString(R.string.app_bench_auto_best_line, name, best.label()))
         }
       } catch (_: CancellationException) {
       } finally {
         running = false
         status = ""
         progress = ""
-        if (summary.isNotEmpty()) appliedNote = summary.toString().trim() + "\nPulsa «Aplicar la mejor a mis chats» en el modelo para usarla."
+        if (summary.isNotEmpty()) appliedNote = summary.toString().trim() + "\n" + context.getString(R.string.app_bench_auto_apply_hint)
       }
     }
   }
@@ -189,7 +191,12 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     job = scope.launch {
       try {
         jobs.forEachIndexed { i, job ->
-          progress = "Prueba ${i + 1} de ${jobs.size}: ${job.model.displayName.ifBlank { job.model.name }}" + (if (job.tag.isNotEmpty()) " (${job.tag})" else "")
+          progress = context.getString(
+            R.string.app_bench_progress_test,
+            i + 1,
+            jobs.size,
+            job.model.displayName.ifBlank { job.model.name },
+          ) + (if (job.tag.isNotEmpty()) context.getString(R.string.app_bench_progress_tag, job.tag) else "")
           val row =
             BenchRunner.measure(
               context,
@@ -216,7 +223,11 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
     }
   }
 
-  NexoScaffold(title = "Prueba de rendimiento de modelos", subtitle = "Mide la velocidad de tus modelos, uno por uno", onBack = { if (!running) onBack() }) {
+  NexoScaffold(
+    title = stringResource(R.string.app_bench_title),
+    subtitle = stringResource(R.string.app_bench_subtitle),
+    onBack = { if (!running) onBack() },
+  ) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -224,23 +235,23 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       if (running) {
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Trabajando…", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.app_bench_working), style = MaterialTheme.typography.titleMedium)
             Text(progress, style = MaterialTheme.typography.bodyMedium)
             Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(
-              "Mantén el teléfono conectado y la aplicación abierta: la pantalla no se apaga mientras mide.",
+              stringResource(R.string.app_bench_keep_awake),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { job?.cancel() }) { Text("Cancelar") }
+            OutlinedButton(onClick = { job?.cancel() }) { Text(stringResource(R.string.app_bench_cancel)) }
           }
         }
         return@Column
       }
 
       Text(
-        "Las cifras de GGUF y de LiteRT las mide cada motor a su manera: compara siempre dentro del mismo motor.",
+        stringResource(R.string.app_bench_engine_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -255,18 +266,22 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-              if (best != null) "RECOMENDADO PARA TU DISPOSITIVO" else "SUPOSICIÓN SIN MEDIR",
+              stringResource(
+                if (best != null) R.string.app_bench_recommended_device else R.string.app_bench_unmeasured_guess
+              ),
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.primary,
             )
             Text(best?.model ?: guess!!, style = MaterialTheme.typography.titleMedium)
             Text(
               if (best != null)
-                "Mejor equilibrio entre generación (50 %), lectura (20 %) y memoria (30 %) entre lo que has medido. " +
-                  "Puntuación ${"%.0f".format(BenchMath.score(best, totalRamMb))}/100 · ${"%.1f".format(best.decodeTps)} t/s."
+                stringResource(
+                  R.string.app_bench_recommend_best_desc,
+                  "%.0f".format(BenchMath.score(best, totalRamMb)),
+                  "%.1f".format(best.decodeTps),
+                )
               else
-                "Es el modelo más grande que cabe cómodo en tu RAM (${totalRamMb / 1024} GB, tope 40 %). " +
-                  "Mídelo abajo para confirmarlo.",
+                stringResource(R.string.app_bench_recommend_guess_desc, totalRamMb / 1024),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -275,10 +290,10 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       }
 
       // ── Selección ──
-      Text("Elige los modelos", style = MaterialTheme.typography.titleSmall)
+      Text(stringResource(R.string.app_bench_choose_models), style = MaterialTheme.typography.titleSmall)
       if (models.isEmpty()) {
         Text(
-          "No hay modelos descargados o importados. Impórtalos en el Gestor de modelos.",
+          stringResource(R.string.app_bench_no_models),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.error,
         )
@@ -295,7 +310,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               Text(m.displayName.ifBlank { m.name }, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
               Text(
                 (if (m.runtimeHelper is LlamaCppModelHelper) "GGUF" else "LiteRT") + " · ${DownloadLinkFormat.size(m.totalBytes)}" +
-                  (last?.let { " · ${"%.1f".format(it.decodeTps)} t/s" } ?: " · sin medir"),
+                  (last?.let { " · ${"%.1f".format(it.decodeTps)} t/s" } ?: stringResource(R.string.app_bench_not_measured)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -306,27 +321,49 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       // ── Controles de la medición ──
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text("Cómo medir", style = MaterialTheme.typography.titleSmall)
+          Text(stringResource(R.string.app_bench_how_to_measure), style = MaterialTheme.typography.titleSmall)
           Text(
-            "Misma configuración para todos los modelos marcados, así las cifras se pueden comparar.",
+            stringResource(R.string.app_bench_same_config),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          BenchSlider("Tokens de prefill (lectura de la indicación)", prefillTokens, 16, 4096, 16) { prefillTokens = it }
-          BenchSlider("Tokens de decodificación (generación)", decodeTokens, 16, 1024, 16) { decodeTokens = it }
-          BenchSlider("Número de pasadas (se promedian)", runs, 1, 10, 1) { runs = it }
+          BenchSlider(
+            stringResource(R.string.app_bench_prefill_label),
+            prefillTokens,
+            16,
+            4096,
+            16,
+          ) { prefillTokens = it }
+          BenchSlider(
+            stringResource(R.string.app_bench_decode_label),
+            decodeTokens,
+            16,
+            1024,
+            16,
+          ) { decodeTokens = it }
+          BenchSlider(
+            stringResource(R.string.app_bench_runs_label),
+            runs,
+            1,
+            10,
+            1,
+          ) { runs = it }
           if (acceleratorOptions.isNotEmpty()) {
-            Text("Acelerador (LiteRT)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+            Text(
+              stringResource(R.string.app_bench_accelerator_heading),
+              style = MaterialTheme.typography.labelMedium,
+              modifier = Modifier.padding(top = 4.dp),
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               FilterChip(
                 selected = accelerator.isBlank() && !compareAccel,
                 onClick = { accelerator = ""; compareAccel = false },
-                label = { Text("Auto") },
+                label = { Text(stringResource(R.string.app_bench_accel_auto)) },
               )
               FilterChip(
                 selected = compareAccel,
                 onClick = { compareAccel = !compareAccel; accelerator = "" },
-                label = { Text("Comparar motores") },
+                label = { Text(stringResource(R.string.app_bench_compare_engines)) },
               )
               acceleratorOptions.forEach { label ->
                 FilterChip(
@@ -337,12 +374,14 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               }
             }
             Text(
-              when {
-                anyGguf && compareAccel -> "Los GGUF siempre corren en CPU: la comparación solo afecta a los LiteRT marcados."
-                compareAccel -> "Cada modelo LiteRT se mide con todos sus motores (CPU, GPU…) para ver cuál va mejor aquí."
-                anyGguf -> "Los GGUF siempre corren en CPU: el acelerador solo afecta a los LiteRT marcados."
-                else -> "Auto usa el predeterminado de cada modelo."
-              },
+              stringResource(
+                when {
+                  anyGguf && compareAccel -> R.string.app_bench_gguf_compare_note
+                  compareAccel -> R.string.app_bench_compare_note
+                  anyGguf -> R.string.app_bench_gguf_accel_note
+                  else -> R.string.app_bench_auto_note
+                }
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -351,33 +390,48 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Switch(checked = warmup, onCheckedChange = { warmup = it })
-        Text("Pasada de calentamiento previa (no cuenta)", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.app_bench_warmup_label), style = MaterialTheme.typography.bodySmall)
       }
 
       if (anyGguf) {
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ajustes del motor GGUF (solo prueba de rendimiento)", style = MaterialTheme.typography.titleSmall)
             Text(
-              "Son independientes de los ajustes de tus chats: aquí puedes probar sin tocar nada de ellos.",
+              stringResource(R.string.app_bench_gguf_settings_title),
+              style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+              stringResource(R.string.app_bench_gguf_settings_desc),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              NumField("Hilos (0=auto)", cfg.threads, Modifier.weight(1f)) { setCfg(cfg.copy(threads = it.coerceIn(0, 16))) }
-              NumField("Hilos lectura (0=igual)", cfg.threadsBatch, Modifier.weight(1f)) { setCfg(cfg.copy(threadsBatch = it.coerceIn(0, 16))) }
+              NumField(
+                stringResource(R.string.app_bench_threads_label),
+                cfg.threads,
+                Modifier.weight(1f),
+              ) { setCfg(cfg.copy(threads = it.coerceIn(0, 16))) }
+              NumField(
+                stringResource(R.string.app_bench_threads_batch_label),
+                cfg.threadsBatch,
+                Modifier.weight(1f),
+              ) { setCfg(cfg.copy(threadsBatch = it.coerceIn(0, 16))) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               NumField("nBatch", cfg.nBatch, Modifier.weight(1f)) { setCfg(cfg.copy(nBatch = it.coerceIn(1, 4096))) }
               NumField("nUBatch", cfg.nUBatch, Modifier.weight(1f)) { setCfg(cfg.copy(nUBatch = it.coerceIn(1, 4096))) }
             }
-            Text("Atención flash", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.app_bench_flash_heading), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf("Auto", "Apagado", "Encendido").forEachIndexed { i, l ->
+              listOf(
+                stringResource(R.string.app_bench_flash_auto),
+                stringResource(R.string.app_bench_flash_off),
+                stringResource(R.string.app_bench_flash_on),
+              ).forEachIndexed { i, l ->
                 FilterChip(selected = cfg.flash == i, onClick = { setCfg(cfg.copy(flash = i)) }, label = { Text(l) })
               }
             }
-            Text("Tipo de KV", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.app_bench_kv_type), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               BenchCfg.KV.forEachIndexed { i, l ->
                 FilterChip(selected = cfg.kv == i, onClick = { setCfg(cfg.copy(kv = i)) }, label = { Text(l) })
@@ -385,13 +439,23 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Switch(checked = cfg.repack, onCheckedChange = { setCfg(cfg.copy(repack = it)) })
-              Text("Reempaquetar", style = MaterialTheme.typography.bodySmall)
+              Text(stringResource(R.string.app_bench_repack), style = MaterialTheme.typography.bodySmall)
               Switch(checked = cfg.noMmap, onCheckedChange = { setCfg(cfg.copy(noMmap = it)) })
-              Text("Sin mmap", style = MaterialTheme.typography.bodySmall)
+              Text(stringResource(R.string.app_bench_no_mmap), style = MaterialTheme.typography.bodySmall)
             }
-            Text("Barrido automático: prueba cada valor, uno tras otro", style = MaterialTheme.typography.labelMedium)
+            Text(
+              stringResource(R.string.app_bench_sweep_heading),
+              style = MaterialTheme.typography.labelMedium,
+            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              listOf("" to "Ninguno", "nbatch" to "nBatch", "hilos" to "Hilos", "hilosl" to "Hilos lectura", "flash" to "Atención flash", "kv" to "KV").forEach { (k, l) ->
+              listOf(
+                "" to stringResource(R.string.app_bench_sweep_none),
+                "nbatch" to "nBatch",
+                "hilos" to stringResource(R.string.app_bench_sweep_threads),
+                "hilosl" to stringResource(R.string.app_bench_sweep_threads_read),
+                "flash" to stringResource(R.string.app_bench_sweep_flash),
+                "kv" to stringResource(R.string.app_bench_sweep_kv),
+              ).forEach { (k, l) ->
                 FilterChip(selected = sweepParam == k, onClick = { sweepParam = k }, label = { Text(l) })
               }
             }
@@ -399,13 +463,13 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               OutlinedTextField(
                 value = sweepText,
                 onValueChange = { sweepText = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }.take(40) },
-                label = { Text("Valores (ej. 64, 128, 512)") },
-                supportingText = { Text("Atención flash: 0 auto, 1 apagado, 2 encendido · KV: 0 f32, 1 f16, 2 bf16, 3 q8_0, 6 q4_0 · Hilos: 0 = auto · El contexto va fijo en 2048 (es de chats, no afecta la velocidad)") },
+                label = { Text(stringResource(R.string.app_bench_sweep_values_label)) },
+                supportingText = { Text(stringResource(R.string.app_bench_sweep_values_support)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
               Text(
-                "Cada valor recarga el modelo: ${BenchMath.parseSweep(sweepText).size} pruebas por modelo GGUF.",
+                stringResource(R.string.app_bench_sweep_reload_note, BenchMath.parseSweep(sweepText).size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -414,17 +478,26 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
         }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(enabled = selected.isNotEmpty(), onClick = { run() }) { Text("Ejecutar (${selected.size})") }
-        if (anyGguf) {
-          OutlinedButton(onClick = { runAuto() }) { Text("Auto-optimizar") }
+        Button(enabled = selected.isNotEmpty(), onClick = { run() }) {
+          Text(stringResource(R.string.app_bench_run_button, selected.size))
         }
-        TextButton(onClick = { showPrompt = !showPrompt }) { Text(if (showPrompt) "Ocultar indicación" else "Ver indicación") }
+        if (anyGguf) {
+          OutlinedButton(onClick = { runAuto() }) { Text(stringResource(R.string.app_bench_auto_optimize)) }
+        }
+        TextButton(onClick = { showPrompt = !showPrompt }) {
+          Text(
+            stringResource(
+              if (showPrompt) R.string.app_bench_hide_prompt else R.string.app_bench_show_prompt
+            )
+          )
+        }
       }
       if (anyGguf) {
         Text(
-          "Auto-optimizar prueba hilos, hilos de lectura, nBatch, atención flash y KV por etapas (hasta " +
-            "${AutoTune.maxTests(Runtime.getRuntime().availableProcessors())} pruebas por modelo, unos 15–20 min) y deja fijo el ganador de cada etapa. " +
-            "Usa 1 pasada con calentamiento y máx. 64 tokens. Mantén el teléfono conectado.",
+          stringResource(
+            R.string.app_bench_auto_desc,
+            AutoTune.maxTests(Runtime.getRuntime().availableProcessors()),
+          ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -436,8 +509,8 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
       // ── Resultados ──
       if (rows.isNotEmpty()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("Resultados", style = MaterialTheme.typography.titleSmall)
-          TextButton(onClick = { store.clear(); rows = emptyList() }) { Text("Borrar") }
+          Text(stringResource(R.string.app_bench_results), style = MaterialTheme.typography.titleSmall)
+          TextButton(onClick = { store.clear(); rows = emptyList() }) { Text(stringResource(R.string.app_bench_clear)) }
         }
         val ranked = BenchMath.rank(rows, totalRamMb)
         appliedNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
@@ -451,7 +524,7 @@ fun BenchmarkAppScreen(modelManagerViewModel: ModelManagerViewModel, onBack: () 
               val ps = EnginePerfStore(context)
               ps.save(ps.load().copy(threads = c.threads, nBatch = c.nBatch, nUBatch = c.nUBatch,
                 flashAttn = c.flash, kvType = c.kv, noMmap = c.noMmap, repack = c.repack, threadsBatch = c.threadsBatch))
-              appliedNote = "Aplicado a tus chats: ${c.label()} (el contexto no se cambia)."
+              appliedNote = context.getString(R.string.app_bench_applied_note, c.label())
             },
           )
         }
@@ -509,46 +582,75 @@ private fun ModelResults(pos: Int, top: BenchRow, all: List<BenchRow>, totalRamM
         Text("${"%.0f".format(BenchMath.score(top, totalRamMb))} pts", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
       }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Metric("%.1f".format(top.decodeTps), "generación t/s")
-        Metric("%.1f".format(top.prefillTps), "lectura t/s")
+        Metric("%.1f".format(top.decodeTps), stringResource(R.string.app_bench_metric_generation))
+        Metric("%.1f".format(top.prefillTps), stringResource(R.string.app_bench_metric_reading))
       }
+      val accelSuffix = if (top.accel.isNotBlank()) " · ${top.accel}" else ""
       Text(
-        top.engine + (if (top.accel.isNotBlank()) " · ${top.accel}" else "") +
-          " · 1.er token ${"%.1f".format(top.ttftMs / 1000f)} s · indicación ${if (top.promptExact) "" else "≈"}${top.promptTokens} tok · " +
-          "${top.outTokens} tok generados · RAM ${"%.2f".format(top.ramMb / 1024f)} GB · carga ${"%.0f".format(top.loadSec)} s · " +
-          "${top.reps} pasada(s) · total ${"%.0f".format(top.totalSec)} s",
+        stringResource(
+          R.string.app_bench_metrics_detail,
+          top.engine,
+          accelSuffix,
+          "%.1f".format(top.ttftMs / 1000f),
+          if (top.promptExact) "" else "≈",
+          top.promptTokens,
+          top.outTokens,
+          "%.2f".format(top.ramMb / 1024f),
+          "%.0f".format(top.loadSec),
+          top.reps,
+          "%.0f".format(top.totalSec),
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (top.engine == "GGUF") {
-        Text("Configuraciones probadas (por puntuación):", style = MaterialTheme.typography.labelMedium)
+        Text(
+          stringResource(R.string.app_bench_tested_configs),
+          style = MaterialTheme.typography.labelMedium,
+        )
         all.sortedByDescending { BenchMath.score(it, totalRamMb) }.forEach { r ->
           val best = r === top
           Text(
-            (if (best) "★ " else "• ") + BenchCfg.parse(r.cfg).label() +
-              "\n   ${"%.1f".format(r.decodeTps)} t/s generación · ${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
+            (if (best) "★ " else "• ") + BenchCfg.parse(r.cfg).label() + "\n   " +
+              stringResource(
+                R.string.app_bench_config_row_detail,
+                "%.1f".format(r.decodeTps),
+                "%.1f".format(r.prefillTps),
+                "%.1f".format(r.ramMb / 1024f),
+              ),
             style = MaterialTheme.typography.bodySmall,
             color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        OutlinedButton(onClick = onApply) { Text("Aplicar la mejor a mis chats") }
+        OutlinedButton(onClick = onApply) {
+          Text(stringResource(R.string.app_bench_apply_best))
+        }
       } else if (all.map { it.accel }.distinct().size > 1) {
         // El mismo modelo medido con varios motores: se comparan aquí, en una sola tarjeta.
-        Text("Motores medidos (por puntuación):", style = MaterialTheme.typography.labelMedium)
+        Text(
+          stringResource(R.string.app_bench_measured_engines),
+          style = MaterialTheme.typography.labelMedium,
+        )
         all.groupBy { it.accel }
           .map { (_, v) -> v.maxBy { BenchMath.score(it, totalRamMb) } }
           .sortedByDescending { BenchMath.score(it, totalRamMb) }
           .forEach { r ->
             val best = r.accel == top.accel
             Text(
-              (if (best) "★ " else "• ") + "${r.accel} · ${"%.1f".format(r.decodeTps)} t/s generación · " +
-                "${"%.1f".format(r.prefillTps)} t/s lectura · RAM ${"%.1f".format(r.ramMb / 1024f)} GB",
+              (if (best) "★ " else "• ") +
+                stringResource(
+                  R.string.app_bench_engine_row_detail,
+                  r.accel,
+                  "%.1f".format(r.decodeTps),
+                  "%.1f".format(r.prefillTps),
+                  "%.1f".format(r.ramMb / 1024f),
+                ),
               style = MaterialTheme.typography.bodySmall,
               color = if (best) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         Text(
-          "Elige el ganador en Modelos → Editar → Motor.",
+          stringResource(R.string.app_bench_choose_winner_hint),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -66,11 +66,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.store.StoreCard
 import com.google.ai.edge.gallery.store.StoreImages
 import com.google.ai.edge.gallery.store.StoreSort
@@ -106,11 +108,19 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
   pendingLore?.let { lore ->
     AlertDialog(
       onDismissRequest = { viewModel.dismissLore() },
-      title = { Text("Libro de contexto: ${lore.name}") },
+      title = { Text(stringResource(R.string.app_store_lore_dialog_title, lore.name)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("${lore.entryCount} entradas. Elige el personaje al que se añaden (las entradas que ya tiene se conservan).", style = MaterialTheme.typography.bodySmall)
-          if (characters.isEmpty()) Text("Aún no tienes personajes.", style = MaterialTheme.typography.bodyMedium)
+          Text(
+            stringResource(R.string.app_store_lore_dialog_text, lore.entryCount),
+            style = MaterialTheme.typography.bodySmall,
+          )
+          if (characters.isEmpty()) {
+            Text(
+              stringResource(R.string.app_store_no_characters),
+              style = MaterialTheme.typography.bodyMedium,
+            )
+          }
           LazyColumn(Modifier.heightIn(max = 280.dp)) {
             items(characters, key = { it.id }) { c ->
               TextButton(onClick = { viewModel.attachLore(c.id) }, modifier = Modifier.fillMaxWidth()) {
@@ -121,22 +131,31 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
         }
       },
       confirmButton = {},
-      dismissButton = { TextButton(onClick = { viewModel.dismissLore() }) { Text("Cancelar") } },
+      dismissButton = {
+        TextButton(onClick = { viewModel.dismissLore() }) {
+          Text(stringResource(R.string.app_store_cancel))
+        }
+      },
     )
   }
 
   if (confirmNsfw) {
     AlertDialog(
       onDismissRequest = { confirmNsfw = false },
-      title = { Text("Contenido para adultos") },
+      title = { Text(stringResource(R.string.app_store_adult_title)) },
       text = {
-        Text(
-          "Se mostrarán tarjetas marcadas como NSFW (+18) por sus autores. Son contenido de terceros, sin revisar por Nexo. " +
-            "Actívalo solo si eres mayor de edad."
-        )
+        Text(stringResource(R.string.app_store_adult_message))
       },
-      confirmButton = { TextButton(onClick = { confirmNsfw = false; viewModel.setNsfw(true) }) { Text("Soy mayor de 18, activar") } },
-      dismissButton = { TextButton(onClick = { confirmNsfw = false }) { Text("Cancelar") } },
+      confirmButton = {
+        TextButton(onClick = { confirmNsfw = false; viewModel.setNsfw(true) }) {
+          Text(stringResource(R.string.app_store_adult_confirm))
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { confirmNsfw = false }) {
+          Text(stringResource(R.string.app_store_cancel))
+        }
+      },
     )
   }
 
@@ -150,40 +169,52 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
   if (showLink) {
     AlertDialog(
       onDismissRequest = { showLink = false },
-      title = { Text("Importar por enlace o ID") },
+      title = { Text(stringResource(R.string.app_store_import_link_title)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            "Chub (usuario/proyecto), libro de contexto de Chub (se añade a un personaje), Pygmalion, RisuRealm, AI Character Cards (AICC/autor/tarjeta), Perchance (experimental), JannyAI (puede fallar por su protección antibots) o un enlace directo a .png/.json.",
+            stringResource(R.string.app_store_import_link_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          OutlinedTextField(value = link, onValueChange = { link = it }, label = { Text("Enlace o ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(
+            value = link,
+            onValueChange = { link = it },
+            label = { Text(stringResource(R.string.app_store_link_or_id)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
         }
       },
       confirmButton = {
-        TextButton(enabled = link.isNotBlank() && busyId == null, onClick = { viewModel.addFromLink(link); link = ""; showLink = false }) { Text("Añadir") }
+        TextButton(enabled = link.isNotBlank() && busyId == null, onClick = { viewModel.addFromLink(link); link = ""; showLink = false }) {
+          Text(stringResource(R.string.app_store_add))
+        }
       },
-      dismissButton = { TextButton(onClick = { showLink = false }) { Text("Cancelar") } },
+      dismissButton = {
+        TextButton(onClick = { showLink = false }) {
+          Text(stringResource(R.string.app_store_cancel))
+        }
+      },
     )
   }
 
   if (showJump) {
     AlertDialog(
       onDismissRequest = { showJump = false },
-      title = { Text("Ir a una página") },
+      title = { Text(stringResource(R.string.app_store_jump_title)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(
-            if (totalPages != null) "Hay $totalPages páginas. Escribe a cuál quieres ir."
-            else "Escribe el número de página. El total se descubre al cargarla.",
+            if (totalPages != null) stringResource(R.string.app_store_jump_total, totalPages!!)
+            else stringResource(R.string.app_store_jump_no_total),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           OutlinedTextField(
             value = jumpInput,
             onValueChange = { jumpInput = it.filter { ch -> ch.isDigit() } },
-            label = { Text("Página") },
+            label = { Text(stringResource(R.string.app_store_page)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
@@ -199,9 +230,13 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
           val n = jumpInput.toIntOrNull()
           if (n != null && n >= 1) viewModel.goTo(n)
           showJump = false
-        }) { Text("Ir") }
+        }) { Text(stringResource(R.string.app_store_go)) }
       },
-      dismissButton = { TextButton(onClick = { showJump = false }) { Text("Cancelar") } },
+      dismissButton = {
+        TextButton(onClick = { showJump = false }) {
+          Text(stringResource(R.string.app_store_cancel))
+        }
+      },
     )
   }
 
@@ -215,7 +250,11 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
     )
   }
 
-  NexoScaffold(title = "Tienda de personajes", subtitle = "Tarjetas de Chub y otras fuentes", onBack = onBack) {
+  NexoScaffold(
+    title = stringResource(R.string.app_store_title),
+    subtitle = stringResource(R.string.app_store_subtitle),
+    onBack = onBack,
+  ) {
     Column(Modifier.fillMaxSize()) {
       Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
@@ -224,7 +263,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
         OutlinedTextField(
           value = text,
           onValueChange = { viewModel.text.value = it },
-          placeholder = { Text("Buscar personajes en Chub") },
+          placeholder = { Text(stringResource(R.string.app_store_search_placeholder)) },
           leadingIcon = { Icon(Icons.Rounded.Search, null) },
           singleLine = true,
           shape = RoundedCornerShape(28.dp),
@@ -232,14 +271,25 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
           keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
           modifier = Modifier.weight(1f),
         )
-        IconButton(onClick = { viewModel.random() }, enabled = !loading) { Icon(Icons.Rounded.Shuffle, "Página aleatoria") }
+        IconButton(onClick = { viewModel.random() }, enabled = !loading) {
+          Icon(Icons.Rounded.Shuffle, stringResource(R.string.app_store_random_page_cd))
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           IconButton(onClick = { viewModel.randomCharacter() }, enabled = !loading && busyId == null) {
-            Icon(Icons.Rounded.Casino, "¿No encuentras lo que quieres? Trae un personaje aleatorio")
+            Icon(
+              Icons.Rounded.Casino,
+              stringResource(R.string.app_store_random_character_cd),
+            )
           }
-          Text("Sorpréndeme", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+          Text(
+            stringResource(R.string.app_store_surprise_me),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+          )
         }
-        IconButton(onClick = { showLink = true }) { Icon(Icons.Rounded.Link, "Importar por enlace") }
+        IconButton(onClick = { showLink = true }) {
+          Icon(Icons.Rounded.Link, stringResource(R.string.app_store_import_link_cd))
+        }
       }
       LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -252,7 +302,7 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
           FilterChip(
             selected = nsfw,
             onClick = { if (nsfw) viewModel.setNsfw(false) else confirmNsfw = true },
-            label = { Text("+18") },
+            label = { Text(stringResource(R.string.app_store_nsfw)) },
           )
         }
       }
@@ -273,7 +323,10 @@ fun CharacterStoreScreen(onBack: () -> Unit, viewModel: CharacterStoreViewModel 
           Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             when {
               loading -> CircularProgressIndicator()
-              results.isEmpty() -> Text("Sin resultados.", style = MaterialTheme.typography.bodyMedium)
+              results.isEmpty() -> Text(
+                stringResource(R.string.app_store_no_results),
+                style = MaterialTheme.typography.bodyMedium,
+              )
               else -> PaginationBar(
                 page = page,
                 totalPages = totalPages,
@@ -318,7 +371,7 @@ private fun StoreCardTile(card: StoreCard, added: Boolean, busy: Boolean, anyBus
     }
     if (card.nsfw) {
       Text(
-        "+18",
+        stringResource(R.string.app_store_nsfw),
         Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(50)).background(Color(0xCCB3261E)).padding(horizontal = 8.dp, vertical = 3.dp),
         color = Color.White,
         style = MaterialTheme.typography.labelSmall,
@@ -344,8 +397,8 @@ private fun StoreCardTile(card: StoreCard, added: Boolean, busy: Boolean, anyBus
     ) {
       when {
         busy -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-        added -> Icon(Icons.Rounded.Check, "Ya añadido")
-        else -> Icon(Icons.Rounded.Visibility, "Ver ficha del personaje")
+        added -> Icon(Icons.Rounded.Check, stringResource(R.string.app_store_already_added_cd))
+        else -> Icon(Icons.Rounded.Visibility, stringResource(R.string.app_store_view_card_cd))
       }
     }
   }

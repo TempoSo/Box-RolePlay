@@ -31,24 +31,27 @@ import com.google.ai.edge.litertlm.tool
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 
-class AgentChatTask @Inject constructor() : CustomTask {
+class AgentChatTask
+@Inject
+constructor(@ApplicationContext private val context: Context) : CustomTask {
   private val agentTools = AgentTools()
 
   override val task: Task =
     Task(
       id = BuiltInTaskId.LLM_AGENT_CHAT,
-      label = "Habilidades del agente",
+      label = context.getString(R.string.ct_agent_task_label),
       category = Category.LLM,
       iconVectorResourceId = R.drawable.agent,
       newFeature = true,
       models = mutableListOf(),
-      description = "Charla con modelos de lenguaje locales usando habilidades y herramientas",
-      shortDescription = "Resuelve tareas con habilidades y herramientas",
+      description = context.getString(R.string.ct_agent_task_description),
+      shortDescription = context.getString(R.string.ct_agent_task_short_description),
       docUrl = "https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md",
       sourceCodeUrl =
         "https://github.com/google-ai-edge/gallery/blob/main/Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/",
@@ -126,7 +129,7 @@ class AgentChatTask @Inject constructor() : CustomTask {
 internal object AgentChatTaskModule {
   @Provides
   @IntoSet
-  fun provideTask(): CustomTask {
-    return AgentChatTask()
+  fun provideTask(@ApplicationContext context: Context): CustomTask {
+    return AgentChatTask(context)
   }
 }

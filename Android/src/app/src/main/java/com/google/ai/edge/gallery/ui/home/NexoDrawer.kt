@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.ui.home
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,17 +39,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterRepository
 import com.google.ai.edge.gallery.data.characters.PersonaRepository
 import com.google.ai.edge.gallery.data.local.ChatRepository
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,32 +74,34 @@ class NexoDrawerViewModel @Inject constructor(
   private val chatRepository: ChatRepository,
   characterRepository: CharacterRepository,
   personaRepository: PersonaRepository,
+  @ApplicationContext private val context: Context,
 ) : ViewModel() {
   val groups: StateFlow<List<DrawerGroup>> =
     combine(chatRepository.getAllConversations(), characterRepository.observeAll()) { convs, chars ->
       val byId = chars.associateBy { it.id }
       convs.groupBy { it.characterId }.map { (cid, list) ->
         when {
-          cid.isBlank() -> DrawerGroup("", "Chat libre", "", list)
-          cid.startsWith("scene:") -> DrawerGroup(cid, "Escenas", "", list)
-          else -> DrawerGroup(cid, byId[cid]?.name ?: "Sin personaje", byId[cid]?.avatarPath ?: "", list)
+          cid.isBlank() -> DrawerGroup("", context.getString(R.string.home_drawer_free_chat), "", list)
+          cid.startsWith("scene:") -> DrawerGroup(cid, context.getString(R.string.home_drawer_scenes), "", list)
+          else -> DrawerGroup(cid, byId[cid]?.name ?: context.getString(R.string.home_drawer_no_character), byId[cid]?.avatarPath ?: "", list)
         }
       }.sortedByDescending { g -> g.chats.maxOf { it.updatedAt } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val personaName: StateFlow<String> =
-    personaRepository.observeAll().map { list -> (list.firstOrNull { it.isActive } ?: list.firstOrNull())?.name ?: "Usuario" }
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Usuario")
+    personaRepository.observeAll().map { list -> (list.firstOrNull { it.isActive } ?: list.firstOrNull())?.name ?: context.getString(R.string.home_drawer_user) }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), context.getString(R.string.home_drawer_user))
 
   fun delete(c: Conversation) {
     viewModelScope.launch { chatRepository.deleteConversation(c) }
   }
 }
 
+@Composable
 fun relativeTime(ts: Long, now: Long = System.currentTimeMillis()): String {
   val m = ((now - ts) / 60_000).coerceAtLeast(0)
   return when {
-    m < 1 -> "ahora"
+    m < 1 -> stringResource(R.string.home_drawer_time_now)
     m < 60 -> "${m}m"
     m < 60 * 24 -> "${m / 60}h"
     else -> "${m / (60 * 24)}d"
@@ -133,16 +139,16 @@ fun NexoDrawerContent(
     Text("Nexo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     OutlinedTextField(
       value = query, onValueChange = { query = it },
-      placeholder = { Text("Buscar chats") },
+      placeholder = { Text(stringResource(R.string.home_drawer_search_chats)) },
       leadingIcon = { Icon(Icons.Rounded.Search, null) },
       singleLine = true,
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
     )
-    DrawerRow(Icons.Rounded.People, "Personajes", onCharacters)
-    DrawerRow(Icons.Rounded.Apps, "Aplicaciones", onApps)
-    DrawerRow(Icons.Rounded.Memory, "Memoria a largo plazo", onMemory)
+    DrawerRow(Icons.Rounded.People, stringResource(R.string.home_drawer_characters), onCharacters)
+    DrawerRow(Icons.Rounded.Apps, stringResource(R.string.home_drawer_apps), onApps)
+    DrawerRow(Icons.Rounded.Memory, stringResource(R.string.home_drawer_memory), onMemory)
 
-    Text("Chats", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
+    Text(stringResource(R.string.home_drawer_chats), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
     val filtered = groups.map { g ->
       g.copy(chats = g.chats.filter { query.isBlank() || it.title.contains(query, true) || g.name.contains(query, true) })
     }.filter { it.chats.isNotEmpty() }
@@ -166,7 +172,7 @@ fun NexoDrawerContent(
           ) {
             Text(c.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             Text(relativeTime(c.updatedAt), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 6.dp))
-            IconButton(onClick = { viewModel.delete(c) }) { Icon(Icons.Rounded.Delete, "Borrar chat", tint = MaterialTheme.colorScheme.error) }
+            IconButton(onClick = { viewModel.delete(c) }) { Icon(Icons.Rounded.Delete, stringResource(R.string.home_drawer_delete_chat), tint = MaterialTheme.colorScheme.error) }
           }
         }
       }
@@ -175,9 +181,9 @@ fun NexoDrawerContent(
       NexoAvatar("", persona, 44.dp)
       Column(Modifier.weight(1f)) {
         Text(persona, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("Persona", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.home_drawer_persona), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
       }
-      IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Configuración") }
+      IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.home_settings_title)) }
     }
   }
 }

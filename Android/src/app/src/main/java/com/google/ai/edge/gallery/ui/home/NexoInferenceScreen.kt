@@ -44,11 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.EnginePerfStore
 import com.google.ai.edge.gallery.data.isGguf
@@ -106,16 +108,16 @@ fun NexoInferenceScreen(
   if (showSavePreset) {
     AlertDialog(
       onDismissRequest = { showSavePreset = false },
-      title = { Text("Guardar motor") },
+      title = { Text(stringResource(R.string.home_inference_save_engine_title)) },
       text = {
         Column {
           Text(
-            "Guarda el modelo, la visión, la persona, el muestreo y el rendimiento actuales para volver a ellos con un toque.",
+            stringResource(R.string.home_inference_save_engine_desc),
             style = MaterialTheme.typography.bodySmall,
           )
           OutlinedTextField(
             value = presetName, onValueChange = { presetName = it },
-            placeholder = { Text("p. ej., Rápido para el móvil") }, singleLine = true,
+            placeholder = { Text(stringResource(R.string.home_inference_save_engine_placeholder)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
           )
         }
@@ -148,9 +150,9 @@ fun NexoInferenceScreen(
             )
             presets = presetStore.all(); showSavePreset = false; presetName = ""
           },
-        ) { Text("Guardar") }
+        ) { Text(stringResource(R.string.home_action_save)) }
       },
-      dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text("Cancelar") } },
+      dismissButton = { TextButton(onClick = { showSavePreset = false }) { Text(stringResource(R.string.home_action_cancel)) } },
     )
   }
 
@@ -165,16 +167,16 @@ fun NexoInferenceScreen(
   }
 
   NexoScaffold(
-    title = "Configuración de inferencia",
-    subtitle = "Elige el modelo, la visión y tu persona para todos los chats",
+    title = stringResource(R.string.home_inference_title),
+    subtitle = stringResource(R.string.home_inference_subtitle),
     onBack = onBack,
   ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-      NexoSectionLabel("Motores guardados")
+      NexoSectionLabel(stringResource(R.string.home_inference_saved_engines))
       NexoActionCard(
         icon = Icons.Rounded.Bookmark,
-        title = "Guardar combinación actual",
-        subtitle = "Modelo, visión, persona, muestreo y rendimiento en un perfil",
+        title = stringResource(R.string.home_inference_save_current_title),
+        subtitle = stringResource(R.string.home_inference_save_current_subtitle),
         onClick = { showSavePreset = true },
         dashed = true,
       )
@@ -184,50 +186,52 @@ fun NexoInferenceScreen(
           title = pr.name,
           subtitle = listOfNotNull(
             pr.model.takeIf { it.isNotBlank() }?.let { n -> models.firstOrNull { it.name == n }?.let { m -> m.displayName.ifBlank { m.name } } ?: n },
-            pr.mmproj.takeIf { it.isNotBlank() }?.let { "visión" },
+            pr.mmproj.takeIf { it.isNotBlank() }?.let { context.getString(R.string.home_inference_vision) },
             personas.firstOrNull { it.id == pr.personaId }?.name,
             pr.samplerMode.takeIf { it.isNotBlank() },
-          ).joinToString(" · ").ifBlank { "Vacío" },
+          ).joinToString(" · ").ifBlank { context.getString(R.string.home_inference_empty) },
           onClick = {
             val missing = mutableListOf<String>()
             if (pr.model.isNotBlank()) {
-              if (models.any { it.name == pr.model }) onSelectModel(pr.model) else missing += "modelo"
+              if (models.any { it.name == pr.model }) onSelectModel(pr.model) else missing += context.getString(R.string.home_inference_missing_model)
             }
-            if (pr.mmproj.isNotBlank() && pr.mmproj !in mmprojFiles) missing += "visión"
+            if (pr.mmproj.isNotBlank() && pr.mmproj !in mmprojFiles) missing += context.getString(R.string.home_inference_vision)
             // BUG-018: una única vía de aplicación (la misma que usa el motor por personaje):
             // visión, rendimiento y muestreo. Así no quedan dos rutas que puedan diverger.
             EngineApply.applyBasics(context, pr)
             mmproj = pr.mmproj
             if (pr.personaId.isNotBlank()) {
               val persona = personas.firstOrNull { it.id == pr.personaId }
-              if (persona != null) viewModel.selectPersona(persona) else missing += "persona"
+              if (persona != null) viewModel.selectPersona(persona) else missing += context.getString(R.string.home_inference_missing_persona)
             }
-            note = "Motor «${pr.name}» aplicado" + if (missing.isEmpty()) "" else " (no se encontró: ${missing.joinToString()})"
+            note =
+              if (missing.isEmpty()) context.getString(R.string.home_inference_preset_applied, pr.name)
+              else context.getString(R.string.home_inference_preset_applied_missing, pr.name, missing.joinToString())
           },
           trailing = {
             IconButton(onClick = { presetStore.delete(pr.id); presets = presetStore.all() }) {
-              Icon(Icons.Rounded.Delete, "Borrar motor", tint = MaterialTheme.colorScheme.error)
+              Icon(Icons.Rounded.Delete, stringResource(R.string.home_inference_delete_engine), tint = MaterialTheme.colorScheme.error)
             }
           },
         )
       }
 
-      NexoSectionLabel("Mis modelos")
+      NexoSectionLabel(stringResource(R.string.home_inference_my_models))
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-        listOf("todos" to "TODOS", "gguf" to "GGUF", "litert" to "LITERT").forEach { (k, label) ->
+        listOf("todos" to stringResource(R.string.home_inference_filter_all), "gguf" to "GGUF", "litert" to "LITERT").forEach { (k, label) ->
           FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(label) })
         }
       }
       NexoActionCard(
         icon = Icons.Rounded.Download,
-        title = "Descargar modelos",
-        subtitle = "Abre el catálogo de Modelos: recomendados, ajuste a tu RAM y Hugging Face",
+        title = stringResource(R.string.home_inference_download_models),
+        subtitle = stringResource(R.string.home_inference_download_models_subtitle),
         onClick = onOpenCatalog,
       )
       NexoActionCard(
         icon = Icons.Rounded.Add,
-        title = "Añadir modelo personalizado",
-        subtitle = "Importa un archivo .gguf o .litertlm de tu teléfono",
+        title = stringResource(R.string.home_inference_add_custom_title),
+        subtitle = stringResource(R.string.home_inference_add_custom_subtitle),
         onClick = onAddModel,
         dashed = true,
       )
@@ -241,7 +245,7 @@ fun NexoInferenceScreen(
         }
       if (shown.isEmpty()) {
         Text(
-          "No hay modelos descargados o importados con este filtro.",
+          stringResource(R.string.home_inference_no_models),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(8.dp),
@@ -249,10 +253,11 @@ fun NexoInferenceScreen(
       }
       shown.forEach { m ->
         val isSel = m.name == selectedModel
+        val modelKind = if (m.isGguf()) "GGUF · llama.cpp" else "LiteRT-LM"
         NexoActionCard(
           icon = Icons.Rounded.Psychology,
           title = m.displayName.ifBlank { m.name },
-          subtitle = (if (m.isGguf()) "GGUF · llama.cpp" else "LiteRT-LM") + (if (isSel) " · en uso" else ""),
+          subtitle = if (isSel) context.getString(R.string.home_inference_model_in_use, modelKind) else modelKind,
           onClick = { onSelectModel(m.name) },
           selected = isSel,
           trailing =
@@ -266,12 +271,12 @@ fun NexoInferenceScreen(
         NexoSectionLabel("LiteRT-LM")
         NexoActionCard(
           icon = Icons.Rounded.Speed,
-          title = "Decodificación especulativa",
+          title = stringResource(R.string.home_inference_speculative_title),
           subtitle =
             when (speculativeSupport) {
-              false -> "El modelo seleccionado no la soporta; el interruptor no tendrá efecto."
-              true -> "Este modelo sí la soporta. Se aplica al volver a cargar el modelo."
-              null -> "Acelera la respuesta si el modelo la soporta. Se comprueba al cargar el modelo."
+              false -> stringResource(R.string.home_inference_speculative_unsupported)
+              true -> stringResource(R.string.home_inference_speculative_supported)
+              null -> stringResource(R.string.home_inference_speculative_unknown)
             },
           enabled = speculativeSupport != false,
           onClick = {
@@ -292,18 +297,18 @@ fun NexoInferenceScreen(
       }
 
       if (selectedIsGguf) {
-        NexoSectionLabel("Visión LLM (solo GGUF)")
+        NexoSectionLabel(stringResource(R.string.home_inference_vision_section))
         NexoActionCard(
           icon = Icons.Rounded.Add,
-          title = "Añadir proyector de visión (mmproj)",
-          subtitle = "Abre Modelos → Mis modelos para importar, elegir o borrar proyectores",
+          title = stringResource(R.string.home_inference_add_mmproj_title),
+          subtitle = stringResource(R.string.home_inference_add_mmproj_subtitle),
           onClick = onAddMmproj,
           dashed = true,
         )
         NexoActionCard(
           icon = Icons.Rounded.RemoveRedEye,
-          title = "Sin visión",
-          subtitle = "El modelo solo lee texto",
+          title = stringResource(R.string.home_inference_no_vision_title),
+          subtitle = stringResource(R.string.home_inference_no_vision_subtitle),
           onClick = {
             mmproj = ""
             perfStore.save(perfStore.load().copy(mmproj = ""))
@@ -314,24 +319,24 @@ fun NexoInferenceScreen(
           NexoActionCard(
             icon = Icons.Rounded.RemoveRedEye,
             title = f,
-            subtitle = "Debe ser de la misma familia y tamaño que el modelo",
+            subtitle = stringResource(R.string.home_inference_mmproj_hint),
             onClick = {
               mmproj = f
               perfStore.save(perfStore.load().copy(mmproj = f))
-              note = "Visión elegida. Vuelve a cargar el modelo para aplicarla."
+              note = context.getString(R.string.home_inference_vision_selected)
             },
             selected = f == mmproj,
           )
         }
       }
 
-      NexoSectionLabel("Mis personas")
+      NexoSectionLabel(stringResource(R.string.home_inference_my_personas))
       NexoActionCard(
         icon = Icons.Rounded.Person,
-        title = personas.firstOrNull { it.isActive }?.name ?: "Añadir persona",
+        title = personas.firstOrNull { it.isActive }?.name ?: stringResource(R.string.home_inference_add_persona),
         subtitle =
           personas.firstOrNull { it.isActive }?.description?.takeIf { it.isNotBlank() }
-            ?: "Tu perfil en el chat: añade, edita o cambia de persona",
+            ?: stringResource(R.string.home_inference_persona_subtitle),
         onClick = { showPersonas = true },
         selected = personas.any { it.isActive },
       )

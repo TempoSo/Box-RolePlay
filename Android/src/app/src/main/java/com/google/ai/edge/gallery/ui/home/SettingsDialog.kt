@@ -137,13 +137,13 @@ fun SettingsDialog(
         // Dialog title and subtitle.
         Column {
           Text(
-            "Ajustes",
+            stringResource(R.string.home_settings_dialog_title),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(bottom = 8.dp),
           )
           // Subtitle.
           Text(
-            "Versión de la app: ${BuildConfig.VERSION_NAME}",
+            stringResource(R.string.home_settings_app_version, BuildConfig.VERSION_NAME),
             style = labelSmallNarrow,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.offset(y = (-6).dp),
@@ -158,7 +158,7 @@ fun SettingsDialog(
           // Theme switcher.
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Tema",
+              stringResource(R.string.home_theme_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             MultiChoiceSegmentedButtonRow {
@@ -204,7 +204,7 @@ fun SettingsDialog(
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Text(
-              "Token de acceso de HuggingFace",
+              stringResource(R.string.home_settings_hf_token_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             // Show the start of the token.
@@ -216,18 +216,18 @@ fun SettingsDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Text(
-                "Caduca el: ${dateFormatter.format(Instant.ofEpochMilli(curHfToken.expiresAtMs))}",
+                stringResource(R.string.home_settings_hf_token_expires, dateFormatter.format(Instant.ofEpochMilli(curHfToken.expiresAtMs))),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             } else {
               Text(
-                "No disponible",
+                stringResource(R.string.home_settings_unavailable),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Text(
-                "El token se obtendrá automáticamente al descargar un modelo restringido",
+                stringResource(R.string.home_settings_hf_token_auto_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -240,7 +240,7 @@ fun SettingsDialog(
                 },
                 enabled = curHfToken != null,
               ) {
-                Text("Borrar")
+                Text(stringResource(R.string.home_action_delete))
               }
               val handleSaveToken = {
                 modelManagerViewModel.saveAccessToken(
@@ -281,7 +281,7 @@ fun SettingsDialog(
                     Box(modifier = Modifier.padding(start = 16.dp).weight(1f)) {
                       if (customHfToken.isEmpty()) {
                         Text(
-                          "Introduce el token manualmente",
+                          stringResource(R.string.home_settings_hf_token_placeholder),
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                           style = MaterialTheme.typography.bodySmall,
                         )
@@ -306,12 +306,12 @@ fun SettingsDialog(
           val dbEncEnabled by BiometricEncryptionManager.isEnabledFlow.collectAsState()
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Bloqueo biométrico",
+              stringResource(R.string.home_settings_biometric_lock_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              if (dbEncEnabled) "Cubierto por el cifrado de la base de datos: desactívalo primero para usar esto."
-              else "Pide autenticación biométrica para acceder a la app.",
+              if (dbEncEnabled) stringResource(R.string.home_settings_biometric_lock_covered)
+              else stringResource(R.string.home_settings_biometric_lock_desc),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -322,7 +322,7 @@ fun SettingsDialog(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                if (biometricLockEnabled.value) "Activado" else "Desactivado",
+                if (biometricLockEnabled.value) stringResource(R.string.home_settings_enabled) else stringResource(R.string.home_settings_disabled),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (dbEncEnabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                         else MaterialTheme.colorScheme.onSurface,
@@ -341,11 +341,11 @@ fun SettingsDialog(
           // Nexo: Allow screenshots toggle
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Permitir capturas de pantalla",
+              stringResource(R.string.home_settings_screenshots_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Deja que la app salga en capturas y grabaciones de pantalla. Desactivado por defecto por privacidad.",
+              stringResource(R.string.home_settings_screenshots_desc),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -358,7 +358,7 @@ fun SettingsDialog(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                if (screenshotsEnabled.value) "Activado" else "Desactivado",
+                if (screenshotsEnabled.value) stringResource(R.string.home_settings_enabled) else stringResource(R.string.home_settings_disabled),
                 style = MaterialTheme.typography.bodyMedium,
               )
               androidx.compose.material3.Switch(
@@ -377,11 +377,11 @@ fun SettingsDialog(
           // Nexo: Offline mode toggle
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Modo sin conexión",
+              stringResource(R.string.home_settings_offline_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Bloquea todas las peticiones de red. Los modelos deben estar descargados de antemano.",
+              stringResource(R.string.home_settings_offline_desc),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -392,7 +392,7 @@ fun SettingsDialog(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                if (offlineEnabled.value) "Activado" else "Desactivado",
+                if (offlineEnabled.value) stringResource(R.string.home_settings_enabled) else stringResource(R.string.home_settings_disabled),
                 style = MaterialTheme.typography.bodyMedium,
               )
               androidx.compose.material3.Switch(
@@ -407,14 +407,11 @@ fun SettingsDialog(
           // Nexo: Privacy notice
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Privacidad",
+              stringResource(R.string.home_settings_privacy_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Nexo es un fork centrado en la privacidad de Google AI Edge Gallery. " +
-                "El historial de chats está cifrado con SQLCipher. " +
-                "La autenticación biométrica protege el acceso a la app. " +
-                "Sin relación con Google.",
+              stringResource(R.string.home_settings_privacy_desc),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -423,7 +420,7 @@ fun SettingsDialog(
           // Third party licenses.
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Bibliotecas de terceros",
+              stringResource(R.string.home_settings_licenses_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             OutlinedButton(
@@ -434,7 +431,7 @@ fun SettingsDialog(
                 context.startActivity(intent)
               }
             ) {
-              Text("Ver licencias")
+              Text(stringResource(R.string.home_settings_view_licenses))
             }
           }
 
@@ -444,16 +441,16 @@ fun SettingsDialog(
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Text(
-              "Acerca de",
+              stringResource(R.string.home_settings_about_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             Text(
-              "Desarrollado por Jegly",
+              stringResource(R.string.home_settings_developer),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              "Versión de Nexo: v${BuildConfig.VERSION_NAME}",
+              stringResource(R.string.home_settings_nexo_version, BuildConfig.VERSION_NAME),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -472,7 +469,7 @@ fun SettingsDialog(
           // Privacy & Legal
           Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
             Text(
-              "Privacidad y legal",
+              stringResource(R.string.home_settings_legal_title),
               style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             )
             // Removed "View App Terms of Service" button
@@ -495,7 +492,7 @@ fun SettingsDialog(
           horizontalArrangement = Arrangement.End,
         ) {
           // Close button
-          Button(onClick = { onDismissed() }) { Text("Cerrar") }
+          Button(onClick = { onDismissed() }) { Text(stringResource(R.string.home_action_close)) }
         }
       }
     }
@@ -528,13 +525,12 @@ internal fun BiometricEncryptionSection(context: Context) {
     Column(modifier = Modifier.fillMaxWidth()) {
         NexoActionCard(
             icon = Icons.Rounded.Fingerprint,
-            title = "Cifrado de la base de datos con biometría",
+            title = stringResource(R.string.home_settings_db_enc_title),
             subtitle =
                 if (isEnabled) {
-                    "Activo: la clave de chats y personajes está protegida con tu huella o rostro."
+                    stringResource(R.string.home_settings_db_enc_active)
                 } else {
-                    "Protege la clave de chats y personajes con tu huella o rostro. Si cambias tu " +
-                        "biometría, podrías perder el acceso al historial."
+                    stringResource(R.string.home_settings_db_enc_inactive)
                 },
             onClick = {
                 statusText = ""
@@ -562,7 +558,7 @@ internal fun BiometricEncryptionSection(context: Context) {
                     modifier = Modifier.padding(end = 4.dp),
                 )
                 Text(
-                    "Protección de la clave: $hardwareLevel",
+                    stringResource(R.string.home_settings_db_enc_level, hardwareLevel),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -581,14 +577,10 @@ internal fun BiometricEncryptionSection(context: Context) {
     if (showEnableDialog) {
         AlertDialog(
             onDismissRequest = { showEnableDialog = false },
-            title = { Text("¿Activar el cifrado con biometría?") },
+            title = { Text(stringResource(R.string.home_settings_db_enc_enable_title)) },
             text = {
                 Text(
-                    "La clave de la base de datos se cifrará con tu biometría. " +
-                        "Si cambias o quitas tu biometría, perderás el acceso al historial de chats.\n\n" +
-                        "El bloqueo biométrico de la app se desactivará automáticamente (el cifrado de " +
-                        "la base de datos ya protege el acceso).\n\n" +
-                        "Exporta tus chats importantes antes de activarlo."
+                    stringResource(R.string.home_settings_db_enc_enable_text)
                 )
             },
             confirmButton = {
@@ -607,15 +599,15 @@ internal fun BiometricEncryptionSection(context: Context) {
                             // Biometric lock is redundant when DB encryption is active — disable it.
                             com.google.ai.edge.gallery.security.AppLockManager.setBiometricLockEnabled(context, false)
                         },
-                        onFailure = { _, _ -> statusText = "Autenticación fallida" },
-                        onError = { _, msg -> statusText = "No se pudo activar: $msg" },
+                        onFailure = { _, _ -> statusText = context.getString(R.string.home_settings_auth_failed) },
+                        onError = { _, msg -> statusText = context.getString(R.string.home_settings_enable_failed, msg) },
                     )
                 }) {
-                    Text("Activar")
+                    Text(stringResource(R.string.home_settings_enable))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEnableDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showEnableDialog = false }) { Text(stringResource(R.string.home_action_cancel)) }
             },
         )
     }
@@ -623,8 +615,8 @@ internal fun BiometricEncryptionSection(context: Context) {
     if (showDisableDialog) {
         AlertDialog(
             onDismissRequest = { showDisableDialog = false },
-            title = { Text("¿Desactivar el cifrado con biometría?") },
-            text = { Text("Autentícate para confirmar. La clave de la base de datos se guardará sin protección biométrica.") },
+            title = { Text(stringResource(R.string.home_settings_db_enc_disable_title)) },
+            text = { Text(stringResource(R.string.home_settings_db_enc_disable_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDisableDialog = false
@@ -640,25 +632,26 @@ internal fun BiometricEncryptionSection(context: Context) {
                             isEnabled = false
                             hardwareLevel = ""
                         },
-                        onFailure = { _, _ -> statusText = "Autenticación fallida" },
-                        onError = { _, msg -> statusText = "No se pudo desactivar: $msg" },
+                        onFailure = { _, _ -> statusText = context.getString(R.string.home_settings_auth_failed) },
+                        onError = { _, msg -> statusText = context.getString(R.string.home_settings_disable_failed, msg) },
                     )
                 }) {
-                    Text("Desactivar")
+                    Text(stringResource(R.string.home_settings_disable))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDisableDialog = false }) { Text("Cancelar") }
+                TextButton(onClick = { showDisableDialog = false }) { Text(stringResource(R.string.home_action_cancel)) }
             },
         )
     }
 }
 
+@Composable
 private fun themeLabel(theme: Theme): String {
   return when (theme) {
-    Theme.THEME_AUTO -> "Automático"
-    Theme.THEME_LIGHT -> "Claro"
-    Theme.THEME_DARK -> "Oscuro"
-    else -> "Desconocido"
+    Theme.THEME_AUTO -> stringResource(R.string.home_theme_auto)
+    Theme.THEME_LIGHT -> stringResource(R.string.home_theme_light)
+    Theme.THEME_DARK -> stringResource(R.string.home_theme_dark)
+    else -> stringResource(R.string.home_theme_unknown)
   }
 }

@@ -39,9 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.Scenario
 import com.google.ai.edge.gallery.data.characters.SceneLanguage
 import com.google.ai.edge.gallery.data.characters.RoleplayModelResolver
@@ -63,6 +66,7 @@ fun ScenariosScreen(
     onNeedModel: () -> Unit,
     viewModel: ScenariosViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val scenarios by viewModel.scenarios.collectAsState()
     val characters by viewModel.characters.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -78,25 +82,25 @@ fun ScenariosScreen(
     }
 
     NexoScaffold(
-        title = "Escenarios de juego de rol",
-        subtitle = "Varios personajes en una escena: tú controlas a uno y la IA al resto",
+        title = stringResource(R.string.misc1_scenarios_title),
+        subtitle = stringResource(R.string.misc1_scenarios_subtitle),
         onBack = onBack,
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar escenarios, etiquetas…") },
+                placeholder = { Text(stringResource(R.string.misc1_scenarios_search)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             note?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
-            NexoSectionLabel("Todos los escenarios (${scenarios.size})")
+            NexoSectionLabel(stringResource(R.string.misc1_scenarios_all_count, scenarios.size))
             NexoActionCard(
                 icon = Icons.Rounded.Add,
-                title = "Crear un escenario",
-                subtitle = "Crea tu propio mundo, elenco y trama",
+                title = stringResource(R.string.misc1_create_scenario),
+                subtitle = stringResource(R.string.misc1_create_scenario_sub),
                 onClick = { onEdit("new") },
                 dashed = true,
             )
@@ -104,9 +108,9 @@ fun ScenariosScreen(
                 val names = characters.filter { it.id in s.participantIds }.map { it.name }
                 NexoActionCard(
                     icon = Icons.Rounded.Groups,
-                    title = s.name.ifBlank { "Escena sin nombre" },
-                    subtitle = (s.prompt.ifBlank { "Sin descripción" }) +
-                        "\n" + (if (names.isEmpty()) "Sin personajes" else names.joinToString(", ")) +
+                    title = s.name.ifBlank { context.getString(R.string.misc1_unnamed_scene) },
+                    subtitle = (s.prompt.ifBlank { context.getString(R.string.misc1_no_description) }) +
+                        "\n" + (if (names.isEmpty()) context.getString(R.string.misc1_no_characters) else names.joinToString(", ")) +
                         (if (s.tags.isNotEmpty()) "  ·  " + s.tags.joinToString(" ") { "#$it" } else ""),
                     onClick = {
                         val model = RoleplayModelResolver.resolve(characterModel = null, defaultModel = defaultModel, available = availableModels)
@@ -115,15 +119,19 @@ fun ScenariosScreen(
                     },
                     trailing = {
                         Row {
-                            IconButton(onClick = { onEdit(s.id) }) { Icon(Icons.Rounded.Edit, "Editar") }
-                            IconButton(onClick = { toDelete = s }) { Icon(Icons.Rounded.Delete, "Borrar") }
+                            IconButton(onClick = { onEdit(s.id) }) {
+                                Icon(Icons.Rounded.Edit, stringResource(R.string.misc1_edit))
+                            }
+                            IconButton(onClick = { toDelete = s }) {
+                                Icon(Icons.Rounded.Delete, stringResource(R.string.misc1_delete))
+                            }
                         }
                     },
                 )
             }
             if (scenarios.isEmpty()) {
                 Text(
-                    "Aún no tienes escenarios. Crea uno y elige qué personajes de tu biblioteca participan.",
+                    stringResource(R.string.misc1_scenarios_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp),
@@ -136,10 +144,25 @@ fun ScenariosScreen(
     toDelete?.let { s ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("¿Borrar «${s.name.ifBlank { "escena" }}»?") },
-            text = { Text("Los chats ya creados con esta escena se conservan.") },
-            confirmButton = { TextButton(onClick = { viewModel.delete(s.id); toDelete = null }) { Text("Borrar") } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+            title = {
+                Text(
+                    stringResource(
+                        R.string.misc1_delete_scene_title,
+                        s.name.ifBlank { context.getString(R.string.misc1_scene_default_name) },
+                    )
+                )
+            },
+            text = { Text(stringResource(R.string.misc1_delete_scene_body)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.delete(s.id); toDelete = null }) {
+                    Text(stringResource(R.string.misc1_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { toDelete = null }) {
+                    Text(stringResource(R.string.misc1_cancel))
+                }
+            },
         )
     }
 }
@@ -151,6 +174,7 @@ fun ScenarioEditorScreen(
     onBack: () -> Unit,
     viewModel: ScenariosViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val characters by viewModel.characters.collectAsState()
     val scenarios by viewModel.scenarios.collectAsState()
     // BUG-006: etiquetas ya usadas en otras escenas y en personajes de la biblioteca.
@@ -176,72 +200,80 @@ fun ScenarioEditorScreen(
     var showPicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf(false) }
 
-    NexoScaffold(title = if (existing == null) "Nuevo juego de rol" else "Editar juego de rol", subtitle = "Crea una escena para que tus personajes la habiten", onBack = onBack) {
+    NexoScaffold(
+        title =
+            if (existing == null) stringResource(R.string.misc1_new_roleplay_title)
+            else stringResource(R.string.misc1_edit_roleplay_title),
+        subtitle = stringResource(R.string.misc1_roleplay_editor_subtitle),
+        onBack = onBack,
+    ) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NexoSectionLabel("Nombre del juego de rol")
+                NexoSectionLabel(stringResource(R.string.misc1_roleplay_name_label))
                 OutlinedTextField(
                     value = name, onValueChange = { name = it; nameError = false },
-                    placeholder = { Text("p. ej., La última linterna de Eldermoor") },
+                    placeholder = { Text(stringResource(R.string.misc1_roleplay_name_placeholder)) },
                     isError = nameError, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                NexoSectionLabel("Indicación del escenario")
+                NexoSectionLabel(stringResource(R.string.misc1_scene_prompt_label))
                 OutlinedTextField(
                     value = prompt, onValueChange = { prompt = it },
-                    placeholder = { Text("Define la escena. ¿Dónde estamos? ¿Qué acaba de ocurrir? ¿Cuál es el ambiente?") },
+                    placeholder = { Text(stringResource(R.string.misc1_scene_prompt_placeholder)) },
                     minLines = 5, modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Esto se muestra a la IA al inicio de cada conversación.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.misc1_scene_prompt_help), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                NexoSectionLabel("Etiquetas")
+                NexoSectionLabel(stringResource(R.string.misc1_tags_label))
                 Text(
-                    "Toca una etiqueta para añadirla o quitarla; también puedes escribir otras nuevas.",
+                    stringResource(R.string.misc1_tags_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TagChips(suggestions = tagSuggestions, value = tagText, onValueChange = { tagText = it })
                 OutlinedTextField(
                     value = tagText, onValueChange = { tagText = it },
-                    placeholder = { Text("fantasía, romance, ciencia ficción") },
+                    placeholder = { Text(stringResource(R.string.misc1_tags_placeholder)) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
 
-                NexoSectionLabel("Participantes (${participants.size})")
+                NexoSectionLabel(stringResource(R.string.misc1_participants_count, participants.size))
                 NexoActionCard(
                     icon = Icons.Rounded.Groups,
-                    title = if (participants.isEmpty()) "Elegir personajes de la biblioteca" else "Cambiar personajes",
-                    subtitle = if (participants.isEmpty()) "Añade al menos un personaje para dar vida a la escena"
+                    title =
+                        if (participants.isEmpty()) stringResource(R.string.misc1_choose_characters)
+                        else stringResource(R.string.misc1_change_characters),
+                    subtitle = if (participants.isEmpty()) stringResource(R.string.misc1_add_character_hint)
                     else characters.filter { it.id in participants }.joinToString(", ") {
                         val mute = if (it.id in muted) "🔇 " else ""
                         val weight = talkativeness[it.id] ?: 50
-                        mute + it.name + if (weight != 50) " ($weight %)" else ""
+                        mute + it.name + if (weight != 50) context.getString(R.string.misc1_weight_percent, weight) else ""
                     },
                     onClick = { showPicker = true },
                     dashed = participants.isEmpty(),
                 )
 
-                NexoSectionLabel("Opciones de escena")
+                NexoSectionLabel(stringResource(R.string.misc1_scene_options_label))
                 NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
-                    title = "Incluir narrador",
-                    subtitle = "La IA también puede narrar el entorno, los eventos y las acciones",
+                    title = stringResource(R.string.misc1_narrator_title),
+                    subtitle = stringResource(R.string.misc1_narrator_subtitle),
                     onClick = { narrator = !narrator },
                     trailing = { Switch(checked = narrator, onCheckedChange = { narrator = it }) },
                 )
                 NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
-                    title = "Usar mi persona",
+                    title = stringResource(R.string.misc1_persona_title),
                     subtitle =
                         when {
                             personas.isEmpty() ->
-                                "No tienes ninguna persona. Créala en Personajes → Personas para escribir como tú."
+                                stringResource(R.string.misc1_persona_none)
                             !hasPersona ->
-                                "Tienes personas, pero ninguna activa. Actívala en Personajes → Personas."
+                                stringResource(R.string.misc1_persona_inactive)
                             else ->
-                                "Apagado: no se menciona tu persona y escribes como un personaje o el narrador"
+                                stringResource(R.string.misc1_persona_off)
                         },
                     onClick = { if (hasPersona) usePersona = !usePersona },
                     enabled = hasPersona,
@@ -255,29 +287,31 @@ fun ScenarioEditorScreen(
                 )
                 NexoActionCard(
                     icon = Icons.Rounded.PlayArrow,
-                    title = "El modelo responde a mis mensajes",
-                    subtitle =
-                        "Encendido: al enviar responde un solo personaje (el que nombres o uno según su charlatanería). " +
-                            "Apagado: solo queda como contexto; habla quien tú elijas (Aleatorio o enviar vacío)",
+                    title = stringResource(R.string.misc1_model_replies_title),
+                    subtitle = stringResource(R.string.misc1_model_replies_subtitle),
                     onClick = { replyToUser = !replyToUser },
                     trailing = { Switch(checked = replyToUser, onCheckedChange = { replyToUser = it }) },
                 )
-                NexoSectionLabel("Idioma de la escena")
+                NexoSectionLabel(stringResource(R.string.misc1_scene_language_label))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SceneLanguage.choices.forEach { code ->
                         FilterChip(
                             selected = language == code,
                             onClick = { language = code },
-                            label = { Text(SceneLanguage.label(code)) },
+                            label = {
+                                Text(
+                                    SceneLanguage.labelRes(code)?.let { stringResource(it) } ?: code
+                                )
+                            },
                         )
                     }
                 }
                 Text(
-                    "Automático sigue tu idioma y el de la escena. Fijar uno fuerza narración y diálogo en ese idioma aunque las fichas estén en otro.",
+                    stringResource(R.string.misc1_scene_language_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                NexoSectionLabel("Turnos de grupo tras mi mensaje")
+                NexoSectionLabel(stringResource(R.string.misc1_group_turns_label))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (0..3).forEach { n ->
                         FilterChip(
@@ -288,12 +322,12 @@ fun ScenarioEditorScreen(
                     }
                 }
                 Text(
-                    "Con «El modelo responde a mis mensajes» activo: 0 = solo responde el principal; 1–3 = después reaccionan otros por su cuenta en mensajes nuevos y se encadenan hasta ese máximo.",
+                    stringResource(R.string.misc1_group_turns_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "En el chat, escribe (( … )) para hablar con el modelo fuera de personaje (OOC) sin continuar la escena.",
+                    stringResource(R.string.misc1_ooc_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -301,7 +335,9 @@ fun ScenarioEditorScreen(
                 androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 8.dp))
             }
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.misc1_cancel))
+                }
                 Button(
                     onClick = {
                         if (name.isBlank()) { nameError = true; return@Button }
@@ -328,7 +364,7 @@ fun ScenarioEditorScreen(
                         onBack()
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.misc1_save)) }
             }
         }
     }
@@ -337,14 +373,14 @@ fun ScenarioEditorScreen(
         var picked by remember { mutableStateOf(participants.toSet()) }
         AlertDialog(
             onDismissRequest = { showPicker = false },
-            title = { Text("Seleccionar personajes") },
+            title = { Text(stringResource(R.string.misc1_select_characters_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (characters.isEmpty()) {
-                        Text("Aún no tienes personajes. Créalos o impórtalos en «Personajes».")
+                        Text(stringResource(R.string.misc1_no_characters_yet))
                     } else {
                         Text(
-                            "«Habla» decide quién sale al pulsar Aleatorio. 0 % = solo cuando lo fuerces con su chip.",
+                            stringResource(R.string.misc1_talkativeness_help),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -370,7 +406,9 @@ fun ScenarioEditorScreen(
                                     IconButton(onClick = { muted = if (c.id in muted) muted - c.id else muted + c.id }) {
                                         Icon(
                                             imageVector = if (c.id in muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
-                                            contentDescription = if (c.id in muted) "Quitar silencio a ${c.name}" else "Silenciar a ${c.name}",
+                                            contentDescription =
+                                                if (c.id in muted) stringResource(R.string.misc1_unmute_character, c.name)
+                                                else stringResource(R.string.misc1_mute_character, c.name),
                                         )
                                     }
                                 }
@@ -380,7 +418,7 @@ fun ScenarioEditorScreen(
                                     Modifier.fillMaxWidth().padding(start = 48.dp, end = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("Habla", style = MaterialTheme.typography.labelSmall)
+                                    Text(stringResource(R.string.misc1_talkativeness_label), style = MaterialTheme.typography.labelSmall)
                                     Slider(
                                         value = (talkativeness[c.id] ?: 50).toFloat(),
                                         onValueChange = { v ->
@@ -392,7 +430,7 @@ fun ScenarioEditorScreen(
                                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                                     )
                                     Text(
-                                        "${talkativeness[c.id] ?: 50} %",
+                                        stringResource(R.string.misc1_percent, talkativeness[c.id] ?: 50),
                                         style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
@@ -407,9 +445,13 @@ fun ScenarioEditorScreen(
                     muted = muted.filter { it in picked }.toSet()
                     talkativeness = talkativeness.filterKeys { it in picked }
                     showPicker = false
-                }) { Text("Listo") }
+                }) { Text(stringResource(R.string.misc1_done)) }
             },
-            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Cancelar") } },
+            dismissButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text(stringResource(R.string.misc1_cancel))
+                }
+            },
         )
     }
 }

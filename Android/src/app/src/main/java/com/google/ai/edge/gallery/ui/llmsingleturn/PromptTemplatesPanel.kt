@@ -82,6 +82,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -101,7 +102,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val promptTemplateTypes: List<PromptTemplateType> = PromptTemplateType.entries
-private val TAB_TITLES = PromptTemplateType.entries.map { it.label }
 private val ICON_BUTTON_SIZE = 42.dp
 
 const val FULL_PROMPT_SWITCH_KEY = "full_prompt"
@@ -117,6 +117,7 @@ fun PromptTemplatesPanel(
   modifier: Modifier = Modifier,
 ) {
   val scope = rememberCoroutineScope()
+  val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsState()
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
   val selectedPromptTemplateType = uiState.selectedPromptTemplateType
@@ -141,7 +142,9 @@ fun PromptTemplatesPanel(
   // Update input editor values when prompt template changes.
   LaunchedEffect(selectedPromptTemplateType) {
     for (config in selectedPromptTemplateType.config.inputEditors) {
-      inputEditorValues[config.label] = config.defaultOption
+      val editor = config as PromptTemplateSingleSelectInputEditor
+      inputEditorValues[config.key] =
+        editor.defaultOption.labelRes?.let { context.getString(it) } ?: editor.defaultOption.value
     }
     expandedStates.clear()
   }
@@ -149,11 +152,12 @@ fun PromptTemplatesPanel(
   var showExamplePromptBottomSheet by remember { mutableStateOf(false) }
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val bubbleBorderRadius = dimensionResource(R.dimen.chat_bubble_corner_radius)
+  val tabTitles = PromptTemplateType.entries.map { context.getString(it.labelRes) }
 
   Column(modifier = modifier) {
     // Scrollable tab row for all prompt templates.
     PrimaryScrollableTabRow(selectedTabIndex = selectedTabIndex) {
-      TAB_TITLES.forEachIndexed { index, title ->
+      tabTitles.forEachIndexed { index, title ->
         Tab(
           selected = selectedTabIndex == index,
           enabled = !inProgress,
@@ -200,7 +204,7 @@ fun PromptTemplatesPanel(
               PromptTemplateInputEditorType.SINGLE_SELECT ->
                 SingleSelectButton(
                   config = inputEditor as PromptTemplateSingleSelectInputEditor,
-                  onSelected = { option -> inputEditorValues[inputEditor.label] = option },
+                  onSelected = { option -> inputEditorValues[inputEditor.key] = option },
                 )
             }
           }
@@ -247,7 +251,7 @@ fun PromptTemplatesPanel(
                   disabledContainerColor = Color.Transparent,
                 ),
               textStyle = bodyLargeNarrow,
-              placeholder = { Text("Escribe el contenido") },
+              placeholder = { Text(stringResource(R.string.misc1_prompt_input_placeholder)) },
               modifier =
                 Modifier.padding(bottom = 40.dp).focusRequester(focusRequester).semantics {
                   contentDescription = cdContentInput
@@ -302,7 +306,7 @@ fun PromptTemplatesPanel(
                   modifier = Modifier.size(FilterChipDefaults.IconSize).alpha(0.3f),
                 )
               }
-              Text("Vista previa de la indicación", style = MaterialTheme.typography.labelMedium)
+              Text(stringResource(R.string.misc1_prompt_preview), style = MaterialTheme.typography.labelMedium)
             }
           }
 
@@ -416,7 +420,7 @@ fun PromptTemplatesPanel(
       Column(modifier = Modifier.padding(bottom = 16.dp)) {
         // Title
         Text(
-          "Elige un ejemplo",
+          stringResource(R.string.misc1_choose_example),
           modifier = Modifier.fillMaxWidth().padding(16.dp),
           style = MaterialTheme.typography.titleLarge,
         )

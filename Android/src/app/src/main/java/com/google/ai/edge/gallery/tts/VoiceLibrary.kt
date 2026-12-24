@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
@@ -27,6 +29,8 @@ data class Voice(
     val engine: String = ENGINE_POCKET,
     /** Referencia de voz para motores sin WAV (`supertonic_file:…`, `mediapipe:<id>` o `kokoro_file:…`). */
     val ref: String = "",
+    /** Código de idioma de la voz (`es`, `en`, `fr`…); vacío si no se ha etiquetado. */
+    val language: String = "",
 ) {
     companion object {
         const val ENGINE_POCKET = "pocket"
@@ -34,6 +38,9 @@ data class Voice(
         const val ENGINE_MEDIAPIPE = "mediapipe"
         const val ENGINE_KOKORO = "kokoro"
     }
+
+    /** Etiqueta legible del idioma de la voz (en su propio idioma), o cadena vacía si no tiene. */
+    fun languageLabel(): String = VoiceLibrary.languageName(language)
 
     fun engineLabel(): String =
         when (engine) {
@@ -43,12 +50,63 @@ data class Voice(
             else -> "Pocket Sherpa"
         }
 
+    /** Motor visible en el idioma de la interfaz. */
+    fun engineLabel(context: Context): String =
+        if (engine == ENGINE_KOKORO) context.getString(R.string.ttsx_engine_kokoro_mix)
+        else engineLabel()
+
     fun isWav(): Boolean = engine == ENGINE_POCKET
 }
 
 /** Lógica pura de la biblioteca de voces (BUG-041): nombres, búsqueda, JSON y migración. */
 object VoiceLibrary {
     val FIXED_TAGS = listOf("hombre", "mujer", "narrador", "personaje", "calmado", "enérgico", "grave", "suave", "robótico", "cálido")
+
+    /** Nombre visible de una etiqueta fija; la clave guardada en [Voice.tags] no cambia. */
+    fun tagLabel(context: Context, tag: String): String =
+        when (tag) {
+            "hombre" -> context.getString(R.string.ttsx_voice_tag_hombre)
+            "mujer" -> context.getString(R.string.ttsx_voice_tag_mujer)
+            "narrador" -> context.getString(R.string.ttsx_voice_tag_narrador)
+            "personaje" -> context.getString(R.string.ttsx_voice_tag_personaje)
+            "calmado" -> context.getString(R.string.ttsx_voice_tag_calmado)
+            "enérgico" -> context.getString(R.string.ttsx_voice_tag_energico)
+            "grave" -> context.getString(R.string.ttsx_voice_tag_grave)
+            "suave" -> context.getString(R.string.ttsx_voice_tag_suave)
+            "robótico" -> context.getString(R.string.ttsx_voice_tag_robotico)
+            "cálido" -> context.getString(R.string.ttsx_voice_tag_calido)
+            else -> tag
+        }
+
+    /** Idiomas habituales para etiquetar voces (código ISO y nombre en su propio idioma). */
+    val LANGUAGE_NAMES: List<Pair<String, String>> =
+        listOf(
+            "es" to "Español",
+            "en" to "English",
+            "fr" to "Français",
+            "pt" to "Português",
+            "de" to "Deutsch",
+            "it" to "Italiano",
+            "nl" to "Nederlands",
+            "ja" to "日本語",
+            "zh" to "中文",
+            "ko" to "한국어",
+            "hi" to "हिन्दी",
+            "ru" to "Русский",
+        )
+
+    /** Normaliza un código de idioma (`es-ES` → `es`); acepta solo códigos cortos razonables. */
+    fun cleanLanguage(code: String?): String {
+        val c = code?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_').orEmpty()
+        return if (c.length in 2..3 && c.all { it in 'a'..'z' }) c else ""
+    }
+
+    fun languageName(code: String?): String {
+        val c = cleanLanguage(code)
+        if (c.isEmpty()) return ""
+        return LANGUAGE_NAMES.firstOrNull { it.first == c }?.second
+            ?: java.util.Locale.forLanguageTag(c).let { l -> l.getDisplayLanguage(l).replaceFirstChar { it.uppercase() } }
+    }
 
     /** Motor TTS al que pertenece una voz de la biblioteca; null si el valor no es conocido. */
     fun modelType(voice: Voice): TtsModelType? =
@@ -131,6 +189,7 @@ object VoiceLibrary {
                         put("notes", v.notes)
                         if (v.engine != Voice.ENGINE_POCKET) put("engine", v.engine)
                         if (v.ref.isNotBlank()) put("ref", v.ref)
+                        if (v.language.isNotBlank()) put("language", v.language)
                     }
                 )
             }
@@ -151,6 +210,7 @@ object VoiceLibrary {
                     notes = o["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                     engine = o["engine"]?.jsonPrimitive?.contentOrNull ?: Voice.ENGINE_POCKET,
                     ref = o["ref"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    language = cleanLanguage(o["language"]?.jsonPrimitive?.contentOrNull),
                 )
             }
         }.getOrDefault(emptyList())

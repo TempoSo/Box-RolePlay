@@ -16,32 +16,39 @@
 
 package com.google.ai.edge.gallery.ui.llmsingleturn
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Brush.Companion.linearGradient
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import com.google.ai.edge.gallery.R
 
 enum class PromptTemplateInputEditorType {
   SINGLE_SELECT
 }
 
-enum class RewriteToneType(val label: String) {
-  FORMAL(label = "Formal"),
-  CASUAL(label = "Informal"),
-  FRIENDLY(label = "Amistoso"),
-  POLITE(label = "Cortés"),
-  ENTHUSIASTIC(label = "Entusiasta"),
-  CONCISE(label = "Conciso"),
+data class PromptTemplateSelectOption(
+  @StringRes val labelRes: Int? = null,
+  val value: String = "",
+)
+
+enum class RewriteToneType(@StringRes val labelRes: Int) {
+  FORMAL(labelRes = R.string.misc1_tone_formal),
+  CASUAL(labelRes = R.string.misc1_tone_casual),
+  FRIENDLY(labelRes = R.string.misc1_tone_friendly),
+  POLITE(labelRes = R.string.misc1_tone_polite),
+  ENTHUSIASTIC(labelRes = R.string.misc1_tone_enthusiastic),
+  CONCISE(labelRes = R.string.misc1_tone_concise),
 }
 
-enum class SummarizationType(val label: String) {
-  KEY_BULLET_POINT(label = "Puntos clave (3-5)"),
-  SHORT_PARAGRAPH(label = "Párrafo corto (1-2 frases)"),
-  CONCISE_SUMMARY(label = "Resumen conciso (~50 palabras)"),
-  HEADLINE_TITLE(label = "Titular o título"),
-  ONE_SENTENCE_SUMMARY(label = "Resumen en una frase"),
+enum class SummarizationType(@StringRes val labelRes: Int) {
+  KEY_BULLET_POINT(labelRes = R.string.misc1_summary_key_points),
+  SHORT_PARAGRAPH(labelRes = R.string.misc1_summary_short_paragraph),
+  CONCISE_SUMMARY(labelRes = R.string.misc1_summary_concise),
+  HEADLINE_TITLE(labelRes = R.string.misc1_summary_headline),
+  ONE_SENTENCE_SUMMARY(labelRes = R.string.misc1_summary_one_sentence),
 }
 
 enum class LanguageType(val label: String) {
@@ -54,28 +61,29 @@ enum class LanguageType(val label: String) {
   TYPESCRIPT(label = "TypeScript"),
 }
 
-enum class InputEditorLabel(val label: String) {
-  TONE(label = "Tono"),
-  STYLE(label = "Estilo"),
-  LANGUAGE(label = "Lenguaje"),
+enum class InputEditorLabel(@StringRes val labelRes: Int) {
+  TONE(labelRes = R.string.misc1_editor_tone),
+  STYLE(labelRes = R.string.misc1_editor_style),
+  LANGUAGE(labelRes = R.string.misc1_editor_language),
 }
 
 open class PromptTemplateInputEditor(
-  open val label: String,
+  open val key: String,
+  @StringRes open val labelRes: Int,
   open val type: PromptTemplateInputEditorType,
-  open val defaultOption: String = "",
 )
 
 /** Single select that shows options in bottom sheet. */
 class PromptTemplateSingleSelectInputEditor(
-  override val label: String,
-  val options: List<String> = listOf(),
-  override val defaultOption: String = "",
+  override val key: String,
+  @StringRes override val labelRes: Int,
+  val options: List<PromptTemplateSelectOption> = listOf(),
+  val defaultOption: PromptTemplateSelectOption,
 ) :
   PromptTemplateInputEditor(
-    label = label,
+    key = key,
+    labelRes = labelRes,
     type = PromptTemplateInputEditorType.SINGLE_SELECT,
-    defaultOption = defaultOption,
   )
 
 data class PromptTemplateConfig(val inputEditors: List<PromptTemplateInputEditor> = listOf())
@@ -87,7 +95,7 @@ private val GEMINI_GRADIENT_STYLE =
 
 @Suppress("ImmutableEnum")
 enum class PromptTemplateType(
-  val label: String,
+  @StringRes val labelRes: Int,
   val config: PromptTemplateConfig,
   val genFullPrompt: (userInput: String, inputEditorValues: Map<String, Any>) -> AnnotatedString =
     { _, _ ->
@@ -96,7 +104,7 @@ enum class PromptTemplateType(
   val examplePrompts: List<String> = listOf(),
 ) {
   FREE_FORM(
-    label = "Texto libre",
+    labelRes = R.string.misc1_template_free_form,
     config = PromptTemplateConfig(),
     genFullPrompt = { userInput, _ -> AnnotatedString(userInput) },
     examplePrompts =
@@ -112,20 +120,22 @@ enum class PromptTemplateType(
       ),
   ),
   REWRITE_TONE(
-    label = "Reescribir con tono",
+    labelRes = R.string.misc1_template_rewrite_tone,
     config =
       PromptTemplateConfig(
         inputEditors =
           listOf(
             PromptTemplateSingleSelectInputEditor(
-              label = InputEditorLabel.TONE.label,
-              options = RewriteToneType.entries.map { it.label },
-              defaultOption = RewriteToneType.FORMAL.label,
+              key = InputEditorLabel.TONE.name,
+              labelRes = InputEditorLabel.TONE.labelRes,
+              options =
+                RewriteToneType.entries.map { PromptTemplateSelectOption(labelRes = it.labelRes) },
+              defaultOption = PromptTemplateSelectOption(labelRes = RewriteToneType.FORMAL.labelRes),
             )
           )
       ),
     genFullPrompt = { userInput, inputEditorValues ->
-      val tone = inputEditorValues[InputEditorLabel.TONE.label] as String
+      val tone = inputEditorValues[InputEditorLabel.TONE.name] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
           append("Reescribe el siguiente texto con un tono ${tone.lowercase()}: ")
@@ -143,20 +153,23 @@ enum class PromptTemplateType(
       ),
   ),
   SUMMARIZE_TEXT(
-    label = "Resumir texto",
+    labelRes = R.string.misc1_template_summarize,
     config =
       PromptTemplateConfig(
         inputEditors =
           listOf(
             PromptTemplateSingleSelectInputEditor(
-              label = InputEditorLabel.STYLE.label,
-              options = SummarizationType.entries.map { it.label },
-              defaultOption = SummarizationType.KEY_BULLET_POINT.label,
+              key = InputEditorLabel.STYLE.name,
+              labelRes = InputEditorLabel.STYLE.labelRes,
+              options =
+                SummarizationType.entries.map { PromptTemplateSelectOption(labelRes = it.labelRes) },
+              defaultOption =
+                PromptTemplateSelectOption(labelRes = SummarizationType.KEY_BULLET_POINT.labelRes),
             )
           )
       ),
     genFullPrompt = { userInput, inputEditorValues ->
-      val style = inputEditorValues[InputEditorLabel.STYLE.label] as String
+      val style = inputEditorValues[InputEditorLabel.STYLE.name] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
           append("Resume lo siguiente en este formato: ${style.lowercase()}: ")
@@ -171,20 +184,21 @@ enum class PromptTemplateType(
       ),
   ),
   CODE_SNIPPET(
-    label = "Fragmento de código",
+    labelRes = R.string.misc1_template_code,
     config =
       PromptTemplateConfig(
         inputEditors =
           listOf(
             PromptTemplateSingleSelectInputEditor(
-              label = InputEditorLabel.LANGUAGE.label,
-              options = LanguageType.entries.map { it.label },
-              defaultOption = LanguageType.JAVASCRIPT.label,
+              key = InputEditorLabel.LANGUAGE.name,
+              labelRes = InputEditorLabel.LANGUAGE.labelRes,
+              options = LanguageType.entries.map { PromptTemplateSelectOption(value = it.label) },
+              defaultOption = PromptTemplateSelectOption(value = LanguageType.JAVASCRIPT.label),
             )
           )
       ),
     genFullPrompt = { userInput, inputEditorValues ->
-      val language = inputEditorValues[InputEditorLabel.LANGUAGE.label] as String
+      val language = inputEditorValues[InputEditorLabel.LANGUAGE.name] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) { append("Escribe un fragmento de código en $language para ") }
         append(userInput)

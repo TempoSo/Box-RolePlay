@@ -17,16 +17,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.MemoryGraphBuilder.Grafo
 import com.google.ai.edge.gallery.data.local.entities.MemoryEdge
 import com.google.ai.edge.gallery.data.local.entities.MemoryNode
 
 /** Filtros del grafo, equivalentes a los del visor de Layla. */
-enum class FiltroGrafo(val etiqueta: String) {
-    TODO("Todo"),
-    T0("T0"),
-    T1("T1"),
-    TEMPORAL("Temporal"),
+enum class FiltroGrafo(val etiquetaRes: Int?) {
+    TODO(R.string.misc2_graph_filter_all),
+    T0(null),
+    T1(null),
+    TEMPORAL(R.string.misc2_graph_filter_temporal),
 }
 
 /** Selección de nodos/aristas por capa. Es pura para poder probarla sin Compose. */

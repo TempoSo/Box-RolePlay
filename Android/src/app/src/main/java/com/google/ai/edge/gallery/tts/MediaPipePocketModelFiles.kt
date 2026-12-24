@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.io.File
 import java.text.Normalizer
 import java.util.Locale
@@ -114,6 +116,20 @@ object MediaPipePocketModelFiles {
   private fun label(v: BuiltIn): String =
     "${v.id.replaceFirstChar { c -> c.uppercase() }} · ${v.language} · ${v.locale}"
 
+  private fun label(context: Context?, v: BuiltIn): String =
+    if (context == null) label(v)
+    else
+      context.getString(
+        R.string.ttsx_voice_label_locale,
+        v.id.replaceFirstChar { c -> c.uppercase() },
+        ttsLanguageName(context, v.locale, v.language),
+        v.locale,
+      )
+
+  private fun lateralLabel(context: Context?, shown: String): String =
+    if (context == null) "$shown · lateral"
+    else context.getString(R.string.ttsx_mediapipe_lateral, shown)
+
   /** Voz por defecto de un `.litertlm` concreto (lola en español, alba en inglés, etc.). */
   fun defaultVoiceFor(model: File?): MediaPipeVoice {
     val lang = model?.name?.let(::languageOf)
@@ -121,12 +137,27 @@ object MediaPipePocketModelFiles {
     return MediaPipeVoice(v.id, label(v), v.locale)
   }
 
+  /** Como [defaultVoiceFor], con la etiqueta visible en el idioma de la interfaz. */
+  fun defaultVoiceFor(context: Context, model: File?): MediaPipeVoice {
+    val lang = model?.name?.let(::languageOf)
+    val v = (if (lang != null) BY_LANG[lang]?.firstOrNull() else null) ?: MULTILINGUAL.first()
+    return MediaPipeVoice(v.id, label(context, v), v.locale)
+  }
+
   /** Voz por defecto del modelo instalado en [modelDir]. */
   fun defaultVoice(modelDir: File): MediaPipeVoice = defaultVoiceFor(modelFile(modelDir))
 
+  /** Voz por defecto del modelo instalado en [modelDir], con la etiqueta localizada. */
+  fun defaultVoice(context: Context, modelDir: File): MediaPipeVoice = defaultVoiceFor(context, modelFile(modelDir))
+
+  private fun builtIn(modelDir: File, context: Context?): List<MediaPipeVoice> =
+    builtInFor(modelFile(modelDir)).map { MediaPipeVoice(it.id, label(context, it), it.locale) }
+
   /** Voces integradas del modelo (según el idioma del `.litertlm`). */
-  fun builtIn(modelDir: File): List<MediaPipeVoice> =
-    builtInFor(modelFile(modelDir)).map { MediaPipeVoice(it.id, label(it), it.locale) }
+  fun builtIn(modelDir: File): List<MediaPipeVoice> = builtIn(modelDir, null)
+
+  /** Voces integradas del modelo con los nombres visibles en el idioma de la interfaz. */
+  fun builtIn(context: Context, modelDir: File): List<MediaPipeVoice> = builtIn(modelDir, context)
 
   private fun namesFile(modelDir: File): File = File(voicesDir(modelDir), NAMES_FILE)
 
@@ -172,7 +203,7 @@ object MediaPipePocketModelFiles {
     }
   }
 
-  fun voices(modelDir: File): List<MediaPipeVoice> {
+  private fun voices(modelDir: File, context: Context?): List<MediaPipeVoice> {
     val model = modelFile(modelDir)
     val lang = model?.name?.let(::languageOf)
     val baseLocale = builtInFor(model).firstOrNull()?.locale ?: "en-US"
@@ -184,17 +215,29 @@ object MediaPipePocketModelFiles {
         ?.map { f ->
           val id = f.nameWithoutExtension
           val shown = names[id]?.takeIf { it.isNotBlank() } ?: id
-          MediaPipeVoice(id, "$shown · lateral", baseLocale, lateral = true, builtIn = false)
+          MediaPipeVoice(id, lateralLabel(context, shown), baseLocale, lateral = true, builtIn = false)
         }
         .orEmpty()
-    return builtIn(modelDir) + laterals
+    return builtIn(modelDir, context) + laterals
   }
+
+  fun voices(modelDir: File): List<MediaPipeVoice> = voices(modelDir, null)
+
+  /** Voces del modelo (integradas y laterales) con las etiquetas visibles localizadas. */
+  fun voices(context: Context, modelDir: File): List<MediaPipeVoice> = voices(modelDir, context)
 
   /** Busca una voz por id en el modelo; null si no existe en este `.litertlm` ni en `voices/`. */
   fun find(modelDir: File, id: String?): MediaPipeVoice? {
     val wanted = id?.trim().orEmpty()
     if (wanted.isEmpty()) return null
     return voices(modelDir).firstOrNull { it.id.equals(wanted, ignoreCase = true) }
+  }
+
+  /** Como [find], con la etiqueta visible localizada. */
+  fun find(context: Context, modelDir: File, id: String?): MediaPipeVoice? {
+    val wanted = id?.trim().orEmpty()
+    if (wanted.isEmpty()) return null
+    return voices(context, modelDir).firstOrNull { it.id.equals(wanted, ignoreCase = true) }
   }
 
   /**
@@ -204,8 +247,16 @@ object MediaPipePocketModelFiles {
   fun resolve(modelDir: File, id: String?): MediaPipeVoice =
     find(modelDir, id) ?: defaultVoice(modelDir)
 
+  /** Como [resolve], con la etiqueta visible localizada. */
+  fun resolve(context: Context, modelDir: File, id: String?): MediaPipeVoice =
+    find(context, modelDir, id) ?: defaultVoice(context, modelDir)
+
   /** Compatibilidad con llamadas antiguas: todas las voces conocidas sin un modelo concreto. */
   fun builtIn(): List<MediaPipeVoice> = MULTILINGUAL.map { MediaPipeVoice(it.id, label(it), it.locale) }
+
+  /** Todas las voces conocidas con las etiquetas visibles localizadas. */
+  fun builtIn(context: Context): List<MediaPipeVoice> =
+    MULTILINGUAL.map { MediaPipeVoice(it.id, label(context, it), it.locale) }
 
   /** Id de voz seguro para nombre de archivo, sin tildes ni ñ (p. ej. «Tañita» → «tanita»). */
   fun voiceIdFromName(name: String): String {

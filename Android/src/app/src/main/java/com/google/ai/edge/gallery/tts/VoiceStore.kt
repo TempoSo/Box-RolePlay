@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.TtsSettingsStore
 import com.google.ai.edge.gallery.data.characters.WavReader
 import java.io.File
@@ -78,14 +79,14 @@ class VoiceStore(private val context: Context) {
 
     /** Guarda un WAV como voz nueva; null si los bytes no son un WAV legible. */
     @Synchronized
-    fun add(bytes: ByteArray, name: String, tags: Collection<String>, clean: Boolean = true): Voice? {
+    fun add(bytes: ByteArray, name: String, tags: Collection<String>, clean: Boolean = true, language: String = ""): Voice? {
         var pcm = WavReader.parse(bytes) ?: return null
         val current = all()
         val id = UUID.randomUUID().toString()
         lastNotes = emptyList()
         if (clean) {
             // Se guarda la limpia como voz y la original aparte (.src) por si se quiere rehacer.
-            val r = VoiceCleaner.clean(pcm.samples, pcm.sampleRate)
+            val r = VoiceCleaner.clean(pcm.samples, pcm.sampleRate, context = context)
             lastNotes = r.report.notes
             File(dir, "$id.src").writeBytes(bytes)
             val wav = WavWriter.pcm16Mono(r.samples, r.sampleRate)
@@ -93,14 +94,21 @@ class VoiceStore(private val context: Context) {
             pcm = WavReader.parse(wav) ?: return null
         } else File(pathOf(id)).writeBytes(bytes)
         val voice =
-            Voice(id, VoiceLibrary.uniqueName(current, name), VoiceLibrary.cleanTags(tags), System.currentTimeMillis(), (pcm.seconds * 1000).toLong())
+            Voice(
+                id,
+                VoiceLibrary.uniqueName(current, name),
+                VoiceLibrary.cleanTags(tags),
+                System.currentTimeMillis(),
+                (pcm.seconds * 1000).toLong(),
+                language = VoiceLibrary.cleanLanguage(language),
+            )
         file.writeText(VoiceLibrary.encode(current + voice))
         return voice
     }
 
     /** Guarda una muestra ya procesada por Voice Studio, sin volver a limpiarla. */
     @Synchronized
-    fun addReady(bytes: ByteArray, name: String, tags: Collection<String>, score: Int = 0, notes: String = ""): Voice? {
+    fun addReady(bytes: ByteArray, name: String, tags: Collection<String>, score: Int = 0, notes: String = "", language: String = ""): Voice? {
         val pcm = WavReader.parse(bytes) ?: return null
         val current = all()
         val id = UUID.randomUUID().toString()
@@ -114,6 +122,7 @@ class VoiceStore(private val context: Context) {
                 (pcm.seconds * 1000).toLong(),
                 score,
                 notes.trim(),
+                language = VoiceLibrary.cleanLanguage(language),
             )
         file.writeText(VoiceLibrary.encode(current + voice))
         return voice
@@ -130,6 +139,7 @@ class VoiceStore(private val context: Context) {
         name: String,
         tags: Collection<String>,
         notes: String = "",
+        language: String = "",
     ): Voice? {
         if (!SupertonicVoiceStyle.esVoiceBinUnicoValido(bytes)) return null
         val current = all()
@@ -147,6 +157,7 @@ class VoiceStore(private val context: Context) {
                 notes = notes.trim(),
                 engine = Voice.ENGINE_SUPERTONIC,
                 ref = TtsVoiceRef.supertonicFile(dest.absolutePath),
+                language = VoiceLibrary.cleanLanguage(language),
             )
         file.writeText(VoiceLibrary.encode(current + voice))
         return voice
@@ -163,12 +174,13 @@ class VoiceStore(private val context: Context) {
         name: String,
         tags: Collection<String>,
         notes: String = "",
+        language: String = "",
     ): Voice? {
         lastNotes = emptyList()
         val model =
             TtsModels.active(context)?.takeIf { it.type == TtsModelType.MEDIAPIPE && it.complete }
                 ?: run {
-                    lastNotes = listOf("Activa un modelo Pocket MediaPipe antes de importar una voz lateral.")
+                    lastNotes = listOf(context.getString(R.string.ttsx_store_mediapipe_no_model))
                     return null
                 }
         PocketPktv.validate(bytes)?.let {
@@ -180,7 +192,7 @@ class VoiceStore(private val context: Context) {
         val voiceId = runCatching {
           MediaPipePocketModelFiles.importLateral(model.dir, bytes, name, displayName = name)
         }.getOrElse {
-            lastNotes = listOf(it.message ?: "No se pudo copiar la voz lateral.")
+            lastNotes = listOf(it.message ?: context.getString(R.string.ttsx_store_mediapipe_copy_failed))
             return null
         }
         val voice =
@@ -194,6 +206,7 @@ class VoiceStore(private val context: Context) {
                 notes = notes.trim(),
                 engine = Voice.ENGINE_MEDIAPIPE,
                 ref = TtsVoiceRef.mediapipe(voiceId),
+                language = VoiceLibrary.cleanLanguage(language),
             )
         file.writeText(VoiceLibrary.encode(current + voice))
         return voice
@@ -213,7 +226,7 @@ class VoiceStore(private val context: Context) {
     ): Voice? {
         lastNotes = emptyList()
         if (bytes.size != KokoroVoiceMix.VOICE_BYTES) {
-            lastNotes = listOf("La mezcla Kokoro no tiene el tamaño esperado (${KokoroVoiceMix.VOICE_BYTES} bytes).")
+            lastNotes = listOf(context.getString(R.string.ttsx_store_kokoro_bad_size, KokoroVoiceMix.VOICE_BYTES))
             return null
         }
         val current = all()
@@ -231,14 +244,15 @@ class VoiceStore(private val context: Context) {
                 notes = notes.trim(),
                 engine = Voice.ENGINE_KOKORO,
                 ref = TtsVoiceRef.kokoroFile(dest.absolutePath, langCode),
+                language = VoiceLibrary.cleanLanguage(langCode),
             )
         file.writeText(VoiceLibrary.encode(current + voice))
         return voice
     }
 
-    /** Cambia nombre, etiquetas o notas de una voz ya guardada. */
+    /** Cambia nombre, etiquetas, notas o idioma de una voz ya guardada. */
     @Synchronized
-    fun update(id: String, name: String, tags: Collection<String>, notes: String) {
+    fun update(id: String, name: String, tags: Collection<String>, notes: String, language: String? = null) {
         val current = all()
         val voice = current.firstOrNull { it.id == id } ?: return
         val renamed =
@@ -246,6 +260,7 @@ class VoiceStore(private val context: Context) {
                 name = VoiceLibrary.uniqueName(current.filterNot { it.id == id }, name),
                 tags = VoiceLibrary.cleanTags(tags),
                 notes = notes.trim(),
+                language = if (language != null) VoiceLibrary.cleanLanguage(language) else voice.language,
             )
         file.writeText(VoiceLibrary.encode(VoiceLibrary.withVoice(current, renamed)))
     }

@@ -90,7 +90,7 @@ fun SkillTesterBottomSheet(agentTools: AgentTools, skill: Skill, onDismiss: () -
       OutlinedTextField(
         value = inputData,
         onValueChange = { inputData = it },
-        label = { Text("Datos de entrada") },
+        label = { Text(stringResource(R.string.ct_skill_tester_input_data)) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
       )
 
@@ -98,7 +98,7 @@ fun SkillTesterBottomSheet(agentTools: AgentTools, skill: Skill, onDismiss: () -
       OutlinedTextField(
         value = customData,
         onValueChange = { customData = it },
-        label = { Text("Datos personalizados") },
+        label = { Text(stringResource(R.string.ct_skill_tester_custom_data)) },
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
       )
 

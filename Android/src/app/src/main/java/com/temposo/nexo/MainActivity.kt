@@ -62,6 +62,7 @@ import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.GalleryTheme
 import com.google.ai.edge.gallery.ui.theme.ThemeSettings
 import com.google.ai.edge.gallery.GalleryApp
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
 import dagger.hilt.android.AndroidEntryPoint
@@ -74,6 +75,11 @@ class MainActivity : FragmentActivity() {
   private var contentSet: Boolean = false
   private var isAuthenticated: Boolean = false
   private lateinit var biometricHelper: BiometricHelper
+
+  override fun attachBaseContext(newBase: android.content.Context) {
+    // Aplica el idioma elegido en Configuración también en Android 11/12 (sin selector por app).
+    super.attachBaseContext(NexoLocale.wrap(newBase))
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

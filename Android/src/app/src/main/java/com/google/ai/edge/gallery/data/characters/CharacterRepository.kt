@@ -149,6 +149,7 @@ class CharacterRepository @Inject constructor(
 
     TtsSettingsStore(context).let { tts ->
       tts.characterVoicePath(character.id)?.let { tts.setCharacterVoicePath(newId, it) }
+      tts.characterVoiceModelId(character.id)?.let { tts.setCharacterVoiceModelId(newId, it) }
     }
     CharacterEngineStore(context).let { engine ->
       engine.get(character.id).takeIf { it.isNotBlank() }?.let { engine.set(newId, it) }

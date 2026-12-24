@@ -26,8 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfClient
 import com.google.ai.edge.gallery.tts.KokoroHfSelect
@@ -96,8 +98,8 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
 
   fun search() {
     val repo = HfApi.parseRepoId(repoInput)
-    if (repo == null) { status = "Escribe un repositorio como usuario/nombre o pega el enlace de huggingface.co"; return }
-    busy = true; status = "Leyendo $repo…"; variants = emptyList(); picked = null
+    if (repo == null) { status = context.getString(R.string.rp_tts_repo_hint_error); return }
+    busy = true; status = context.getString(R.string.rp_tts_reading_repo, repo); variants = emptyList(); picked = null
     scope.launch {
       // BUG-013: el TTS necesita el árbol sin filtrar; HfClient.files() solo ve .gguf/.litertlm.
       val res =
@@ -114,14 +116,14 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 .map {
                   Choice(
                     TtsModelType.MEDIAPIPE,
-                    "Pocket MediaPipe · " + it.name.removeSuffix(".litertlm"),
+                    context.getString(R.string.rp_tts_pocket_mediapipe_label, it.name.removeSuffix(".litertlm")),
                     it.size,
                     null,
                     null,
                     singleFile = it,
                   )
                 }
-            PocketHfSelect.variants(tree).map { Choice(TtsModelType.POCKET, it.label, it.totalBytes, it, null) } +
+            PocketHfSelect.variants(tree).map { Choice(TtsModelType.POCKET, it.localizedLabel(context), it.totalBytes, it, null) } +
               KokoroHfSelect.variants(tree).map { Choice(TtsModelType.KOKORO, it.label, it.totalBytes, null, it) } +
               SupertonicHfSelect.variants(tree).map { Choice(TtsModelType.SUPERTONIC, it.label, it.totalBytes, null, null, it) } +
               mediaPipe
@@ -134,9 +136,9 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           it.firstOrNull { v -> v.pocket?.folder == preferredFolder }
             ?: it.firstOrNull { v -> v.singleFile?.name == preferredFolder }
             ?: it.firstOrNull()
-        status = if (it.isEmpty()) "No encontré ningún modelo de voz compatible (Pocket, Kokoro, Supertonic o Pocket MediaPipe) en ese repositorio."
-        else "${it.size} modelo(s) compatible(s) encontrado(s). Elige uno:"
-      }.onFailure { status = "No se pudo leer el repositorio: ${it.message}" }
+        status = if (it.isEmpty()) context.getString(R.string.rp_tts_no_compatible)
+        else context.getString(R.string.rp_tts_compatible_found, it.size)
+      }.onFailure { status = context.getString(R.string.rp_tts_read_failed, it.message ?: "") }
     }
   }
 
@@ -159,7 +161,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               else -> v.supertonic!!.files.map { Triple(it.file, it.localPath, it.localPath) }
             }
           for ((i, j) in jobs.withIndex()) {
-            status = if (jobs.size > 12) "Descargando ${v.label}… (${i + 1}/${jobs.size})" else "Descargando ${j.first.name}…"
+            status = if (jobs.size > 12) context.getString(R.string.rp_tts_downloading_progress, v.label, i + 1, jobs.size) else context.getString(R.string.rp_tts_downloading_file, j.first.name)
             HfClient.download(
               HfApi.downloadUrl(repo, j.first.path), File(stage, j.second), j.first.size,
               onProgress = { done, _ -> progress = ((base + done).toFloat() / total).coerceIn(0f, 1f) },
@@ -173,7 +175,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             val bos = File(stage, PocketBosPatch.BOS_FILE)
             val encoders = listOf(File(stage, "encoder.onnx"), File(stage, "encoder.int8.onnx"))
             if (bos.exists()) {
-              status = "Insertando BOS en el codificador…"
+              status = context.getString(R.string.rp_tts_inserting_bos)
               for (enc in encoders.filter { it.exists() }) {
                 val patched = PocketBosPatch.patch(enc.readBytes(), bos.readBytes())
                 if (!patched.contentEquals(enc.readBytes())) enc.writeBytes(patched)
@@ -183,7 +185,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             val tokM = File(stage, PocketHfSelect.TOKENIZER)
             val tokJ = File(stage, PocketHfSelect.TOKENIZER_JSON)
             if (tokM.exists() || tokJ.exists()) {
-              status = "Preparando el tokenizador…"
+              status = context.getString(R.string.rp_tts_preparing_tokenizer)
               val pieces =
                 if (tokM.exists()) SentencePieceModel.parse(tokM.readBytes())
                 else SentencePieceModel.parseHfJson(tokJ.readText())
@@ -211,10 +213,10 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
       busy = false
       res.onSuccess {
         TtsManager.release()
-        status = "Modelo descargado."
+        status = context.getString(R.string.rp_tts_model_downloaded)
         onDone()
         onDismiss()
-      }.onFailure { status = "Falló: ${it.message}. Vuelve a intentarlo para reanudar." }
+      }.onFailure { status = context.getString(R.string.rp_tts_download_failed, it.message ?: "") }
     }
   }
 
@@ -222,7 +224,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = { if (!busy) onDismiss() },
-    title = { Text("Descargar modelo de voz") },
+    title = { Text(stringResource(R.string.rp_tts_download_title)) },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -230,12 +232,12 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           onValueChange = { repoInput = it; preferredFolder = "" },
           enabled = !busy,
           singleLine = true,
-          label = { Text("Repositorio o enlace") },
-          placeholder = { Text("Pega aquí un repositorio o enlace de Hugging Face") },
+          label = { Text(stringResource(R.string.rp_tts_repo_label)) },
+          placeholder = { Text(stringResource(R.string.rp_tts_repo_placeholder)) },
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
-          "«PocketTTS» baja el español de 24 capas y le inserta el BOS automáticamente. «Pocket MediaPipe» baja el .litertlm español (~126 MB, voz integrada lola y laterales PKTV). «Kokoro»: decenas de voces ya hechas (~330 MB). «Supertonic»: 10 voces y 31 idiomas con voice.bin incluido. Para cualquier otro repositorio, pega su nombre o enlace y pulsa Buscar.",
+          stringResource(R.string.rp_tts_download_explanation),
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         // Los presets van en una fila con scroll horizontal: antes el último se apilaba en vertical.
@@ -255,7 +257,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           OutlinedButton(onClick = { repoInput = MEDIAPIPE_REPO; preferredFolder = MEDIAPIPE_FILE; search() }, enabled = !busy) {
             Text("Pocket MediaPipe", maxLines = 1, softWrap = false)
           }
-          OutlinedButton(onClick = { search() }, enabled = !busy) { Text("Buscar", maxLines = 1, softWrap = false) }
+          OutlinedButton(onClick = { search() }, enabled = !busy) { Text(stringResource(R.string.rp_search), maxLines = 1, softWrap = false) }
         }
         variants.forEach { v ->
           Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { picked = v }.padding(vertical = 2.dp)) {
@@ -267,7 +269,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               val installedHere = installedLabels.filter { it == v.label || it.startsWith(v.label + " ·") }
               if (installedHere.isNotEmpty()) {
                 val count = if (installedHere.size > 1) " (${installedHere.size})" else ""
-                Text("Ya tienes ${v.label} instalado$count", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.rp_tts_installed, v.label, count), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
               }
             }
           }
@@ -275,16 +277,16 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
         if (busy && progress > 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
         Text(
-          "Revisa la licencia del modelo en su página antes de usarlo.",
+          stringResource(R.string.rp_tts_check_license),
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },
     confirmButton = {
-      TextButton(onClick = { download() }, enabled = !busy && picked != null) { Text("Descargar") }
+      TextButton(onClick = { download() }, enabled = !busy && picked != null) { Text(stringResource(R.string.rp_download)) }
     },
     dismissButton = {
-      TextButton(onClick = { if (busy) cancelled = true else onDismiss() }) { Text(if (busy) "Cancelar" else "Cerrar") }
+      TextButton(onClick = { if (busy) cancelled = true else onDismiss() }) { Text(if (busy) stringResource(R.string.rp_cancel) else stringResource(R.string.rp_close)) }
     },
   )
 }

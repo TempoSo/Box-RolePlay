@@ -39,12 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.ui.modelmanager.ModelInitializationStatusType
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 
@@ -82,7 +84,7 @@ fun WhisperScreen(
         if (!modelReady) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Descarga e inicializa un modelo Whisper para empezar",
+                    stringResource(R.string.misc2_whisper_not_ready),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -98,7 +100,7 @@ fun WhisperScreen(
             uiState.isTranscribing -> {
                 CircularProgressIndicator(modifier = Modifier.size(80.dp))
                 Text(
-                    "Transcribiendo…",
+                    stringResource(R.string.misc2_whisper_transcribing),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -111,10 +113,10 @@ fun WhisperScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Icon(Icons.Outlined.Stop, contentDescription = "Detener", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Outlined.Stop, contentDescription = stringResource(R.string.misc2_whisper_stop_cd), modifier = Modifier.size(36.dp))
                 }
                 Text(
-                    "Grabando… toca para parar",
+                    stringResource(R.string.misc2_whisper_recording),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold,
@@ -134,11 +136,11 @@ fun WhisperScreen(
                         containerColor = MaterialTheme.colorScheme.primary,
                     ),
                 ) {
-                    Icon(Icons.Outlined.Mic, contentDescription = "Grabar", modifier = Modifier.size(36.dp))
+                    Icon(Icons.Outlined.Mic, contentDescription = stringResource(R.string.misc2_whisper_record_cd), modifier = Modifier.size(36.dp))
                 }
                 Text(
-                    if (!hasPermission) "Toca para dar permiso al micrófono"
-                    else "Toca para empezar a grabar",
+                    if (!hasPermission) stringResource(R.string.misc2_whisper_request_permission)
+                    else stringResource(R.string.misc2_whisper_tap_to_record),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -159,17 +161,17 @@ fun WhisperScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Transcripción", style = MaterialTheme.typography.labelMedium,
+                        Text(stringResource(R.string.misc2_whisper_transcript_title), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary)
                         Row {
                             IconButton(onClick = {
                                 clipboard.setText(AnnotatedString(uiState.transcript))
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copiar",
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.misc2_whisper_copy_cd),
                                     modifier = Modifier.size(18.dp))
                             }
                             IconButton(onClick = { viewModel.clearTranscript() }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Borrar",
+                                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.misc2_whisper_clear_cd),
                                     modifier = Modifier.size(18.dp))
                             }
                         }

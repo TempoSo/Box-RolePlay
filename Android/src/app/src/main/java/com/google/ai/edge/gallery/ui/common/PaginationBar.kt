@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.store.StorePager
 
 /**
@@ -48,7 +50,7 @@ fun PaginationBar(
       onClick = { onGo(page - 1) },
       enabled = page > 1,
       modifier = Modifier.size(36.dp),
-    ) { Icon(Icons.Rounded.ChevronLeft, "Anterior") }
+    ) { Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.common_previous_page)) }
     items.forEach { p ->
       if (p == null) {
         // Hueco vacío para mantener fija la posición central de la página actual.
@@ -75,6 +77,6 @@ fun PaginationBar(
       onClick = { onGo(page + 1) },
       enabled = canNext,
       modifier = Modifier.size(36.dp),
-    ) { Icon(Icons.Rounded.ChevronRight, "Siguiente") }
+    ) { Icon(Icons.Rounded.ChevronRight, stringResource(R.string.common_next_page)) }
   }
 }

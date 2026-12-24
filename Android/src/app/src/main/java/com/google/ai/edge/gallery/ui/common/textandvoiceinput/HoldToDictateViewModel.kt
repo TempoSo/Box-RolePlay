@@ -23,6 +23,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
@@ -119,7 +120,7 @@ class HoldToDictateViewModel @Inject constructor(@ApplicationContext private val
       setRecognizing(recognizing = true)
     } catch (e: Exception) {
       android.util.Log.e(TAG, "No se pudo reiniciar la escucha", e)
-      onHandsFreeError?.invoke("No se pudo activar el micrófono: ${e.message ?: e.javaClass.simpleName}")
+      onHandsFreeError?.invoke(context.getString(R.string.common_mic_enable_failed, e.message ?: e.javaClass.simpleName))
       stopHandsFree()
     }
   }
@@ -171,7 +172,7 @@ class HoldToDictateViewModel @Inject constructor(@ApplicationContext private val
       return
     }
     setRecognizing(recognizing = false)
-    val mensaje = "Reconocimiento de voz: error $error"
+    val mensaje = context.getString(R.string.common_speech_recognition_error, error)
     onHandsFreeError?.invoke(mensaje)
     stopHandsFree()
   }

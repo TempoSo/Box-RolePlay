@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.detalleParaUI
 import com.google.ai.edge.gallery.data.local.entities.CharacterMemory
 import com.google.ai.edge.gallery.ui.home.relativeTime
@@ -42,7 +44,7 @@ internal fun MemoryCard(
     Column(Modifier.padding(12.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          detalle.topic.ifBlank { "Recuerdo" },
+          detalle.topic.ifBlank { stringResource(R.string.misc2_memory_default_topic) },
           style = MaterialTheme.typography.titleSmall,
           color = MaterialTheme.colorScheme.primary,
           modifier = Modifier.weight(1f),
@@ -52,9 +54,9 @@ internal fun MemoryCard(
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Editar") }
+        IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.misc2_memory_edit)) }
         IconButton(onClick = onDelete) {
-          Icon(Icons.Rounded.Delete, "Borrar", tint = MaterialTheme.colorScheme.error)
+          Icon(Icons.Rounded.Delete, stringResource(R.string.misc2_memory_delete), tint = MaterialTheme.colorScheme.error)
         }
       }
       Text(
@@ -75,7 +77,7 @@ internal fun MemoryCard(
       }
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
         Text(
-          "Importancia ${detalle.importance}/10",
+          stringResource(R.string.misc2_memory_importance, detalle.importance),
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

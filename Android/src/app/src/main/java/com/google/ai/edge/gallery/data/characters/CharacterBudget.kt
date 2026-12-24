@@ -20,6 +20,103 @@ object CharacterBudget {
 
   enum class Severity { OK, WARNING, CRITICAL }
 
+  /**
+   * Textos visibles del diagnóstico. Se inyectan desde la capa de interfaz para traducirlos con
+   * recursos; [DefaultStrings] conserva el español original para pruebas y usos sin Android.
+   */
+  interface Strings {
+    val partDescription: String
+    val partPersonality: String
+    val partScenario: String
+    val partExampleDialogue: String
+    val partSystemPrompt: String
+    val partAuthorInstructions: String
+    val partChosenGreeting: String
+    val partAlternateGreetings: String
+    val partLorebook: String
+    val partCreatorNotes: String
+
+    fun warningNoModel(): String
+    fun warningOverflow(promptTokens: String, maxTokens: String, percent: Int): String
+    fun warningHighUsage(
+      percent: Int,
+      promptTokens: String,
+      maxTokens: String,
+      freeTokens: String,
+    ): String
+    fun warningHeaviestPart(label: String, chars: String, tokens: String, percent: Int): String
+    fun warningHugeGreeting(tokens: String, percent: Int): String
+    fun warningManyAlternates(count: String, chars: String): String
+    fun warningExampleBlocks(blocks: String, biggest: String): String
+    fun warningLoreTooBig(entries: String, tokens: String, maxEntries: String): String
+    fun warningLoreBig(
+      entries: String,
+      tokens: String,
+      maxEntries: String,
+      biggest: String,
+    ): String
+  }
+
+  object DefaultStrings : Strings {
+    override val partDescription = "Descripción"
+    override val partPersonality = "Personalidad"
+    override val partScenario = "Escenario"
+    override val partExampleDialogue = "Diálogo de ejemplo"
+    override val partSystemPrompt = "Prompt propio"
+    override val partAuthorInstructions = "Instrucciones del autor"
+    override val partChosenGreeting = "Saludo elegido"
+    override val partAlternateGreetings = "Saludos alternativos"
+    override val partLorebook = "Lorebook"
+    override val partCreatorNotes = "Notas del creador"
+
+    override fun warningNoModel(): String =
+      "Elige un modelo para medir el contexto de este personaje."
+
+    override fun warningOverflow(promptTokens: String, maxTokens: String, percent: Int): String =
+      "El prompt fijo ya no cabe: ~$promptTokens de $maxTokens tokens ($percent %). El chat " +
+        "empezará recortando el saludo; reduce los campos más pesados o sube el contexto."
+
+    override fun warningHighUsage(
+      percent: Int,
+      promptTokens: String,
+      maxTokens: String,
+      freeTokens: String,
+    ): String =
+      "El prompt fijo ocupa ~$percent % del contexto ($promptTokens de $maxTokens tokens). " +
+        "Solo quedan ~$freeTokens tokens para la conversación."
+
+    override fun warningHeaviestPart(
+      label: String,
+      chars: String,
+      tokens: String,
+      percent: Int,
+    ): String =
+      "«$label» es lo que más pesa: $chars caracteres (~$tokens tokens, $percent % del contexto)."
+
+    override fun warningHugeGreeting(tokens: String, percent: Int): String =
+      "El saludo que se usará mide ~$tokens tokens ($percent % del contexto)."
+
+    override fun warningManyAlternates(count: String, chars: String): String =
+      "La tarjeta guarda $count saludos alternativos ($chars caracteres en total). Solo entra el " +
+        "que elijas al abrir el chat, pero conviene conservar pocos y cortos."
+
+    override fun warningExampleBlocks(blocks: String, biggest: String): String =
+      "El diálogo de ejemplo tiene $blocks bloques (<START>); el más largo mide $biggest caracteres."
+
+    override fun warningLoreTooBig(entries: String, tokens: String, maxEntries: String): String =
+      "El lorebook tiene $entries entradas ($tokens tokens en total): más que todo el contexto. " +
+        "Entran como máximo $maxEntries por turno."
+
+    override fun warningLoreBig(
+      entries: String,
+      tokens: String,
+      maxEntries: String,
+      biggest: String,
+    ): String =
+      "El lorebook tiene $entries entradas ($tokens tokens); entran como máximo $maxEntries por " +
+        "turno y la más larga mide $biggest caracteres."
+  }
+
   /** Una parte de la tarjeta. [inPrompt] = se envía al modelo en cada turno (o en el saludo). */
   data class Part(
     val label: String,
@@ -82,6 +179,7 @@ object CharacterBudget {
     greeting: String? = null,
     loreMaxEntries: Int = 3,
     userDescription: String = "",
+    strings: Strings = DefaultStrings,
   ): Report {
     val built =
       CharacterPromptBuilder.build(
@@ -118,13 +216,13 @@ object CharacterBudget {
 
     val parts =
       buildList {
-        add(Part("Descripción", card.description.length, tokens(card.description), true))
-        add(Part("Personalidad", card.personality.length, tokens(card.personality), true))
-        add(Part("Escenario", card.scenario.length, tokens(card.scenario), true))
+        add(Part(strings.partDescription, card.description.length, tokens(card.description), true))
+        add(Part(strings.partPersonality, card.personality.length, tokens(card.personality), true))
+        add(Part(strings.partScenario, card.scenario.length, tokens(card.scenario), true))
         if (exampleBlocks.isNotEmpty()) {
           add(
             Part(
-              "Diálogo de ejemplo",
+              strings.partExampleDialogue,
               card.exampleMessages.length,
               tokens(card.exampleMessages),
               true,
@@ -133,12 +231,19 @@ object CharacterBudget {
           )
         }
         if (card.systemPrompt.isNotBlank()) {
-          add(Part("Prompt propio", card.systemPrompt.length, tokens(card.systemPrompt), true))
+          add(
+            Part(
+              strings.partSystemPrompt,
+              card.systemPrompt.length,
+              tokens(card.systemPrompt),
+              true,
+            )
+          )
         }
         if (card.postHistoryInstructions.isNotBlank()) {
           add(
             Part(
-              "Instrucciones del autor",
+              strings.partAuthorInstructions,
               card.postHistoryInstructions.length,
               tokens(card.postHistoryInstructions),
               true,
@@ -147,7 +252,7 @@ object CharacterBudget {
         }
         add(
           Part(
-            "Saludo elegido",
+            strings.partChosenGreeting,
             chosen?.length ?: 0,
             greetingTokens,
             inPrompt = true,
@@ -156,7 +261,7 @@ object CharacterBudget {
         if (card.alternateGreetings.isNotEmpty()) {
           add(
             Part(
-              "Saludos alternativos",
+              strings.partAlternateGreetings,
               alternateChars,
               card.alternateGreetings.sumOf { tokens(it) },
               inPrompt = false,
@@ -165,12 +270,12 @@ object CharacterBudget {
           )
         }
         if (lore.isNotEmpty()) {
-          add(Part("Lorebook", loreChars, loreTokens, inPrompt = false, items = lore.size))
+          add(Part(strings.partLorebook, loreChars, loreTokens, inPrompt = false, items = lore.size))
         }
         if (card.creatorNotes.isNotBlank()) {
           add(
             Part(
-              "Notas del creador",
+              strings.partCreatorNotes,
               card.creatorNotes.length,
               tokens(card.creatorNotes),
               inPrompt = false,
@@ -183,38 +288,44 @@ object CharacterBudget {
 
     when {
       maxTokens <= 0 ->
-        warnings +=
-          Warning(
-            "Elige un modelo para medir el contexto de este personaje.",
-            Severity.WARNING,
-          )
+        warnings += Warning(strings.warningNoModel(), Severity.WARNING)
       promptTokens >= maxTokens ->
         warnings +=
           Warning(
-            "El prompt fijo ya no cabe: ~${group(promptTokens)} de ${group(maxTokens)} tokens " +
-              "($percentValue %). El chat empezará recortando el saludo; reduce los campos más " +
-              "pesados o sube el contexto.",
+            strings.warningOverflow(
+              promptTokens = group(promptTokens),
+              maxTokens = group(maxTokens),
+              percent = percentValue,
+            ),
             Severity.CRITICAL,
           )
       percentValue >= 70 ->
         warnings +=
           Warning(
-            "El prompt fijo ocupa ~$percentValue % del contexto " +
-              "(${group(promptTokens)} de ${group(maxTokens)} tokens). Solo quedan " +
-              "~${group((maxTokens - promptTokens).coerceAtLeast(0))} tokens para la conversación.",
+            strings.warningHighUsage(
+              percent = percentValue,
+              promptTokens = group(promptTokens),
+              maxTokens = group(maxTokens),
+              freeTokens = group((maxTokens - promptTokens).coerceAtLeast(0)),
+            ),
             Severity.WARNING,
           )
     }
 
     // Campo que más pesa de los que entran en cada turno (el saludo se avisa aparte).
-    val heaviest = parts.filter { it.inPrompt && it.label != "Saludo elegido" }.maxByOrNull { it.tokens }
+    val heaviest =
+      parts.filter { it.inPrompt && it.label != strings.partChosenGreeting }.maxByOrNull { it.tokens }
     if (maxTokens > 0 && heaviest != null && heaviest.tokens >= 300 &&
       heaviest.tokens * 100 >= maxTokens * 25
     ) {
       warnings +=
         Warning(
-          "«${heaviest.label}» es lo que más pesa: ${group(heaviest.chars)} caracteres " +
-            "(~${group(heaviest.tokens)} tokens, ${heaviest.tokens * 100 / maxTokens} % del contexto).",
+          strings.warningHeaviestPart(
+            label = heaviest.label,
+            chars = group(heaviest.chars),
+            tokens = group(heaviest.tokens),
+            percent = heaviest.tokens * 100 / maxTokens,
+          ),
           Severity.WARNING,
         )
     }
@@ -223,8 +334,10 @@ object CharacterBudget {
     if (maxTokens > 0 && greetingTokens >= 400 && greetingTokens * 100 >= maxTokens * 25) {
       warnings +=
         Warning(
-          "El saludo que se usará mide ~${group(greetingTokens)} tokens " +
-            "(${greetingTokens * 100 / maxTokens} % del contexto).",
+          strings.warningHugeGreeting(
+            tokens = group(greetingTokens),
+            percent = greetingTokens * 100 / maxTokens,
+          ),
           Severity.WARNING,
         )
     }
@@ -232,9 +345,10 @@ object CharacterBudget {
     if (card.alternateGreetings.size >= 3 && alternateChars >= 6000) {
       warnings +=
         Warning(
-          "La tarjeta guarda ${group(card.alternateGreetings.size)} saludos alternativos " +
-            "(${group(alternateChars)} caracteres en total). Solo entra el que elijas al abrir el " +
-            "chat, pero conviene conservar pocos y cortos.",
+          strings.warningManyAlternates(
+            count = group(card.alternateGreetings.size),
+            chars = group(alternateChars),
+          ),
           Severity.WARNING,
         )
     }
@@ -243,8 +357,10 @@ object CharacterBudget {
     if (exampleBlocks.size > 1 && biggestBlock >= 1500) {
       warnings +=
         Warning(
-          "El diálogo de ejemplo tiene ${group(exampleBlocks.size)} bloques (<START>); el más largo " +
-            "mide ${group(biggestBlock)} caracteres.",
+          strings.warningExampleBlocks(
+            blocks = group(exampleBlocks.size),
+            biggest = group(biggestBlock),
+          ),
           Severity.OK,
         )
     }
@@ -254,16 +370,22 @@ object CharacterBudget {
       if (maxTokens > 0 && loreTokens >= maxTokens) {
         warnings +=
           Warning(
-            "El lorebook tiene ${group(lore.size)} entradas (${group(loreTokens)} tokens en total): " +
-              "más que todo el contexto. Entran como máximo ${group(loreMaxEntries)} por turno.",
+            strings.warningLoreTooBig(
+              entries = group(lore.size),
+              tokens = group(loreTokens),
+              maxEntries = group(loreMaxEntries),
+            ),
             Severity.CRITICAL,
           )
       } else if (lore.size > loreMaxEntries || biggestEntry >= 1500) {
         warnings +=
           Warning(
-            "El lorebook tiene ${group(lore.size)} entradas (${group(loreTokens)} tokens); entran " +
-              "como máximo ${group(loreMaxEntries)} por turno y la más larga mide " +
-              "${group(biggestEntry)} caracteres.",
+            strings.warningLoreBig(
+              entries = group(lore.size),
+              tokens = group(loreTokens),
+              maxEntries = group(loreMaxEntries),
+              biggest = group(biggestEntry),
+            ),
             Severity.WARNING,
           )
       }

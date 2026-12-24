@@ -55,10 +55,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
@@ -165,7 +167,7 @@ fun VisionScreen(
       if (uri != null) {
         scope.launch {
           bitmap = withContext(Dispatchers.IO) { runCatching { decodeScaled(context, uri) }.getOrNull() }
-          if (bitmap == null) note = "No se pudo abrir esa imagen."
+          if (bitmap == null) note = context.getString(R.string.app_vision_image_open_error)
           error = null
           model?.let { viewModel.clearAllMessages(it) }
         }
@@ -181,7 +183,7 @@ fun VisionScreen(
       if (ok && uri != null) {
         scope.launch {
           bitmap = withContext(Dispatchers.IO) { runCatching { decodeScaled(context, uri) }.getOrNull() }
-          if (bitmap == null) note = "No se pudo abrir la foto tomada."
+          if (bitmap == null) note = context.getString(R.string.app_vision_photo_open_error)
           error = null
           model?.let { viewModel.clearAllMessages(it) }
           withContext(Dispatchers.IO) { runCatching { File(uri.path ?: "").delete() } }
@@ -191,7 +193,7 @@ fun VisionScreen(
     }
   val askCamera =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (!granted) note = "Sin permiso de cámara no se puede tomar la foto."
+      if (!granted) note = context.getString(R.string.app_vision_camera_permission_error)
       else cameraUri?.let { takePicture.launch(it) }
     }
 
@@ -213,13 +215,13 @@ fun VisionScreen(
         scope.launch {
           val name = withContext(Dispatchers.IO) { runCatching { MmprojFiles.import(context, uri) }.getOrNull() }
           importing = false
-          if (name == null) note = "No se pudo importar: debe ser un .gguf (mmproj)"
+          if (name == null) note = context.getString(R.string.app_vision_import_error)
           else {
             mmprojFiles = MmprojFiles.list(context)
             mmproj = name
             perfStore.save(perfStore.load().copy(mmproj = name))
             reloadTick++
-            note = "Proyector «$name» elegido: se recarga el modelo."
+            note = context.getString(R.string.app_vision_projector_selected, name)
           }
         }
       }
@@ -250,8 +252,8 @@ fun VisionScreen(
       .lastOrNull { it is ChatMessageText && it.side == ChatSide.AGENT } as? ChatMessageText
 
   NexoScaffold(
-    title = "Visión",
-    subtitle = "Describe una imagen con un modelo local · todo en una pantalla",
+    title = stringResource(R.string.app_vision_title),
+    subtitle = stringResource(R.string.app_vision_subtitle),
     onBack = onBack,
   ) {
     Column(
@@ -259,7 +261,11 @@ fun VisionScreen(
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       // ── 01 Imagen de prueba ────────────────────────────────────────────────
-      VisionSection("01", "Imagen de prueba", "Elige una foto, toma una con la cámara y pulsa «Procesar imagen».") {
+      VisionSection(
+        "01",
+        stringResource(R.string.app_vision_section_image_title),
+        stringResource(R.string.app_vision_section_image_subtitle),
+      ) {
         val bmp = bitmap
         if (bmp != null) {
           Image(
@@ -274,7 +280,7 @@ fun VisionScreen(
             contentAlignment = Alignment.Center,
           ) {
             Text(
-              "Aún no hay imagen",
+              stringResource(R.string.app_vision_no_image),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -286,17 +292,22 @@ fun VisionScreen(
           Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.weight(1f)) {
               Icon(Icons.Rounded.AddPhotoAlternate, null)
-              Text(if (bmp == null) "Elegir imagen" else "Cambiar")
+              Text(
+                stringResource(
+                  if (bmp == null) R.string.app_vision_choose_image
+                  else R.string.app_vision_change_image
+                )
+              )
             }
             OutlinedButton(onClick = { takePhoto() }, enabled = !busy, modifier = Modifier.weight(1f)) {
               Icon(Icons.Rounded.PhotoCamera, null)
-              Text("Tomar foto")
+              Text(stringResource(R.string.app_vision_take_photo))
             }
           }
           if (busy) {
             Button(onClick = { model?.let { viewModel.stopResponse(it) } }, modifier = Modifier.fillMaxWidth()) {
               Icon(Icons.Rounded.Stop, null)
-              Text("Parar")
+              Text(stringResource(R.string.app_vision_stop))
             }
           } else {
             Button(
@@ -305,23 +316,27 @@ fun VisionScreen(
               modifier = Modifier.fillMaxWidth(),
             ) {
               Icon(Icons.Rounded.PlayArrow, null)
-              Text("Procesar imagen")
+              Text(stringResource(R.string.app_vision_process_image))
             }
           }
         }
         Text(
-          when {
-            model == null ->
-              "No hay ningún modelo con visión. Descárgalo en Descargas (marca «Usar también en Visión») o impórtalo abajo. Si vienes de la instalación anterior, vuelve a importarlo: Android aísla los archivos por paquete."
-            initStatus == ModelInitializationStatusType.INITIALIZING -> "⏳ Cargando el modelo…"
-            initStatus == ModelInitializationStatusType.ERROR -> "No se pudo cargar el modelo (revisa los archivos de abajo)."
-            initStatus == ModelInitializationStatusType.INITIALIZED -> "Modelo listo."
-            else -> "Preparando el modelo…"
-          },
+          stringResource(
+            when {
+              model == null -> R.string.app_vision_no_model_hint
+              initStatus == ModelInitializationStatusType.INITIALIZING -> R.string.app_vision_loading_model
+              initStatus == ModelInitializationStatusType.ERROR -> R.string.app_vision_model_load_error
+              initStatus == ModelInitializationStatusType.INITIALIZED -> R.string.app_vision_model_ready
+              else -> R.string.app_vision_preparing_model
+            }
+          ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text("RESPUESTA DEL MODELO", style = MaterialTheme.typography.labelMedium)
+        Text(
+          stringResource(R.string.app_vision_answer_heading),
+          style = MaterialTheme.typography.labelMedium,
+        )
         val clipboard = LocalClipboardManager.current
         var copied by remember { mutableStateOf(false) }
         LaunchedEffect(answer?.content) { copied = false }
@@ -335,11 +350,13 @@ fun VisionScreen(
         }
         Card(Modifier.fillMaxWidth()) {
           Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val shown =
-              error?.let { "Error: $it" }
-                ?: answer?.content?.takeIf { it.isNotBlank() }
-                ?: if (busy) "⏳ Procesando la imagen… la primera respuesta puede tardar varios minutos."
-                else "La descripción aparecerá aquí después de procesar la imagen."
+            val description = answer?.content?.takeIf { it.isNotBlank() }
+            val shown = when {
+              error != null -> stringResource(R.string.app_vision_error_prefix, error.orEmpty())
+              description != null -> description
+              busy -> stringResource(R.string.app_vision_processing)
+              else -> stringResource(R.string.app_vision_placeholder)
+            }
             Text(shown, style = MaterialTheme.typography.bodyMedium)
             if (perfLine.isNotBlank()) {
               Text(perfLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -355,25 +372,34 @@ fun VisionScreen(
                   }
                 ) {
                   Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(18.dp))
-                  Text(if (copied) "Copiado" else "Copiar")
+                  Text(
+                    stringResource(
+                      if (copied) R.string.app_vision_copied
+                      else R.string.app_vision_copy
+                    )
+                  )
                 }
               }
             }
           }
         }
         Text(
-          "Los tiempos exactos (indicación, tokens/s, motivo de parada) quedan en el modo diagnóstico: Ajustes > Exportar registros.",
+          stringResource(R.string.app_vision_timing_note),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
 
       // ── 02 Archivos del modelo ─────────────────────────────────────────────
-      VisionSection("02", "Archivos del modelo", "Modelo de texto y proyector de visión (mmproj).") {
-        Text("Modelo", style = MaterialTheme.typography.labelMedium)
+      VisionSection(
+        "02",
+        stringResource(R.string.app_vision_section_files_title),
+        stringResource(R.string.app_vision_section_files_subtitle),
+      ) {
+        Text(stringResource(R.string.app_vision_model_label), style = MaterialTheme.typography.labelMedium)
         if (models.isEmpty()) {
           Text(
-            "No hay modelos con visión. Descárgalo en «Descargas» (con visión) o importa el archivo y su mmproj aquí.",
+            stringResource(R.string.app_vision_no_models_files),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
           )
@@ -392,7 +418,10 @@ fun VisionScreen(
           }
         }
         if (isGguf) {
-          Text("Proyector de visión (mmproj)", style = MaterialTheme.typography.labelMedium)
+          Text(
+            stringResource(R.string.app_vision_projector_label),
+            style = MaterialTheme.typography.labelMedium,
+          )
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
               selected = mmproj.isBlank(),
@@ -402,7 +431,7 @@ fun VisionScreen(
                 perfStore.save(perfStore.load().copy(mmproj = ""))
                 reloadTick++
               },
-              label = { Text("Sin visión") },
+              label = { Text(stringResource(R.string.app_vision_no_vision)) },
             )
             mmprojFiles.forEach { f ->
               FilterChip(
@@ -420,16 +449,22 @@ fun VisionScreen(
           OutlinedButton(
             onClick = { if (!importing) mmprojPicker.launch(arrayOf("*/*")) },
             enabled = !busy && !importing,
-          ) { Text(if (importing) "Importando…" else "Añadir proyector (.gguf)") }
+          ) {
+            Text(
+              stringResource(
+                if (importing) R.string.app_vision_importing
+                else R.string.app_vision_add_projector
+              )
+            )
+          }
           Text(
-            "Consejo de velocidad: un proyector F16 o Q8_0 suele ir más rápido que BF16, y Gemma 4 E2B es más ligero que E4B. " +
-              "Al cambiar de archivo el modelo se recarga solo.",
+            stringResource(R.string.app_vision_projector_speed_tip),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         } else if (model != null) {
           Text(
-            "Este modelo (LiteRT) lleva la visión integrada: no necesita proyector.",
+            stringResource(R.string.app_vision_litert_integrated),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -438,13 +473,24 @@ fun VisionScreen(
       }
 
       // ── 03 Plantilla del prompt ────────────────────────────────────────────
-      VisionSection("03", "Plantilla de la indicación", "Qué se le pide al modelo.") {
-        TextButton(onClick = { promptOpen = !promptOpen }) { Text(if (promptOpen) "Ocultar" else "Editar") }
+      VisionSection(
+        "03",
+        stringResource(R.string.app_vision_section_prompt_title),
+        stringResource(R.string.app_vision_section_prompt_subtitle),
+      ) {
+        TextButton(onClick = { promptOpen = !promptOpen }) {
+          Text(
+            stringResource(
+              if (promptOpen) R.string.app_vision_hide
+              else R.string.app_vision_edit
+            )
+          )
+        }
         if (promptOpen) {
           OutlinedTextField(
             value = settings.systemPrompt,
             onValueChange = { persist(settings.copy(systemPrompt = it)) },
-            label = { Text("Indicación del sistema") },
+            label = { Text(stringResource(R.string.app_vision_system_prompt_label)) },
             minLines = 3,
             maxLines = 6,
             modifier = Modifier.fillMaxWidth(),
@@ -452,7 +498,7 @@ fun VisionScreen(
           OutlinedTextField(
             value = settings.imageInstruction,
             onValueChange = { persist(settings.copy(imageInstruction = it)) },
-            label = { Text("Instrucción de imagen") },
+            label = { Text(stringResource(R.string.app_vision_image_instruction_label)) },
             minLines = 2,
             maxLines = 4,
             modifier = Modifier.fillMaxWidth(),
@@ -462,7 +508,7 @@ fun VisionScreen(
               val d = VisionSettings()
               persist(settings.copy(systemPrompt = d.systemPrompt, imageInstruction = d.imageInstruction))
             }
-          ) { Text("Restablecer") }
+          ) { Text(stringResource(R.string.app_vision_reset)) }
         } else {
           Text(
             settings.imageInstruction,
@@ -473,20 +519,27 @@ fun VisionScreen(
         // El tope de tokens se añade solo al prompt del sistema; se muestra para que no sorprenda.
         val budget = settings.tokenBudgetLine()
         if (budget.isNotBlank()) {
-          Text("Se añade a la indicación del sistema:", style = MaterialTheme.typography.labelSmall)
+          Text(
+            stringResource(R.string.app_vision_budget_added_label),
+            style = MaterialTheme.typography.labelSmall,
+          )
           Text(budget, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
 
       // ── 04 Longitud de respuesta ───────────────────────────────────────────
-      VisionSection("04", "Longitud de respuesta", "Tokens máximos por descripción (-1 = sin límite).") {
+      VisionSection(
+        "04",
+        stringResource(R.string.app_vision_section_tokens_title),
+        stringResource(R.string.app_vision_section_tokens_subtitle),
+      ) {
         OutlinedTextField(
           value = tokensText,
           onValueChange = {
             tokensText = it.filter { c -> c.isDigit() || c == '-' }.take(5)
             tokensText.toIntOrNull()?.let { v -> persist(settings.copy(maxResponseTokens = v)) }
           },
-          label = { Text("Tokens máx.") },
+          label = { Text(stringResource(R.string.app_vision_max_tokens_label)) },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           modifier = Modifier.fillMaxWidth(),
@@ -504,8 +557,7 @@ fun VisionScreen(
           }
         }
         Text(
-          "Bajarlo acorta lo que tarda en escribir; no cambia lo que tarda en «ver» la imagen. " +
-            "El valor se añade a la indicación del sistema para que el modelo cierre la descripción sin cortarse.",
+          stringResource(R.string.app_vision_tokens_note),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -48,6 +48,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -55,16 +56,16 @@ import kotlinx.coroutines.CoroutineScope
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // AI Chat.
 
-class LlmChatTask @Inject constructor() : CustomTask {
+class LlmChatTask @Inject constructor(@ApplicationContext private val context: Context) : CustomTask {
   override val task: Task =
     Task(
       id = BuiltInTaskId.LLM_CHAT,
-      label = "Chat con IA",
+      label = context.getString(R.string.common_llm_chat_label),
       category = Category.LLM,
       icon = Icons.Outlined.Forum,
       models = mutableListOf(),
-      description = "Charla con modelos de lenguaje grandes en el dispositivo",
-      shortDescription = "Charla con un LLM en el dispositivo",
+      description = context.getString(R.string.common_llm_chat_description),
+      shortDescription = context.getString(R.string.common_llm_chat_short_description),
       docUrl = "https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md",
       sourceCodeUrl =
         "https://github.com/google-ai-edge/gallery/blob/main/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt",
@@ -134,24 +135,24 @@ class LlmChatTask @Inject constructor() : CustomTask {
 internal object LlmChatTaskModule {
   @Provides
   @IntoSet
-  fun provideTask(): CustomTask {
-    return LlmChatTask()
+  fun provideTask(@ApplicationContext context: Context): CustomTask {
+    return LlmChatTask(context)
   }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Ask image.
 
-class LlmAskImageTask @Inject constructor() : CustomTask {
+class LlmAskImageTask @Inject constructor(@ApplicationContext private val context: Context) : CustomTask {
   override val task: Task =
     Task(
       id = BuiltInTaskId.LLM_ASK_IMAGE,
-      label = "Preguntar a una imagen",
+      label = context.getString(R.string.common_ask_image_label),
       category = Category.LLM,
       icon = Icons.Outlined.Mms,
       models = mutableListOf(),
-      description = "Haz preguntas sobre imágenes con modelos de lenguaje grandes en el dispositivo",
-      shortDescription = "Haz preguntas sobre imágenes",
+      description = context.getString(R.string.common_ask_image_description),
+      shortDescription = context.getString(R.string.common_ask_image_short_description),
       docUrl = "https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md",
       sourceCodeUrl =
         "https://github.com/google-ai-edge/gallery/blob/main/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt",
@@ -198,25 +199,25 @@ class LlmAskImageTask @Inject constructor() : CustomTask {
 internal object LlmAskImageModule {
   @Provides
   @IntoSet
-  fun provideTask(): CustomTask {
-    return LlmAskImageTask()
+  fun provideTask(@ApplicationContext context: Context): CustomTask {
+    return LlmAskImageTask(context)
   }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Ask audio.
 
-class LlmAskAudioTask @Inject constructor() : CustomTask {
+class LlmAskAudioTask @Inject constructor(@ApplicationContext private val context: Context) : CustomTask {
   override val task: Task =
     Task(
       id = BuiltInTaskId.LLM_ASK_AUDIO,
-      label = "Transcribir audio",
+      label = context.getString(R.string.common_ask_audio_label),
       category = Category.LLM,
       icon = Icons.Outlined.Mic,
       models = mutableListOf(),
       description =
-        "Transcribe o traduce al instante fragmentos de audio con modelos de lenguaje grandes en el dispositivo",
-      shortDescription = "Transcribe y traduce audio",
+        context.getString(R.string.common_ask_audio_description),
+      shortDescription = context.getString(R.string.common_ask_audio_short_description),
       docUrl = "https://github.com/google-ai-edge/LiteRT-LM/blob/main/kotlin/README.md",
       sourceCodeUrl =
         "https://github.com/google-ai-edge/gallery/blob/main/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt",
@@ -263,7 +264,7 @@ class LlmAskAudioTask @Inject constructor() : CustomTask {
 internal object LlmAskAudioModule {
   @Provides
   @IntoSet
-  fun provideTask(): CustomTask {
-    return LlmAskAudioTask()
+  fun provideTask(@ApplicationContext context: Context): CustomTask {
+    return LlmAskAudioTask(context)
   }
 }

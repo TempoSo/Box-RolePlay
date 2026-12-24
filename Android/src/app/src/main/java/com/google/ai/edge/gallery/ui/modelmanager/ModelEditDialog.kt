@@ -44,11 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import android.app.ActivityManager
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
@@ -133,12 +135,11 @@ fun ModelEditDialog(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
-          "Editar ${model.displayName.ifBlank { model.name }}",
+          stringResource(R.string.misc1_edit_model_title, model.displayName.ifBlank { model.name }),
           style = MaterialTheme.typography.titleLarge,
         )
         Text(
-          "Marca solo lo que el modelo sabe hacer de verdad: las capacidades activas añaden " +
-            "opciones en el chat y en las apps.",
+          stringResource(R.string.misc1_edit_model_desc),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -152,37 +153,40 @@ fun ModelEditDialog(
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           CapabilitySwitch(
-            title = "Imágenes",
-            hint = "Puede leer fotos que le adjuntes en el chat.",
+            title = stringResource(R.string.misc1_cap_image),
+            hint = stringResource(R.string.misc1_cap_image_hint),
             checked = supportImage,
             onCheckedChange = { supportImage = it },
           )
           CapabilitySwitch(
-            title = "Audio",
-            hint = "Puede escuchar notas de voz o audios.",
+            title = stringResource(R.string.misc1_cap_audio),
+            hint = stringResource(R.string.misc1_cap_audio_hint),
             checked = supportAudio,
             onCheckedChange = { supportAudio = it },
           )
           CapabilitySwitch(
-            title = "Pensamiento",
-            hint = "Muestra su razonamiento antes de responder.",
+            title = stringResource(R.string.misc1_cap_thinking),
+            hint = stringResource(R.string.misc1_cap_thinking_hint),
             checked = supportThinking,
             onCheckedChange = { supportThinking = it },
           )
           // Mobile Actions está oculto por ahora: no se ofrece el interruptor, pero se conserva el
           // valor guardado (o detectado) para no cambiarlo al editar otras capacidades.
           Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Motor", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.misc1_engine), style = MaterialTheme.typography.titleSmall)
             when {
               isGguf ->
                 Text(
-                  "Este modelo es GGUF y siempre se ejecuta con llama.cpp en CPU.",
+                  stringResource(R.string.misc1_engine_gguf),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               acceleratorOptions.size <= 1 ->
                 Text(
-                  "Solo admite ${acceleratorOptions.firstOrNull() ?: Accelerator.CPU.label}.",
+                  stringResource(
+                    R.string.misc1_engine_only,
+                    acceleratorOptions.firstOrNull() ?: Accelerator.CPU.label,
+                  ),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -198,7 +202,7 @@ fun ModelEditDialog(
                 }
                 if (accelerator.equals(Accelerator.NPU.label, ignoreCase = true)) {
                   Text(
-                    "Experimental: requiere hardware con NPU y puede fallar en este dispositivo.",
+                    stringResource(R.string.misc1_engine_npu_warning),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                   )
@@ -211,7 +215,10 @@ fun ModelEditDialog(
           // (en GGUF el proyector mmproj corre dentro de llama.cpp, siempre en CPU).
           if (supportImage && !isGguf) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text("Motor de imagen (visión)", style = MaterialTheme.typography.titleSmall)
+              Text(
+                stringResource(R.string.misc1_vision_engine),
+                style = MaterialTheme.typography.titleSmall,
+              )
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 visionOptions.forEach { label ->
                   FilterChip(
@@ -222,8 +229,7 @@ fun ModelEditDialog(
                 }
               }
               Text(
-                "Es el codificador que «lee» las fotos. Si la visión falla o el modelo se cae al " +
-                  "adjuntar una imagen, prueba CPU. Se aplica al reabrir el chat o Visión.",
+                stringResource(R.string.misc1_vision_engine_help),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -238,9 +244,12 @@ fun ModelEditDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text("Contexto máximo", style = MaterialTheme.typography.titleSmall)
                 Text(
-                  "$effectiveContext tokens",
+                  stringResource(R.string.misc1_max_context),
+                  style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                  stringResource(R.string.misc1_tokens_value, effectiveContext),
                   style = MaterialTheme.typography.labelLarge,
                   color = MaterialTheme.colorScheme.primary,
                 )
@@ -263,52 +272,54 @@ fun ModelEditDialog(
                   contextText = digits
                   if (digits.isNotBlank()) contextTokens = digits.toIntOrNull() ?: 0
                 },
-                label = { Text("Tokens (512–32768)") },
+                label = { Text(stringResource(R.string.misc1_tokens_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
               )
               Text(
-                "Recomendado para tu móvil ($ramGb GB): $recommendedContext",
+                stringResource(
+                  R.string.misc1_context_recommended,
+                  ramGb,
+                  recommendedContext,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Text(
-                "Más contexto = más RAM y más lento. Menos contexto = menos historial y peor memoria.",
+                stringResource(R.string.misc1_context_tradeoff),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               if (contextText.isNotBlank() && effectiveContext != contextTokens) {
                 Text(
-                  "Se guardará $effectiveContext: el mínimo es 512 y el máximo 32768.",
+                  stringResource(R.string.misc1_context_clamped, effectiveContext),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )
               }
               if (effectiveContext < 2048) {
                 Text(
-                  "Muy poco: el personaje olvidará rápido lo que pasó hace unos mensajes.",
+                  stringResource(R.string.misc1_context_too_low),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )
               } else if (effectiveContext > recommendedContext) {
                 Text(
-                  "Por encima de lo recomendado puede cerrarse por falta de memoria; bájalo si " +
-                    "ves cierres.",
+                  stringResource(R.string.misc1_context_above_rec),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )
               } else if (effectiveContext > 8192) {
                 Text(
-                  "Alto: gasta bastante RAM y suele ir más lento.",
+                  stringResource(R.string.misc1_context_high),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )
               }
               if (effectiveContext >= RecommendedContext.TEXT_MAX) {
                 Text(
-                  "Valor máximo: solo tiene sentido en modelos pequeños. Puede ir muy lento o " +
-                    "cerrarse.",
+                  stringResource(R.string.misc1_context_max),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.error,
                 )
@@ -322,7 +333,7 @@ fun ModelEditDialog(
           horizontalArrangement = Arrangement.End,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          TextButton(onClick = onDismiss) { Text("Cancelar") }
+          TextButton(onClick = onDismiss) { Text(stringResource(R.string.misc1_cancel)) }
           Button(
             onClick = {
               onSave(
@@ -342,7 +353,7 @@ fun ModelEditDialog(
               )
             }
           ) {
-            Text("Guardar")
+            Text(stringResource(R.string.misc1_save))
           }
         }
       }

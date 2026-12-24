@@ -472,7 +472,7 @@ fun HomeScreen(
                       modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Chat nuevo", maxLines = 1)
+                    Text(stringResource(R.string.home_quick_new_chat), maxLines = 1)
                   }
                   FilledTonalButton(
                     onClick = navigateToChatHistory,
@@ -484,7 +484,7 @@ fun HomeScreen(
                       modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Historial", maxLines = 1)
+                    Text(stringResource(R.string.home_history_title), maxLines = 1)
                   }
                   FilledTonalButton(
                     onClick = onImportModelClicked,
@@ -498,7 +498,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Column {
-                      Text("Importar", maxLines = 1)
+                      Text(stringResource(R.string.home_quick_import), maxLines = 1)
                       Text(
                         "GGUF · LiteRT",
                         style = MaterialTheme.typography.labelSmall,
@@ -522,7 +522,7 @@ fun HomeScreen(
                     modifier = Modifier.size(16.dp),
                   )
                   Spacer(modifier = Modifier.width(8.dp))
-                  Text("Rol · Personajes", maxLines = 1)
+                  Text(stringResource(R.string.home_quick_roleplay), maxLines = 1)
                 }
 
                 // Tab header for categories.
@@ -598,14 +598,14 @@ fun HomeScreen(
         )
       },
       title = { Text(uiState.loadingModelAllowlistError) },
-      text = { Text("Comprueba tu conexión a internet e inténtalo de nuevo más tarde.") },
+      text = { Text(stringResource(R.string.home_error_network_hint)) },
       onDismissRequest = { modelManagerViewModel.loadModelAllowlist() },
       confirmButton = {
-        TextButton(onClick = { modelManagerViewModel.loadModelAllowlist() }) { Text("Reintentar") }
+        TextButton(onClick = { modelManagerViewModel.loadModelAllowlist() }) { Text(stringResource(R.string.home_action_retry)) }
       },
       dismissButton = {
         TextButton(onClick = { modelManagerViewModel.clearLoadModelAllowlistError() }) {
-          Text("Cancelar")
+          Text(stringResource(R.string.home_action_cancel))
         }
       },
     )
@@ -932,14 +932,9 @@ private fun TaskCard(
       }
     }
   }
-  val modelCountLabel by remember {
-    derivedStateOf {
-      when (modelCount) {
-        1 -> "1 Model"
-        else -> "%d Models".format(modelCount)
-      }
-    }
-  }
+  val modelCountLabel =
+    if (modelCount == 1) stringResource(R.string.home_model_count_one)
+    else stringResource(R.string.home_model_count_other, modelCount)
   var curModelCountLabel by remember { mutableStateOf("") }
   var modelCountLabelVisible by remember { mutableStateOf(true) }
 
@@ -1061,7 +1056,7 @@ private fun TaskCard(
               if (task.experimental) {
                 Icon(
                   painter = painterResource(R.drawable.ic_experiment),
-                  contentDescription = "Experimental",
+                  contentDescription = stringResource(R.string.home_experimental),
                   modifier = Modifier.size(20.dp).padding(start = 4.dp),
                   tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

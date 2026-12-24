@@ -46,16 +46,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.AsrDictationViewModel
 import com.google.ai.edge.gallery.asr.AsrModelKind
 import com.google.ai.edge.gallery.asr.AsrModels
+import com.google.ai.edge.gallery.asr.AsrPresets
 import com.google.ai.edge.gallery.asr.SherpaOfflineDictationViewModel
 import com.google.ai.edge.gallery.asr.SherpaOfflineTranscriber
 import com.google.ai.edge.gallery.asr.SttEngine
 import com.google.ai.edge.gallery.asr.SttModels
+import com.google.ai.edge.gallery.asr.WhisperCatalog
 import com.google.ai.edge.gallery.asr.WhisperDictationViewModel
 import com.google.ai.edge.gallery.asr.WhisperTranscriber
 import com.google.ai.edge.gallery.data.BuiltInTaskId
@@ -96,19 +100,23 @@ fun SttAppScreen(
       ?.distinctBy { it.name }
       .orEmpty()
 
+  val tabLive = stringResource(R.string.app_stt_tab_live)
+  val tabFile = stringResource(R.string.app_stt_tab_file)
+  val tabAudio = stringResource(R.string.app_stt_tab_audio)
+  val tabModels = stringResource(R.string.app_stt_tab_models)
   val tabs =
     buildList {
-      add(TAB_LIVE to "En vivo")
-      add(TAB_FILE to "Archivo")
-      if (audioModels.isNotEmpty()) add(TAB_AUDIO to "Entender audio")
-      add(TAB_MODELS to "Modelos")
+      add(TAB_LIVE to tabLive)
+      add(TAB_FILE to tabFile)
+      if (audioModels.isNotEmpty()) add(TAB_AUDIO to tabAudio)
+      add(TAB_MODELS to tabModels)
     }
   var tab by remember { mutableIntStateOf(TAB_LIVE) }
   val selectedIndex = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0)
 
   NexoScaffold(
-    title = "Voz a texto",
-    subtitle = "Dictado y transcripción 100 % locales · sin conexión",
+    title = stringResource(R.string.app_stt_title),
+    subtitle = stringResource(R.string.app_stt_subtitle),
     onBack = onBack,
   ) {
     Column(Modifier.fillMaxSize()) {
@@ -187,13 +195,12 @@ private fun LiveDictationTab() {
       )
     if (!ok) {
       escuchando = false
-      estado =
-        "Falta el modelo en tiempo real o la librería sherpa-onnx. Revisa la pestaña «Modelos»."
+      estado = context.getString(R.string.app_stt_live_missing_streaming)
     }
   }
 
   fun arrancarWhisper() {
-    estado = "Escuchando… habla y calla para transcribir."
+    estado = context.getString(R.string.app_stt_live_listening)
     val ok =
       whisper.iniciar(
         onUtterance = { t ->
@@ -209,12 +216,12 @@ private fun LiveDictationTab() {
       )
     if (!ok) {
       escuchando = false
-      estado = "No hay ningún modelo Whisper instalado. Descárgalo en la pestaña «Modelos»."
+      estado = context.getString(R.string.app_stt_live_missing_whisper)
     }
   }
 
   fun arrancarParakeet() {
-    estado = "Escuchando… habla y calla para transcribir."
+    estado = context.getString(R.string.app_stt_live_listening)
     val ok =
       offline.iniciar(
         onUtterance = { t ->
@@ -230,13 +237,13 @@ private fun LiveDictationTab() {
       )
     if (!ok) {
       escuchando = false
-      estado = "No hay ningún modelo Parakeet instalado. Descárgalo en la pestaña «Modelos»."
+      estado = context.getString(R.string.app_stt_live_missing_parakeet)
     }
   }
 
   fun arrancar() {
     parcial = ""
-    estado = "Preparando el motor de voz…"
+    estado = context.getString(R.string.app_stt_live_preparing)
     escuchando = true
     when {
       engine == SttEngine.WHISPER && whisper.disponible() -> arrancarWhisper()
@@ -244,7 +251,7 @@ private fun LiveDictationTab() {
       engine == SttEngine.STREAMING && streaming.disponible() -> arrancarStreaming()
       else -> {
         escuchando = false
-        estado = "No hay modelo de dictado listo. Descárgalo en la pestaña «Modelos»."
+        estado = context.getString(R.string.app_stt_live_no_engine)
       }
     }
   }
@@ -261,7 +268,7 @@ private fun LiveDictationTab() {
   val permisoLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
       if (concedido) arrancar()
-      else estado = "Sin permiso de micrófono no se puede dictar."
+      else estado = context.getString(R.string.app_stt_live_mic_permission)
     }
 
   fun alPulsar() {
@@ -279,8 +286,7 @@ private fun LiveDictationTab() {
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
-      "Motor: ${SttModels.labelOf(engine)}. El texto se queda en el teléfono; se puede copiar al " +
-        "portapapeles o vaciar cuando quieras.",
+      stringResource(R.string.app_stt_live_engine_info, SttModels.labelOf(context, engine)),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -290,8 +296,8 @@ private fun LiveDictationTab() {
           value = texto,
           onValueChange = { texto = it },
           modifier = Modifier.fillMaxWidth(),
-          label = { Text("Texto dictado (puedes corregirlo)") },
-          placeholder = { Text("Aquí aparecerá lo que digas.") },
+          label = { Text(stringResource(R.string.app_stt_live_text_label)) },
+          placeholder = { Text(stringResource(R.string.app_stt_live_text_placeholder)) },
           minLines = 3,
           maxLines = 10,
         )
@@ -313,7 +319,12 @@ private fun LiveDictationTab() {
     }
     Button(onClick = { alPulsar() }, modifier = Modifier.fillMaxWidth()) {
       Icon(if (escuchando) Icons.Rounded.MicOff else Icons.Rounded.Mic, null)
-      Text(if (escuchando) "Dejar de escuchar" else "Empezar a escuchar")
+      Text(
+        stringResource(
+          if (escuchando) R.string.app_stt_live_stop_listening
+          else R.string.app_stt_live_start_listening
+        )
+      )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       OutlinedButton(
@@ -322,7 +333,7 @@ private fun LiveDictationTab() {
         modifier = Modifier.weight(1f),
       ) {
         Icon(Icons.Rounded.ContentCopy, null)
-        Text("Copiar")
+        Text(stringResource(R.string.app_stt_copy))
       }
       OutlinedButton(
         onClick = {
@@ -333,7 +344,7 @@ private fun LiveDictationTab() {
         modifier = Modifier.weight(1f),
       ) {
         Icon(Icons.Rounded.Delete, null)
-        Text("Vaciar")
+        Text(stringResource(R.string.app_stt_clear))
       }
     }
   }
@@ -371,28 +382,27 @@ private fun FileTranscriptionTab(
     rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
       if (uri == null) return@rememberLauncherForActivityResult
       if (!listo) {
-        error =
-          "No hay ningún modelo $nombreMotor instalado. Descárgalo en «Modelos» (también se puede descargar aquí)."
+        error = context.getString(R.string.app_stt_file_missing_model, nombreMotor)
         return@rememberLauncherForActivityResult
       }
       busy = true
       error = null
       texto = ""
       progreso = 0f
-      estado = "Preparando el audio…"
+      estado = context.getString(R.string.app_stt_file_preparing_audio)
       scope.launch {
         val resultado =
           if (usaParakeet) {
             val modelo = AsrModels.active(context, AsrModelKind.OFFLINE)
             if (modelo == null) {
-              Result.failure(IllegalStateException("No hay ningún Parakeet instalado."))
+              Result.failure(IllegalStateException(context.getString(R.string.app_stt_file_missing_parakeet_exception)))
             } else {
               parakeet.transcribeUri(modelo, uri) { p -> progreso = p }
             }
           } else {
             val modelo = SttModels.activeWhisper(context, whisperTask)
             if (modelo == null) {
-              Result.failure(IllegalStateException("No hay ningún Whisper instalado."))
+              Result.failure(IllegalStateException(context.getString(R.string.app_stt_file_missing_whisper_exception)))
             } else {
               transcriber.transcribeUri(modelo, uri, SttModels.language(context)) { p -> progreso = p }
             }
@@ -401,7 +411,7 @@ private fun FileTranscriptionTab(
         estado = ""
         resultado
           .onSuccess { texto = it }
-          .onFailure { error = it.message ?: "No se pudo transcribir el audio." }
+          .onFailure { error = it.message ?: context.getString(R.string.app_stt_file_transcribe_error) }
       }
     }
 
@@ -410,12 +420,11 @@ private fun FileTranscriptionTab(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
-      "Elige un .wav, .mp3, .m4a u otro audio del teléfono y se transcribe con $nombreMotor en el " +
-        "propio dispositivo. " +
+      stringResource(R.string.app_stt_file_intro, nombreMotor) +
         if (usaParakeet) {
-          "Los archivos largos se cortan en las pausas cada 15-20 s, que es lo que mejor lleva Parakeet."
+          stringResource(R.string.app_stt_file_long_parakeet)
         } else {
-          "Los archivos largos se cortan en ventanas de 30 s."
+          stringResource(R.string.app_stt_file_long_windows)
         },
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -423,11 +432,18 @@ private fun FileTranscriptionTab(
     Text(
       when {
         usaParakeet && modeloParakeet != null ->
-          "Modelo: ${modeloParakeet.label} · detecta el idioma solo"
+          stringResource(
+            R.string.app_stt_file_model_parakeet,
+            AsrPresets.displayLabel(context, modeloParakeet.label),
+          )
         !usaParakeet && modeloWhisper != null ->
-          "Modelo: ${modeloWhisper.name} · idioma: ${SttModels.labelOf(SttModels.language(context))}"
-        usaParakeet -> "Sin modelo Parakeet instalado."
-        else -> "Sin modelo Whisper instalado."
+          stringResource(
+            R.string.app_stt_file_model_whisper,
+            WhisperCatalog.displayName(context, modeloWhisper),
+            SttModels.labelOf(context, SttModels.language(context)),
+          )
+        usaParakeet -> stringResource(R.string.app_stt_file_no_parakeet)
+        else -> stringResource(R.string.app_stt_file_no_whisper)
       },
       style = MaterialTheme.typography.bodyMedium,
       color = if (listo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
@@ -439,11 +455,13 @@ private fun FileTranscriptionTab(
     ) {
       Icon(Icons.Rounded.FolderOpen, null)
       Text(
-        when {
-          busy -> "Transcribiendo…"
-          !listo -> "Instala un modelo para elegir audio"
-          else -> "Elegir audio"
-        }
+        stringResource(
+          when {
+            busy -> R.string.app_stt_file_transcribing
+            !listo -> R.string.app_stt_file_install_to_pick
+            else -> R.string.app_stt_file_pick_audio
+          }
+        )
       )
     }
     if (busy) {
@@ -452,7 +470,7 @@ private fun FileTranscriptionTab(
     }
     if (!listo) {
       OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-        Text("Descargar un modelo de $nombreMotor")
+        Text(stringResource(R.string.app_stt_file_download_model, nombreMotor))
       }
     }
     error?.let {
@@ -463,7 +481,7 @@ private fun FileTranscriptionTab(
         value = texto,
         onValueChange = { texto = it },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text("Transcripción (puedes corregirla)") },
+        label = { Text(stringResource(R.string.app_stt_file_transcription_label)) },
         minLines = 3,
         maxLines = 12,
       )
@@ -473,14 +491,14 @@ private fun FileTranscriptionTab(
           modifier = Modifier.weight(1f),
         ) {
           Icon(Icons.Rounded.ContentCopy, null)
-          Text("Copiar")
+          Text(stringResource(R.string.app_stt_copy))
         }
         OutlinedButton(
           onClick = { texto = "" },
           modifier = Modifier.weight(1f),
         ) {
           Icon(Icons.Rounded.Delete, null)
-          Text("Vaciar")
+          Text(stringResource(R.string.app_stt_clear))
         }
       }
     }
@@ -504,30 +522,36 @@ private fun AudioUnderstandingTab(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
-      "Entender audio responde preguntas sobre un audio con un modelo LiteRT-LM que acepte audio " +
-        "(por ejemplo Gemma 4). No transcribe palabra por palabra: interpreta lo que se dice.",
+      stringResource(R.string.app_stt_audio_intro),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (instalados.isEmpty()) {
       Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("No tienes ningún modelo con audio instalado", style = MaterialTheme.typography.titleSmall)
           Text(
-            "Instala un modelo compatible para preguntar sobre una grabación o un archivo. " +
-              "Ocupan varios GB y se descargan desde Modelos → Catálogo.",
+            stringResource(R.string.app_stt_audio_no_model_title),
+            style = MaterialTheme.typography.titleSmall,
+          )
+          Text(
+            stringResource(R.string.app_stt_audio_no_model_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-            Text("Buscar modelos con audio")
+            Text(stringResource(R.string.app_stt_audio_find_models))
           }
         }
       }
     }
-    Text("Modelos compatibles (${audioModels.size})", style = MaterialTheme.typography.titleSmall)
+    Text(
+      stringResource(R.string.app_stt_audio_compatible_models, audioModels.size),
+      style = MaterialTheme.typography.titleSmall,
+    )
     audioModels.forEach { model ->
       val listo = instalado(model)
+      val installedSuffix =
+        if (listo) stringResource(R.string.app_stt_audio_installed_suffix) else ""
       Card(Modifier.fillMaxWidth()) {
         Row(
           Modifier.fillMaxWidth().padding(14.dp),
@@ -540,28 +564,32 @@ private fun AudioUnderstandingTab(
               buildString {
                 if (model.sizeInBytes > 0) append(DownloadLinkFormat.size(model.sizeInBytes)).append(" · ")
                 append("LiteRT-LM · audio")
-                if (listo) append(" · instalado")
+                if (listo) append(installedSuffix)
               },
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
           if (listo) {
-            OutlinedButton(onClick = { onOpen(model.name) }) { Text("Abrir") }
+            OutlinedButton(onClick = { onOpen(model.name) }) {
+              Text(stringResource(R.string.app_stt_audio_open))
+            }
           } else {
-            OutlinedButton(onClick = onDownload) { Text("Descargar") }
+            OutlinedButton(onClick = onDownload) {
+              Text(stringResource(R.string.app_stt_audio_download))
+            }
           }
         }
       }
     }
     Text(
-      "Al terminar una descarga, vuelve a esta pestaña: el modelo aparecerá como «Abrir».",
+      stringResource(R.string.app_stt_audio_download_tip),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (instalados.isNotEmpty()) {
       Text(
-        "El chat abre con el selector de audio: puedes grabar desde el micrófono o elegir un archivo.",
+        stringResource(R.string.app_stt_audio_chat_tip),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -576,5 +604,7 @@ private fun tienePermisoMicrofono(context: Context): Boolean =
 private fun copiarTexto(context: Context, texto: String) {
   if (texto.isBlank()) return
   val portapapeles = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-  portapapeles.setPrimaryClip(ClipData.newPlainText("Voz a texto", texto))
+  portapapeles.setPrimaryClip(
+    ClipData.newPlainText(context.getString(R.string.app_stt_title), texto)
+  )
 }

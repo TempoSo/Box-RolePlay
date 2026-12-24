@@ -62,8 +62,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavController
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavController
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import com.google.ai.edge.gallery.data.local.entities.Message
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
@@ -102,12 +104,12 @@ fun ChatHistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Historial") },
+                title = { Text(stringResource(R.string.home_history_title)) },
                 navigationIcon = {
                     IconButton(onClick = navigateUp) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Volver"
+                            contentDescription = stringResource(R.string.home_action_back)
                         )
                     }
                 },
@@ -118,16 +120,16 @@ fun ChatHistoryScreen(
                         }) {
                             Icon(
                                 if (searchQuery.isEmpty()) Icons.Rounded.Search else Icons.Rounded.Close,
-                                contentDescription = if (searchQuery.isEmpty()) "Buscar" else "Borrar búsqueda"
+                                contentDescription = if (searchQuery.isEmpty()) stringResource(R.string.home_action_search) else stringResource(R.string.home_history_clear_search)
                             )
                         }
                         IconButton(onClick = { viewModel.exportAll(context) }) {
-                            Icon(Icons.Rounded.Download, contentDescription = "Exportar todos los chats")
+                            Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.home_history_export_all))
                         }
                         IconButton(onClick = { showDeleteAllDialog = true }) {
                             Icon(
                                 Icons.Rounded.DeleteSweep,
-                                contentDescription = "Borrar todas las conversaciones"
+                                contentDescription = stringResource(R.string.home_history_delete_all_cd)
                             )
                         }
                     }
@@ -155,12 +157,12 @@ fun ChatHistoryScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "Aún no hay conversaciones",
+                        stringResource(R.string.home_history_empty_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Empieza a chatear con un personaje o un modelo para verlo aquí",
+                        stringResource(R.string.home_history_empty_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     )
@@ -180,12 +182,12 @@ fun ChatHistoryScreen(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Buscar conversaciones…") },
+                            placeholder = { Text(stringResource(R.string.home_history_search_placeholder)) },
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Borrar")
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.home_action_delete))
                                     }
                                 }
                             },
@@ -202,7 +204,7 @@ fun ChatHistoryScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "Ninguna conversación coincide con \"$searchQuery\"",
+                                stringResource(R.string.home_history_no_results, searchQuery),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -243,7 +245,7 @@ fun ChatHistoryScreen(
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
                                 Text(
-                                    "Borrar",
+                                    stringResource(R.string.home_action_delete),
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -282,21 +284,21 @@ fun ChatHistoryScreen(
     if (showDeleteAllDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteAllDialog = false },
-            title = { Text("¿Borrar todas las conversaciones?") },
+            title = { Text(stringResource(R.string.home_history_delete_all_title)) },
             text = {
-                Text("Se borrará todo el historial guardado de forma permanente. No se puede deshacer.")
+                Text(stringResource(R.string.home_history_delete_all_text))
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteAll()
                     showDeleteAllDialog = false
                 }) {
-                    Text("Borrar todo", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.home_history_delete_all_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.home_action_cancel))
                 }
             },
         )
@@ -307,7 +309,7 @@ fun ChatHistoryScreen(
         var renameText by remember(conv.id) { mutableStateOf(conv.title) }
         AlertDialog(
             onDismissRequest = { conversationToRename = null },
-            title = { Text("Renombrar conversación") },
+            title = { Text(stringResource(R.string.home_history_rename_title)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -321,11 +323,11 @@ fun ChatHistoryScreen(
                     viewModel.renameConversation(conv, renameText)
                     conversationToRename = null
                 }, enabled = renameText.isNotBlank()) {
-                    Text("Renombrar")
+                    Text(stringResource(R.string.home_action_rename))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { conversationToRename = null }) { Text("Cancelar") }
+                TextButton(onClick = { conversationToRename = null }) { Text(stringResource(R.string.home_action_cancel)) }
             },
         )
     }
@@ -366,9 +368,9 @@ private fun ConversationCard(
     val count = conversation.messageCount
     val countLabel =
         when (count) {
-            0 -> "Sin mensajes"
-            1 -> "1 mensaje"
-            else -> "$count mensajes"
+            0 -> stringResource(R.string.home_history_no_messages)
+            1 -> stringResource(R.string.home_history_one_message)
+            else -> stringResource(R.string.home_history_messages_count, count)
         }
     val initial =
         character?.name?.take(1)?.takeIf { it.isNotBlank() }
@@ -431,7 +433,7 @@ private fun ConversationCard(
                     ) {
                         Icon(
                             Icons.Rounded.DriveFileRenameOutline,
-                            contentDescription = "Renombrar",
+                            contentDescription = stringResource(R.string.home_action_rename),
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
@@ -471,7 +473,7 @@ private fun ConversationCard(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
-                        Text("Continuar chat")
+                        Text(stringResource(R.string.home_history_continue_chat))
                     }
                 }
             }
@@ -515,11 +517,11 @@ private fun MessageViewerSheet(
                 }
                 if (messages.isNotEmpty()) {
                     IconButton(onClick = { onExport(conversation, messages) }) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Exportar conversación")
+                        Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.home_history_export_conversation))
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Cerrar")
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.home_action_close))
                 }
             }
 
@@ -534,7 +536,7 @@ private fun MessageViewerSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "Cargando mensajes…",
+                        stringResource(R.string.home_history_loading_messages),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -564,7 +566,7 @@ private fun MessageBubble(message: Message) {
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
     ) {
         Text(
-            text = if (isUser) "Tú" else "Asistente",
+            text = if (isUser) stringResource(R.string.home_history_role_user) else stringResource(R.string.home_history_role_assistant),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),

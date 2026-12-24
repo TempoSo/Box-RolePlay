@@ -70,16 +70,19 @@ fun GemmaTermsOfUseDialog(
         )
 
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).weight(1f, fill = false)) {
+          val gemmaPrefix = stringResource(R.string.common_gemma_tos_prefix)
+          val gemmaLink = stringResource(R.string.common_gemma_tos_link)
+          val gemmaSuffix = stringResource(R.string.common_gemma_tos_suffix)
           Text(
             buildAnnotatedString {
-              append("Los modelos Gemma en la aplicación Google AI Edge Gallery se rigen por los ")
+              append(gemmaPrefix)
               append(
                 buildTrackableUrlAnnotatedString(
                   url = "https://ai.google.dev/gemma/terms",
-                  linkText = "Términos del Servicio de Gemma",
+                  linkText = gemmaLink,
                 )
               )
-              append(". Revisa estos términos y asegúrate de aceptarlos antes de continuar.")
+              append(gemmaSuffix)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -69,10 +69,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterAppearance
 import com.google.ai.edge.gallery.data.characters.CharacterAppearanceStore
 import com.google.ai.edge.gallery.data.characters.toJsonArrayString
@@ -129,28 +131,28 @@ fun RoleplayScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Personajes") },
+                title = { Text(stringResource(R.string.rpmain_characters_title)) },
                 navigationIcon = {
                     if (onMenuClicked != null) {
                         IconButton(onClick = onMenuClicked) {
-                            Icon(Icons.Rounded.Menu, contentDescription = "Menú")
+                            Icon(Icons.Rounded.Menu, contentDescription = stringResource(R.string.rpmain_menu))
                         }
                     } else {
                         IconButton(onClick = navigateUp) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.rpmain_back))
                         }
                     }
                 },
                 actions = {
                     IconButton(onClick = { onEditCharacter("new") }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Crear")
+                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.rpmain_create))
                     }
                     IconButton(onClick = {
                         // Las tarjetas suelen ser .json o .png; algunos gestores no reconocen
                         // el tipo, así que se aceptan todos.
                         picker.launch(arrayOf("application/json", "image/png", "text/plain", "*/*"))
                     }) {
-                        Icon(Icons.Rounded.UploadFile, contentDescription = "Importar")
+                        Icon(Icons.Rounded.UploadFile, contentDescription = stringResource(R.string.rpmain_import))
                     }
                 },
             )
@@ -162,9 +164,9 @@ fun RoleplayScreen(
         if (characters.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f).padding(32.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Aún no tienes personajes", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.rpmain_no_characters_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Importa una tarjeta de SillyTavern o Layla (.json o .png) con el botón de importar, o toca Crear para hacer una.",
+                        stringResource(R.string.rpmain_no_characters_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -282,12 +284,12 @@ fun RoleplayScreen(
     toDelete?.let { c ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("¿Borrar a ${c.name}?") },
-            text = { Text("Los chats que ya tengas con este personaje se conservan.") },
+            title = { Text(stringResource(R.string.rpmain_delete_character_title, c.name)) },
+            text = { Text(stringResource(R.string.rpmain_delete_character_body)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.delete(c); toDelete = null }) { Text("Borrar") }
+                TextButton(onClick = { viewModel.delete(c); toDelete = null }) { Text(stringResource(R.string.rpmain_delete)) }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.rpmain_cancel)) } },
         )
     }
 }
@@ -300,10 +302,10 @@ private fun PersonaBar(activeName: String?, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Chateas como", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(activeName ?: "Sin persona (usa «Usuario»)", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.rpmain_chat_as), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(activeName ?: stringResource(R.string.rpmain_no_persona), style = MaterialTheme.typography.titleSmall)
             }
-            Text("Cambiar", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.rpmain_change), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -346,18 +348,18 @@ private fun CharacterRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(character.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = character.description.ifBlank { character.personality }.ifBlank { "Sin descripción" }
+                val sub = character.description.ifBlank { character.personality }.ifBlank { stringResource(R.string.rpmain_no_description) }
                 Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!modelAvailable) {
-                    Text("Primero agrega un modelo para chatear", style = MaterialTheme.typography.labelSmall,
+                    Text(stringResource(R.string.rpmain_need_model), style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error)
                 }
             }
-            IconButton(onClick = onMemories) { Icon(Icons.Rounded.Psychology, contentDescription = "Memoria") }
-            IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, contentDescription = "Editar") }
-            IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = "Compartir") }
-            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, contentDescription = "Borrar") }
+            IconButton(onClick = onMemories) { Icon(Icons.Rounded.Psychology, contentDescription = stringResource(R.string.rpmain_memory)) }
+            IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.rpmain_edit)) }
+            IconButton(onClick = onShare) { Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.rpmain_share)) }
+            IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.rpmain_delete)) }
         }
     }
 }
@@ -431,7 +433,7 @@ fun CharacterEditorScreen(
                     customImagePath = CharacterAppearanceStore.imageFile(context, editorId).absolutePath
                     wallpaperId = CharacterAppearanceStore.CUSTOM
                 } else {
-                    Toast.makeText(context, "No se pudo leer esa imagen.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.rpmain_cannot_read_image), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -504,10 +506,10 @@ fun CharacterEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (characterId == "new") "Crear personaje" else "Editar personaje") },
+                title = { Text(if (characterId == "new") stringResource(R.string.rpmain_create_character) else stringResource(R.string.rpmain_edit_character)) },
                 navigationIcon = {
                     IconButton(onClick = navigateUp) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.rpmain_back))
                     }
                 },
             )
@@ -516,7 +518,12 @@ fun CharacterEditorScreen(
         if (!loaded) return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = tab) {
-                listOf("Información principal", "Apariencia", "Mundo", "Avanzado").forEachIndexed { i, t ->
+                listOf(
+                    stringResource(R.string.rpmain_tab_main),
+                    stringResource(R.string.rpmain_tab_appearance),
+                    stringResource(R.string.rpmain_tab_world),
+                    stringResource(R.string.rpmain_tab_advanced),
+                ).forEachIndexed { i, t ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
                 }
             }
@@ -528,44 +535,44 @@ fun CharacterEditorScreen(
                     0 -> {
                         OutlinedTextField(
                             value = name, onValueChange = { name = it; nameError = false },
-                            label = { Text("Nombre") }, isError = nameError,
-                            supportingText = if (nameError) ({ Text("El nombre es obligatorio") }) else null,
+                            label = { Text(stringResource(R.string.rpmain_field_name)) }, isError = nameError,
+                            supportingText = if (nameError) ({ Text(stringResource(R.string.rpmain_name_required)) }) else null,
                             singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
-                        BigField("Descripción", description, { description = it }, 6)
-                        BigField("Personalidad", personality, { personality = it }, 4)
-                        BigField("Escenario", scenario, { scenario = it }, 4)
+                        BigField(stringResource(R.string.rpmain_field_description), description, { description = it }, 6)
+                        BigField(stringResource(R.string.rpmain_field_personality), personality, { personality = it }, 4)
+                        BigField(stringResource(R.string.rpmain_field_scenario), scenario, { scenario = it }, 4)
                         TagChips(suggestions = tagSuggestions, value = tags, onValueChange = { tags = it })
                         OutlinedTextField(
                             value = tags, onValueChange = { tags = it },
-                            label = { Text("Etiquetas (separadas por coma)") },
+                            label = { Text(stringResource(R.string.rpmain_field_tags)) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            "Saludos. Se usa el primero al empezar un chat; si agregas más, se elige uno al azar.",
+                            stringResource(R.string.rpmain_greetings_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        BigField("Saludo inicial", firstMessage, { firstMessage = it }, 5)
+                        BigField(stringResource(R.string.rpmain_field_first_greeting), firstMessage, { firstMessage = it }, 5)
                         greetings.forEachIndexed { i, g ->
                             Row(verticalAlignment = Alignment.Top) {
                                 OutlinedTextField(
                                     value = g, onValueChange = { greetings[i] = it },
-                                    label = { Text("Saludo alternativo ${i + 1}") },
+                                    label = { Text(stringResource(R.string.rpmain_alt_greeting, i + 1)) },
                                     minLines = 3, modifier = Modifier.weight(1f),
                                 )
                                 IconButton(onClick = { greetings.removeAt(i) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = "Quitar saludo")
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.rpmain_remove_greeting))
                                 }
                             }
                         }
                         OutlinedButton(onClick = { greetings.add("") }) {
                             Icon(Icons.Rounded.Add, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Añadir")
+                            Text(stringResource(R.string.rpmain_add))
                         }
                         Text(
-                            "Puedes usar {{char}} y {{user}} en cualquier campo.",
+                            stringResource(R.string.rpmain_macros_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -582,14 +589,14 @@ fun CharacterEditorScreen(
                     }
                     2 -> {
                         Text(
-                            "Información del mundo que se añade a la indicación solo cuando la charla menciona sus palabras clave. \"Siempre activa\" la añade en todos los turnos.",
+                            stringResource(R.string.rpmain_lore_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         OutlinedTextField(
                             value = loreMax,
                             onValueChange = { t -> if (t.length <= 2 && t.all { it.isDigit() }) loreMax = t },
-                            label = { Text("Máx. entradas de lorebook por mensaje (0-20)") },
+                            label = { Text(stringResource(R.string.rpmain_lore_max_label)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
@@ -601,13 +608,13 @@ fun CharacterEditorScreen(
                                         OutlinedTextField(
                                             value = e.comment,
                                             onValueChange = { lore[i] = e.copy(comment = it); loreDirty = true },
-                                            label = { Text("Título (opcional)") },
+                                            label = { Text(stringResource(R.string.rpmain_lore_title_label)) },
                                             singleLine = true, modifier = Modifier.weight(1f),
                                         )
                                         IconButton(onClick = {
                                             lore.removeAt(i); loreKeyText.removeAt(i); loreDirty = true
                                         }) {
-                                            Icon(Icons.Rounded.Delete, contentDescription = "Quitar entrada")
+                                            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.rpmain_remove_entry))
                                         }
                                     }
                                     OutlinedTextField(
@@ -617,24 +624,24 @@ fun CharacterEditorScreen(
                                             lore[i] = e.copy(keys = com.google.ai.edge.gallery.data.characters.LorebookMatcher.parseKeys(it))
                                             loreDirty = true
                                         },
-                                        label = { Text("Palabras clave (separadas por coma)") },
+                                        label = { Text(stringResource(R.string.rpmain_lore_keys_label)) },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
-                                    BigField("Contenido", e.content, { lore[i] = e.copy(content = it); loreDirty = true }, 3)
+                                    BigField(stringResource(R.string.rpmain_lore_content), e.content, { lore[i] = e.copy(content = it); loreDirty = true }, 3)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         androidx.compose.material3.Switch(
                                             checked = e.enabled,
                                             onCheckedChange = { lore[i] = e.copy(enabled = it); loreDirty = true },
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Activa", style = MaterialTheme.typography.bodyMedium)
+                                        Text(stringResource(R.string.rpmain_lore_active), style = MaterialTheme.typography.bodyMedium)
                                         Spacer(Modifier.width(16.dp))
                                         androidx.compose.material3.Switch(
                                             checked = e.constant,
                                             onCheckedChange = { lore[i] = e.copy(constant = it); loreDirty = true },
                                         )
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Siempre activa", style = MaterialTheme.typography.bodyMedium)
+                                        Text(stringResource(R.string.rpmain_lore_always_active), style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
                             }
@@ -646,19 +653,19 @@ fun CharacterEditorScreen(
                         }) {
                             Icon(Icons.Rounded.Add, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Añadir entrada")
+                            Text(stringResource(R.string.rpmain_add_entry))
                         }
                     }
                     else -> {
                         if (enginePresets.isNotEmpty()) {
-                            Text("Motor guardado del personaje", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.rpmain_engine_saved_title), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Aplica modelo, visión, persona, muestreo y rendimiento al abrir un chat. Tiene prioridad sobre el modelo de abajo.",
+                                stringResource(R.string.rpmain_engine_saved_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             val engineOptions =
-                                listOf("" to "El de Configuración de inferencia") +
+                                listOf("" to stringResource(R.string.rpmain_engine_default_option)) +
                                     enginePresets.map { it.id to it.name }
                             engineOptions.forEach { (id, label) ->
                                 Row(
@@ -673,17 +680,17 @@ fun CharacterEditorScreen(
                                 }
                             }
                         }
-                        Text("Modelo de este personaje", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.rpmain_character_model_title), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Si no eliges uno, se usará el modelo de Configuración de inferencia.",
+                            stringResource(R.string.rpmain_character_model_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         val defaultLabel =
                             defaultInferenceModel
                                 ?.takeIf { it.isNotBlank() && it in availableModels }
-                                ?.let { "Predeterminado de Configuración de inferencia ($it)" }
-                                ?: "Predeterminado de Configuración de inferencia"
+                                ?.let { stringResource(R.string.rpmain_default_inference_with_model, it) }
+                                ?: stringResource(R.string.rpmain_default_inference)
                         // Un modelo guardado que ya no está descargado se muestra, para poder cambiarlo.
                         val options = listOf("") + availableModels + listOfNotNull(modelName.takeIf { it.isNotEmpty() && it !in availableModels })
                         options.forEach { opt ->
@@ -695,21 +702,21 @@ fun CharacterEditorScreen(
                                 Text(
                                     when {
                                         opt.isEmpty() -> defaultLabel
-                                        opt !in availableModels -> "$opt (no disponible)"
+                                        opt !in availableModels -> stringResource(R.string.rpmain_model_unavailable, opt)
                                         else -> opt
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
-                        CharacterVoiceRow(characterId)
-                        BigField("Diálogo de ejemplo (usa <START> para separar)", exampleMessages, { exampleMessages = it }, 6)
-                        BigField("Indicación del sistema (vacío = la predeterminada)", systemPrompt, { systemPrompt = it }, 4)
-                        BigField("Instrucciones posteriores al historial", postHistory, { postHistory = it }, 3)
-                        BigField("Notas del creador", creatorNotes, { creatorNotes = it }, 3)
+                        CharacterVoiceRow(editorId)
+                        BigField(stringResource(R.string.rpmain_field_example_dialogue), exampleMessages, { exampleMessages = it }, 6)
+                        BigField(stringResource(R.string.rpmain_field_system_prompt), systemPrompt, { systemPrompt = it }, 4)
+                        BigField(stringResource(R.string.rpmain_field_post_history), postHistory, { postHistory = it }, 3)
+                        BigField(stringResource(R.string.rpmain_field_creator_notes), creatorNotes, { creatorNotes = it }, 3)
                         OutlinedTextField(
                             value = creator, onValueChange = { creator = it },
-                            label = { Text("Creador") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.rpmain_field_creator)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
@@ -724,7 +731,7 @@ fun CharacterEditorScreen(
                         CharacterShare.shareJson(context, name.trim(), viewModel.exportJson(build()))
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Compartir") }
+                ) { Text(stringResource(R.string.rpmain_share)) }
                 Button(
                     onClick = {
                         if (name.isBlank()) { nameError = true; tab = 0; return@Button }
@@ -742,7 +749,7 @@ fun CharacterEditorScreen(
                         )
                     },
                     modifier = Modifier.weight(1f),
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.rpmain_save)) }
             }
         }
     }
@@ -770,17 +777,17 @@ private fun AppearanceEditor(
     expression: String,
     onExpression: (String) -> Unit,
 ) {
-    Text("Fondo del chat", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.rpmain_chat_background), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Se ve detrás de los mensajes. Los fondos de color se animan suavemente; tu imagen se muestra fija y atenuada.",
+        stringResource(R.string.rpmain_chat_background_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val choices =
-            listOf("" to "Ninguno") +
+            listOf("" to stringResource(R.string.rpmain_none)) +
                 CharacterAppearanceStore.PRESETS.map { it to CharacterAppearanceStore.labelsFor(it) } +
-                listOf(CharacterAppearanceStore.CUSTOM to "Imagen propia")
+                listOf(CharacterAppearanceStore.CUSTOM to stringResource(R.string.rpmain_custom_image))
         choices.forEach { (id, label) ->
             FilterChip(selected = wallpaperId == id, onClick = { onWallpaper(id) }, label = { Text(label) })
         }
@@ -789,17 +796,17 @@ private fun AppearanceEditor(
         OutlinedButton(onClick = onPickImage) {
             Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null)
             Spacer(Modifier.width(4.dp))
-            Text("Elegir imagen")
+            Text(stringResource(R.string.rpmain_choose_image))
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            if (customImagePath.isNotBlank()) "Imagen lista" else "Sin imagen propia",
+            if (customImagePath.isNotBlank()) stringResource(R.string.rpmain_image_ready) else stringResource(R.string.rpmain_no_custom_image),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     Spacer(Modifier.size(8.dp))
-    Text("Expresión", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.rpmain_expression), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CharacterAppearanceStore.EXPRESSIONS.forEach { label ->
             FilterChip(
@@ -810,7 +817,7 @@ private fun AppearanceEditor(
         }
     }
     Text(
-        "Se guarda para más adelante: hoy el personaje no recibe la expresión automáticamente.",
+        stringResource(R.string.rpmain_expression_hint),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

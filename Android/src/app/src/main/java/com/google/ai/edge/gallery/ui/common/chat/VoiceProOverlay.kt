@@ -69,12 +69,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.CallGuard
 import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
@@ -109,6 +111,8 @@ fun VoiceProOverlay(
   onInterrupt: () -> Unit = {},
 ) {
   val context = LocalContext.current
+  val youLabel = stringResource(R.string.chat_you)
+  val narratorLabel = stringResource(R.string.common_narrator)
   val haptic = LocalHapticFeedback.current
   val palette = callPalette()
   val scheme = MaterialTheme.colorScheme
@@ -157,10 +161,10 @@ fun VoiceProOverlay(
   val stateText =
     when {
       loading -> status
-      speaking -> "Hablando…"
-      inProgress -> "Pensando…"
-      active -> if (voiceOn) "Escuchando…" else "Escuchando… (voz apagada)"
-      else -> "Toca el micrófono para hablar"
+      speaking -> stringResource(R.string.common_state_speaking)
+      inProgress -> stringResource(R.string.common_state_thinking)
+      active -> if (voiceOn) stringResource(R.string.common_state_listening) else stringResource(R.string.common_state_listening_muted)
+      else -> stringResource(R.string.common_tap_mic_to_speak)
     }
   val voiceLevel =
     when {
@@ -169,7 +173,7 @@ fun VoiceProOverlay(
       else -> 0f
     }
   val currentSpeaker =
-    remember(messages, sceneMode, sceneNames, scenePersonaName) {
+    remember(messages, sceneMode, sceneNames, scenePersonaName, narratorLabel) {
       if (!sceneMode) model.displayName.ifBlank { model.name }
       else {
         val last =
@@ -186,21 +190,22 @@ fun VoiceProOverlay(
               .firstOrNull { b -> b.speaker.isNotBlank() }
           }
         when {
-          block == null -> "Narrador"
-          block.narrator -> "Narrador"
+          block == null -> narratorLabel
+          block.narrator -> narratorLabel
           else -> block.speaker
         }
       }
     }
   val transcript =
-    remember(messages, sceneMode, sceneNames, scenePersonaName, model.name) {
-      transcriptLines(messages, sceneMode, sceneNames, scenePersonaName, model.displayName.ifBlank { model.name })
+    remember(messages, sceneMode, sceneNames, scenePersonaName, model.name, youLabel, narratorLabel) {
+      transcriptLines(messages, sceneMode, sceneNames, scenePersonaName, model.displayName.ifBlank { model.name }, youLabel, narratorLabel)
     }
   val assistantTexts =
     remember(transcript) { transcript.filter { !it.user }.map { it.text }.takeLast(3) }
   // En Minimal no se muestra texto del LLM: solo la indicación básica adaptada al estilo cuando
   // todavía no hay conversación. En modo Texto se ve la transcripción completa en burbujas.
-  val minimalHint = if (transcript.isEmpty()) visualizerStyle.touchHint else ""
+  val minimalHint =
+    if (transcript.isEmpty()) stringResource(visualizerStyle.touchHintRes) else ""
 
   fun toggleExpanded(value: Boolean) {
     if (expanded == value) return
@@ -302,13 +307,13 @@ fun VoiceProOverlay(
         IconButton(onClick = onClose) {
           Icon(
             Icons.Rounded.Close,
-            contentDescription = "Cerrar modo conversación",
+            contentDescription = stringResource(R.string.common_cd_close_conversation_mode),
             tint = palette.textPrimary.copy(alpha = 0.9f),
           )
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
-            if (sceneMode) currentSpeaker else "Llamada",
+            if (sceneMode) currentSpeaker else stringResource(R.string.common_call),
             style = MaterialTheme.typography.titleMedium,
             color = palette.textPrimary.copy(alpha = 0.94f),
             maxLines = 1,
@@ -324,7 +329,7 @@ fun VoiceProOverlay(
         }
         TextButton(onClick = { toggleExpanded(!expanded) }) {
           Text(
-            if (expanded) "Minimal" else "Texto",
+            if (expanded) stringResource(R.string.common_mode_minimal) else stringResource(R.string.common_mode_text),
             color = palette.textSecondary,
           )
         }
@@ -501,7 +506,7 @@ private fun MinimalCallContent(
     if (!voiceOn) {
       Spacer(Modifier.height(8.dp))
       Text(
-        "Voz apagada · pulsa el altavoz para activarla",
+        stringResource(R.string.common_voice_off_tap_speaker),
         style = MaterialTheme.typography.labelSmall,
         color = palette.thinking.copy(alpha = 0.95f),
       )
@@ -517,7 +522,7 @@ private fun MinimalCallContent(
     Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
-        "Desliza hacia abajo para ver el texto",
+        stringResource(R.string.common_swipe_down_for_text),
         style = MaterialTheme.typography.labelSmall,
         color = palette.textSecondary.copy(alpha = 0.75f),
       )
@@ -547,6 +552,7 @@ private fun ExpandedCallContent(
   onToggleExpanded: (Boolean) -> Unit,
 ) {
   val palette = callPalette()
+  val youLabel = stringResource(R.string.chat_you)
   val listState = rememberLazyListState()
   val count = transcript.size + if (partial.isNotBlank()) 1 else 0
   LaunchedEffect(transcript.size, transcript.lastOrNull()?.text, partial) {
@@ -558,7 +564,7 @@ private fun ExpandedCallContent(
     Box(Modifier.fillMaxWidth().weight(1f)) {
       if (count == 0) {
         Text(
-          "Aún no hay mensajes. Habla o escribe abajo para empezar.",
+          stringResource(R.string.common_no_messages_call),
           style = MaterialTheme.typography.bodyMedium,
           color = palette.textSecondary.copy(alpha = 0.8f),
           textAlign = TextAlign.Center,
@@ -575,7 +581,7 @@ private fun ExpandedCallContent(
           if (partial.isNotBlank()) {
             item(key = "partial") {
               CallBubble(
-                line = VoiceLine(speaker = "Tú", text = partial.trim(), user = true),
+                line = VoiceLine(speaker = youLabel, text = partial.trim(), user = true),
                 accent = accent,
                 ghost = true,
               )
@@ -611,7 +617,7 @@ private fun ExpandedCallContent(
         if (!voiceOn) {
           Spacer(Modifier.height(4.dp))
           Text(
-            "Voz apagada",
+            stringResource(R.string.common_voice_off),
             style = MaterialTheme.typography.labelSmall,
             color = palette.thinking.copy(alpha = 0.95f),
           )
@@ -620,7 +626,7 @@ private fun ExpandedCallContent(
       IconButton(onClick = { onToggleExpanded(false) }) {
         Icon(
           Icons.Rounded.ExpandLess,
-          contentDescription = "Volver a Minimal",
+          contentDescription = stringResource(R.string.common_cd_back_to_minimal),
           tint = palette.textSecondary,
         )
       }
@@ -642,7 +648,7 @@ private fun CallInputRow(
       value = draft,
       onValueChange = onDraftChange,
       modifier = Modifier.weight(1f),
-      placeholder = { Text("Escribe un mensaje…", color = palette.textSecondary.copy(alpha = 0.75f)) },
+      placeholder = { Text(stringResource(R.string.chat_textinput_placeholder), color = palette.textSecondary.copy(alpha = 0.75f)) },
       textStyle = TextStyle(color = palette.textPrimary, fontSize = 16.sp),
       singleLine = true,
       shape = RoundedCornerShape(26.dp),
@@ -672,7 +678,7 @@ private fun CallInputRow(
     ) {
       Icon(
         Icons.AutoMirrored.Rounded.Send,
-        contentDescription = "Enviar mensaje",
+        contentDescription = stringResource(R.string.common_cd_send_message),
         modifier = Modifier.size(24.dp),
       )
     }
@@ -715,13 +721,13 @@ private fun CallDock(
       IconButton(onClick = onToggleVoice, modifier = Modifier.size(48.dp)) {
         Icon(
           if (voiceOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-          contentDescription = if (voiceOn) "Silenciar la voz" else "Activar la voz",
+          contentDescription = if (voiceOn) stringResource(R.string.common_cd_mute_voice) else stringResource(R.string.common_cd_enable_voice),
           tint = if (voiceOn) palette.textSecondary else palette.thinking,
           modifier = Modifier.size(24.dp),
         )
       }
       Text(
-        if (voiceOn) "Voz" else "Silencio",
+        if (voiceOn) stringResource(R.string.common_voice) else stringResource(R.string.common_silence),
         style = MaterialTheme.typography.labelSmall,
         color = if (voiceOn) palette.textSecondary else palette.thinking,
       )
@@ -767,13 +773,13 @@ private fun CallDock(
       IconButton(onClick = onToggleExpanded, modifier = Modifier.size(48.dp)) {
         Icon(
           Icons.Outlined.KeyboardAlt,
-          contentDescription = if (expanded) "Volver a Minimal" else "Abrir conversación de texto",
+          contentDescription = if (expanded) stringResource(R.string.common_cd_back_to_minimal) else stringResource(R.string.common_cd_open_text_conversation),
           tint = palette.textSecondary,
           modifier = Modifier.size(24.dp),
         )
       }
       Text(
-        if (expanded) "Minimal" else "Texto",
+        if (expanded) stringResource(R.string.common_mode_minimal) else stringResource(R.string.common_mode_text),
         style = MaterialTheme.typography.labelSmall,
         color = palette.textSecondary,
       )
@@ -835,7 +841,7 @@ private fun CallBubble(line: VoiceLine, accent: Color, ghost: Boolean = false) {
         .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
       Text(
-        if (line.user) "Tú" else line.speaker,
+        if (line.user) stringResource(R.string.chat_you) else line.speaker,
         style = MaterialTheme.typography.labelSmall,
         color = if (line.user) palette.userText.copy(alpha = 0.85f) else accent.copy(alpha = 0.9f),
         maxLines = 1,
@@ -886,6 +892,8 @@ private fun transcriptLines(
   sceneNames: List<String>,
   scenePersonaName: String?,
   modelName: String,
+  youLabel: String,
+  narratorLabel: String,
 ): List<VoiceLine> {
   val out = mutableListOf<VoiceLine>()
   val texts = messages.filterIsInstance<ChatMessageText>().takeLast(8)
@@ -896,7 +904,7 @@ private fun transcriptLines(
     if (!sceneMode) {
       out +=
         VoiceLine(
-          speaker = if (message.side == ChatSide.USER) "Tú" else modelName,
+          speaker = if (message.side == ChatSide.USER) youLabel else modelName,
           text = clean(message.content),
           user = message.side == ChatSide.USER,
         )
@@ -911,7 +919,7 @@ private fun transcriptLines(
       if (block.breakLine || block.text.isBlank()) continue
       out +=
         VoiceLine(
-          speaker = if (block.narrator) "Narrador" else block.speaker.ifBlank { fallback },
+          speaker = if (block.narrator) narratorLabel else block.speaker.ifBlank { fallback },
           text = clean(block.text),
           user = message.side == ChatSide.USER,
         )

@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.runtime.Composable
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.customtasks.common.CustomTask
 import com.google.ai.edge.gallery.customtasks.common.CustomTaskData
 import com.google.ai.edge.gallery.data.BuiltInTaskId
 import com.google.ai.edge.gallery.data.Category
+import com.google.ai.edge.gallery.data.Config
 import com.google.ai.edge.gallery.data.ConfigKey
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.NumberSliderConfig
@@ -17,6 +19,7 @@ import com.google.ai.edge.gallery.stablediffusion.StableDiffusion
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import javax.inject.Inject
@@ -24,16 +27,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private val SD_STEPS_CONFIG = NumberSliderConfig(
-    key = ConfigKey("sd_steps", "Pasos"),
+private fun buildSdStepsConfig(label: String) = NumberSliderConfig(
+    key = ConfigKey("sd_steps", label),
     sliderMin = 1f,
     sliderMax = 50f,
     defaultValue = 20f,
     valueType = ValueType.INT,
     needReinitialization = false,
 )
-private val SD_CFG_CONFIG = NumberSliderConfig(
-    key = ConfigKey("sd_cfg", "Escala CFG"),
+private fun buildSdCfgConfig(label: String) = NumberSliderConfig(
+    key = ConfigKey("sd_cfg", label),
     sliderMin = 1f,
     sliderMax = 20f,
     defaultValue = 7.5f,
@@ -48,6 +51,7 @@ private fun sdModel(
     commitHash: String,
     description: String,
     sizeInBytes: Long,
+    configs: List<Config>,
 ): Model = Model(
     name = name,
     info = description,
@@ -55,36 +59,43 @@ private fun sdModel(
     sizeInBytes = sizeInBytes,
     downloadFileName = modelFile,
     version = commitHash,
-    configs = mutableListOf(SD_STEPS_CONFIG, SD_CFG_CONFIG),
+    configs = configs,
     learnMoreUrl = "https://huggingface.co/$modelId",
     showBenchmarkButton = false,
     showRunAgainButton = false,
 )
 
-class ImageGenTask @Inject constructor() : CustomTask {
+class ImageGenTask @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : CustomTask {
+    private val sdStepsConfig = buildSdStepsConfig(context.getString(R.string.misc2_imagegen_steps))
+    private val sdCfgConfig = buildSdCfgConfig(context.getString(R.string.misc2_imagegen_cfg_scale))
+
     override val task: Task = Task(
         id = BuiltInTaskId.IMAGE_GEN,
-        label = "Generar imágenes",
+        label = context.getString(R.string.misc2_imagegen_task_label),
         category = Category.IMAGE_GEN,
         icon = Icons.Outlined.AutoAwesome,
-        description = "Genera imágenes a partir de indicaciones de texto con Stable Diffusion en el dispositivo",
-        shortDescription = "Generación de imágenes local",
+        description = context.getString(R.string.misc2_imagegen_task_description),
+        shortDescription = context.getString(R.string.misc2_imagegen_task_short_description),
         models = mutableListOf(
             sdModel(
                 name = "SD 1.5 Q4_0",
                 modelId = "second-state/stable-diffusion-v1-5-GGUF",
                 modelFile = "stable-diffusion-v1-5-pruned-emaonly-Q4_0.gguf",
                 commitHash = "main",
-                description = "Cuantización Q4_0 de Stable Diffusion 1.5 (~2.1 GB). Buen equilibrio entre calidad y tamaño para generar en el dispositivo.",
+                description = context.getString(R.string.misc2_imagegen_model_q4_description),
                 sizeInBytes = 2_127_000_000L,
+                configs = listOf(sdStepsConfig, sdCfgConfig),
             ),
             sdModel(
                 name = "SD 1.5 Q8_0",
                 modelId = "second-state/stable-diffusion-v1-5-GGUF",
                 modelFile = "stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf",
                 commitHash = "main",
-                description = "Cuantización Q8_0 de Stable Diffusion 1.5 (~4.0 GB). Mayor calidad en dispositivos con suficiente RAM.",
+                description = context.getString(R.string.misc2_imagegen_model_q8_description),
                 sizeInBytes = 4_028_000_000L,
+                configs = listOf(sdStepsConfig, sdCfgConfig),
             ),
         ),
     )
@@ -104,7 +115,7 @@ class ImageGenTask @Inject constructor() : CustomTask {
                 model.instance = sd
                 onDone("")
             } else {
-                onDone("No se pudo cargar el modelo Stable Diffusion desde $modelPath")
+                onDone(context.getString(R.string.misc2_imagegen_load_error, modelPath))
             }
         }
     }
@@ -137,5 +148,5 @@ class ImageGenTask @Inject constructor() : CustomTask {
 internal object ImageGenTaskModule {
     @Provides
     @IntoSet
-    fun provideTask(): CustomTask = ImageGenTask()
+    fun provideTask(@ApplicationContext context: Context): CustomTask = ImageGenTask(context)
 }

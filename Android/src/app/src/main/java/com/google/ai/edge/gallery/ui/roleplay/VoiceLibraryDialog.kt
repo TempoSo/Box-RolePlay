@@ -46,10 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.WavReader
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.gallery.tts.SherpaPocketEngine
 import com.google.ai.edge.gallery.tts.TtsManager
 import com.google.ai.edge.gallery.tts.Voice
@@ -81,8 +84,9 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
     var pending by remember { mutableStateOf<Pending?>(null) }
     var pendingName by remember { mutableStateOf("") }
     var pendingTags by remember { mutableStateOf(setOf<String>()) }
+    var pendingLanguage by remember { mutableStateOf(NexoLocale.effectiveCode(context)) }
     var customTag by remember { mutableStateOf("") }
-    var testText by remember { mutableStateOf("Hola, esta es mi voz. ¿Qué te parece cómo suena?") }
+    var testText by remember { mutableStateOf(context.getString(R.string.tts_test_phrase_default)) }
     var playingKey by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<Voice?>(null) }
     var recording by remember { mutableStateOf(false) }
@@ -94,6 +98,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
 
     fun setPending(p: Pending) {
         pending = p; pendingName = p.name; pendingTags = emptySet(); customTag = ""
+        pendingLanguage = NexoLocale.effectiveCode(context)
     }
 
     val pickFile =
@@ -102,7 +107,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
             val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             val pcm = bytes?.let { WavReader.parse(it) }
             if (bytes == null || pcm == null) {
-                Toast.makeText(context, "Ese archivo no es un WAV legible (PCM de 16/24/32 bits).", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.tts_invalid_wav), Toast.LENGTH_LONG).show()
             } else {
                 val display =
                     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -118,13 +123,13 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
         scope.launch {
             val wav = withContext(Dispatchers.IO) { recordWav(stopFlag) { s -> recSeconds = s } }
             recording = false
-            if (wav == null) Toast.makeText(context, "No se pudo grabar (¿micrófono en uso?).", Toast.LENGTH_LONG).show()
-            else WavReader.parse(wav)?.let { setPending(Pending(wav, "Voz grabada", (it.seconds * 1000).toLong())) }
+            if (wav == null) Toast.makeText(context, context.getString(R.string.tts_record_failed), Toast.LENGTH_LONG).show()
+            else WavReader.parse(wav)?.let { setPending(Pending(wav, context.getString(R.string.tts_recorded_voice_name), (it.seconds * 1000).toLong())) }
         }
     }
     val askMic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-            if (ok) startRecording() else Toast.makeText(context, "Sin permiso de micrófono no se puede grabar.", Toast.LENGTH_LONG).show()
+            if (ok) startRecording() else Toast.makeText(context, context.getString(R.string.tts_mic_permission_needed), Toast.LENGTH_LONG).show()
         }
 
     fun togglePreview(key: String, path: String) {
@@ -135,11 +140,11 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Voces") },
+        title = { Text(stringResource(R.string.tts_voices)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Sube un .wav o graba una muestra de unos 5-12 s de una sola voz, sin ruido de fondo.",
+                    stringResource(R.string.tts_voices_dialog_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -149,7 +154,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                         onClick = { pickFile.launch(arrayOf("audio/*")) },
                         enabled = !recording,
                         modifier = Modifier.heightIn(min = 48.dp).weight(1f),
-                    ) { Text("Subir .wav", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    ) { Text(stringResource(R.string.tts_upload_wav), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     OutlinedButton(
                         onClick = {
                             if (recording) stopFlag.set(true)
@@ -159,7 +164,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                         modifier = Modifier.heightIn(min = 48.dp).weight(1f),
                     ) {
                         Text(
-                            if (recording) "Detener (${VoiceLibrary.formatDuration(recSeconds * 1000L)})" else "Grabar",
+                            if (recording) stringResource(R.string.tts_record_stop_timer, VoiceLibrary.formatDuration(recSeconds * 1000L)) else stringResource(R.string.tts_record),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -169,26 +174,36 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                 pending?.let { p ->
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         HorizontalDivider()
-                        Text("Nueva voz · ${VoiceLibrary.formatDuration(p.durationMs)}", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.tts_new_voice_line, VoiceLibrary.formatDuration(p.durationMs)), style = MaterialTheme.typography.titleSmall)
                         OutlinedButton(
                             onClick = {
                                 val tmp = File(context.cacheDir, "voice_preview.wav").apply { writeBytes(p.bytes) }
                                 togglePreview("pending", tmp.absolutePath)
                             },
-                        ) { Text(if (playingKey == "pending") "Detener" else "Escuchar muestra") }
+                        ) { Text(if (playingKey == "pending") stringResource(R.string.tts_stop) else stringResource(R.string.tts_listen_sample)) }
                         OutlinedTextField(
                             value = pendingName,
                             onValueChange = { pendingName = it },
-                            label = { Text("Nombre") },
+                            label = { Text(stringResource(R.string.tts_name)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Text(stringResource(R.string.tts_voice_language_single), style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (listOf("" to stringResource(R.string.tts_no_language)) + VoiceLibrary.LANGUAGE_NAMES).forEach { (code, label) ->
+                                FilterChip(
+                                    selected = pendingLanguage == code,
+                                    onClick = { pendingLanguage = code },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             (VoiceLibrary.FIXED_TAGS + pendingTags.filter { it !in VoiceLibrary.FIXED_TAGS }).forEach { t ->
                                 FilterChip(
                                     selected = t in pendingTags,
                                     onClick = { pendingTags = if (t in pendingTags) pendingTags - t else pendingTags + t },
-                                    label = { Text(t) },
+                                    label = { Text(VoiceLibrary.tagLabel(context, t)) },
                                 )
                             }
                         }
@@ -196,20 +211,20 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                             OutlinedTextField(
                                 value = customTag,
                                 onValueChange = { customTag = it },
-                                label = { Text("Etiqueta propia") },
+                                label = { Text(stringResource(R.string.tts_custom_tag)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(
                                 enabled = customTag.isNotBlank(),
                                 onClick = { pendingTags = pendingTags + customTag.trim().lowercase(); customTag = "" },
-                            ) { Text("Añadir") }
+                            ) { Text(stringResource(R.string.tts_add)) }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Limpiar la voz al guardar", style = MaterialTheme.typography.titleSmall)
+                                Text(stringResource(R.string.tts_clean_voice_title), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Quita DC, graves y siseo, reduce el ruido, elige el mejor tramo de hasta 12 s, iguala el volumen y convierte a WAV mono de 24 kHz. Recomendado para Pocket TTS, que clona la muestra tal cual suena.",
+                                    stringResource(R.string.tts_clean_voice_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -221,38 +236,38 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                                 enabled = pendingName.isNotBlank(),
                                 onClick = {
                                     player.stop(); playingKey = null
-                                    val saved = store.add(p.bytes, pendingName, pendingTags, cleanVoice)
-                                    if (saved == null) Toast.makeText(context, "No se pudo guardar la voz.", Toast.LENGTH_LONG).show()
+                                    val saved = store.add(p.bytes, pendingName, pendingTags, cleanVoice, pendingLanguage)
+                                    if (saved == null) Toast.makeText(context, context.getString(R.string.tts_save_voice_failed), Toast.LENGTH_LONG).show()
                                     else {
                                         voices = store.all().filter { it.isWav() }; pending = null
                                         if (store.lastNotes.isNotEmpty()) Toast.makeText(context, store.lastNotes.joinToString("\n"), Toast.LENGTH_LONG).show()
                                     }
                                 },
-                            ) { Text("Guardar voz") }
-                            TextButton(onClick = { player.stop(); playingKey = null; pending = null }) { Text("Descartar") }
+                            ) { Text(stringResource(R.string.tts_save_voice)) }
+                            TextButton(onClick = { player.stop(); playingKey = null; pending = null }) { Text(stringResource(R.string.tts_discard)) }
                         }
                         HorizontalDivider()
                     }
                 }
 
-                Text("Mis voces (${voices.size})", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.tts_my_voices_count, voices.size), style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = testText,
                     onValueChange = { testText = it },
-                    label = { Text("Texto de prueba (botón del micrófono parlante)") },
+                    label = { Text(stringResource(R.string.tts_test_text_label)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Buscar por nombre o etiqueta") },
+                    label = { Text(stringResource(R.string.tts_search_voice_tag)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val shown = VoiceLibrary.search(voices, query).sortedBy { it.name.lowercase() }
                 if (shown.isEmpty()) {
                     Text(
-                        if (voices.isEmpty()) "Aún no hay voces guardadas." else "Ninguna voz coincide.",
+                        if (voices.isEmpty()) stringResource(R.string.tts_no_saved_voices_yet) else stringResource(R.string.tts_no_voice_match),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -264,7 +279,11 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                         Column(Modifier.weight(1f)) {
                             Text(v.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                (listOf(VoiceLibrary.formatDuration(v.durationMs)) + v.tags).joinToString(" · "),
+                                buildList {
+                                    add(VoiceLibrary.formatDuration(v.durationMs))
+                                    VoiceLibrary.languageName(v.language).takeIf { it.isNotEmpty() }?.let { add(it) }
+                                    addAll(v.tags.map { VoiceLibrary.tagLabel(context, it) })
+                                }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -272,53 +291,53 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                             )
                             if (inUse) {
                                 Text(
-                                    "En uso",
+                                    stringResource(R.string.tts_in_use),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
                         IconButton(onClick = { togglePreview(v.id, path) }) {
-                            Icon(if (playingKey == v.id) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, "Escuchar muestra")
+                            Icon(if (playingKey == v.id) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, stringResource(R.string.tts_listen_sample))
                         }
                         IconButton(
                             onClick = {
                                 if (!SherpaPocketEngine.isLibraryAvailable() || !TtsManager.isModelReady(context)) {
-                                    Toast.makeText(context, "Falta el modelo o la biblioteca de voz (Juego de rol > Voz).", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, context.getString(R.string.tts_model_or_library_missing), Toast.LENGTH_LONG).show()
                                 } else {
                                     // Entre comillas para que también cuente con «Solo diálogo».
                                     TtsManager.speakAs(context, "\"" + testText.trim() + "\"", path)
                                 }
                             },
-                        ) { Icon(Icons.Rounded.RecordVoiceOver, "Probar con el texto de prueba") }
+                        ) { Icon(Icons.Rounded.RecordVoiceOver, stringResource(R.string.tts_cd_test_voice)) }
                         IconButton(onClick = { deleting = v }) {
-                            Icon(Icons.Rounded.Delete, "Borrar voz", tint = MaterialTheme.colorScheme.error)
+                            Icon(Icons.Rounded.Delete, stringResource(R.string.tts_cd_delete_voice), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                     if (onPick != null && !inUse) {
                         TextButton(
                             onClick = { player.stop(); onPick(v, path) },
                             modifier = Modifier.padding(start = 0.dp),
-                        ) { Text("Usar «${v.name}»") }
+                        ) { Text(stringResource(R.string.tts_use_voice, v.name)) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Listo") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.tts_done)) } },
     )
 
     deleting?.let { v ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("¿Borrar «${v.name}»?") },
-            text = { Text("Los personajes que la usen volverán a la voz predeterminada.") },
+            title = { Text(stringResource(R.string.tts_delete_voice_title, v.name)) },
+            text = { Text(stringResource(R.string.tts_delete_voice_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     player.stop(); playingKey = null
                     store.delete(v.id); voices = store.all().filter { it.isWav() }; deleting = null
-                }) { Text("Borrar") }
+                }) { Text(stringResource(R.string.tts_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.tts_cancel)) } },
         )
     }
 }

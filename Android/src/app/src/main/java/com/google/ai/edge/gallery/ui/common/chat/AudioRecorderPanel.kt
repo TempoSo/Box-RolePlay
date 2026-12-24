@@ -156,7 +156,7 @@ fun AudioRecorderPanel(
       // Info message when there is no recorded clip and the recording has not started yet.
       if (!isRecording) {
         Text(
-          "Toca el botón de grabar para empezar",
+          stringResource(R.string.common_tap_record_to_start),
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

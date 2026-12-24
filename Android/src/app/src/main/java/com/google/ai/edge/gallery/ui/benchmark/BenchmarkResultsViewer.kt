@@ -17,6 +17,7 @@
 package com.google.ai.edge.gallery.ui.benchmark
 
 import android.content.ClipData
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -89,6 +90,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -118,6 +120,7 @@ fun BenchmarkResultsViewer(
   onClose: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  val context = LocalContext.current
   val uiState by viewModel.uiState.collectAsState()
   var showConfirmDeleteDialog by remember { mutableStateOf(false) }
   var showLazyListPlacementAnimation by remember { mutableStateOf(false) }
@@ -342,6 +345,7 @@ fun BenchmarkResultsViewer(
                     }
                     result.benchmarkResult.llmResult?.let { llmResult ->
                       val modelName = llmResult.baiscInfo.modelName
+                      val clipboardLabel = stringResource(R.string.misc2_benchmark_clip_label, modelName)
                       Accordions(
                         title = "$modelName · ${llmResult.baiscInfo.accelerator}",
                         subtitle =
@@ -399,24 +403,24 @@ fun BenchmarkResultsViewer(
                               verticalArrangement = Arrangement.spacedBy(8.dp),
                               modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 4.dp),
                             ) {
-                              StatRow(label = "Modelo", value = llmResult.baiscInfo.modelName)
+                              StatRow(label = stringResource(R.string.misc2_benchmark_model), value = llmResult.baiscInfo.modelName)
                               StatRow(
-                                label = "Acelerador",
+                                label = stringResource(R.string.misc2_benchmark_accelerator),
                                 value = llmResult.baiscInfo.accelerator,
                               )
                               StatRow(
-                                label = "Tokens de prellenado",
+                                label = stringResource(R.string.misc2_benchmark_prefill_tokens),
                                 value = "${llmResult.baiscInfo.prefillTokens}",
                               )
                               StatRow(
-                                label = "Tokens de decodificación",
+                                label = stringResource(R.string.misc2_benchmark_decode_tokens),
                                 value = "${llmResult.baiscInfo.decodeTokens}",
                               )
                               StatRow(
-                                label = "Número de pasadas",
+                                label = stringResource(R.string.misc2_benchmark_runs),
                                 value = "${llmResult.baiscInfo.numberOfRuns}",
                               )
-                              StatRow(label = "Versión de la app", value = llmResult.baiscInfo.appVersion)
+                              StatRow(label = stringResource(R.string.misc2_benchmark_app_version), value = llmResult.baiscInfo.appVersion)
                             }
                           }
 
@@ -459,7 +463,7 @@ fun BenchmarkResultsViewer(
                                         .height(24.dp),
                                   ) {
                                     Text(
-                                      result.aggregation.label,
+                                      stringResource(result.aggregation.labelRes),
                                       color = MaterialTheme.colorScheme.onSurfaceVariant,
                                       style = MaterialTheme.typography.labelMedium,
                                     )
@@ -475,7 +479,7 @@ fun BenchmarkResultsViewer(
                                   ) {
                                     for (aggregation in Aggregation.entries) {
                                       DropdownMenuItem(
-                                        text = { Text(aggregation.label) },
+                                        text = { Text(stringResource(aggregation.labelRes)) },
                                         onClick = {
                                           showAggregationDropdown = false
                                           viewModel.setAggregation(
@@ -498,10 +502,10 @@ fun BenchmarkResultsViewer(
                               val baselineStats =
                                 uiState.baselineResult?.benchmarkResult?.llmResult?.stats
                               ValueSeriesRow(
-                                label = "Velocidad de prellenado",
+                                label = stringResource(R.string.misc2_benchmark_prefill_speed),
                                 valueSeries = llmResult.stats.prefillSpeed,
                                 aggregation = result.aggregation,
-                                unit = "tokens/seg",
+                                unit = stringResource(R.string.misc2_benchmark_unit_tokens_per_sec),
                                 baselineValueSeries =
                                   if (result.id != uiState.baselineResult?.id) {
                                     baselineStats?.prefillSpeed
@@ -516,10 +520,10 @@ fun BenchmarkResultsViewer(
                                   },
                               )
                               ValueSeriesRow(
-                                label = "Velocidad de decodificación",
+                                label = stringResource(R.string.misc2_benchmark_decode_speed),
                                 valueSeries = llmResult.stats.decodeSpeed,
                                 aggregation = result.aggregation,
-                                unit = "tokens/seg",
+                                unit = stringResource(R.string.misc2_benchmark_unit_tokens_per_sec),
                                 baselineValueSeries =
                                   if (result.id != uiState.baselineResult?.id) {
                                     baselineStats?.decodeSpeed
@@ -534,7 +538,7 @@ fun BenchmarkResultsViewer(
                                   },
                               )
                               ValueSeriesRow(
-                                label = "Tiempo hasta el primer token",
+                                label = stringResource(R.string.misc2_benchmark_ttft),
                                 valueSeries = llmResult.stats.timeToFirstToken,
                                 aggregation = result.aggregation,
                                 unit = "s",
@@ -553,7 +557,7 @@ fun BenchmarkResultsViewer(
                                 lessIsBetter = true,
                               )
                               StatRow(
-                                label = "Tiempo de la primera inicialización",
+                                label = stringResource(R.string.misc2_benchmark_first_init),
                                 value =
                                   String.format(
                                     Locale.getDefault(),
@@ -571,7 +575,7 @@ fun BenchmarkResultsViewer(
                               )
                               if (llmResult.stats.nonFirstInitTimeMs.valueCount > 1) {
                                 ValueSeriesRow(
-                                  label = "Tiempo de inicialización estable",
+                                  label = stringResource(R.string.misc2_benchmark_stable_init),
                                   valueSeries = llmResult.stats.nonFirstInitTimeMs,
                                   aggregation = result.aggregation,
                                   unit = "ms",
@@ -630,11 +634,12 @@ fun BenchmarkResultsViewer(
                                   // Copy csv to clipboard.
                                   val csv =
                                     getBenchmarkResultCsv(
+                                      context = context,
                                       llmResult = llmResult,
                                       aggregation = result.aggregation,
                                     )
                                   val clipData =
-                                    ClipData.newPlainText("resultados de benchmark de ${modelName}", csv)
+                                    ClipData.newPlainText(clipboardLabel, csv)
                                   val clipEntry = ClipEntry(clipData = clipData)
                                   clipboard.setClipEntry(clipEntry = clipEntry)
                                 }
@@ -944,25 +949,29 @@ private fun ValueSeriesRow(
   }
 }
 
-private fun getBenchmarkResultCsv(llmResult: LlmBenchmarkResult, aggregation: Aggregation): String {
+private fun getBenchmarkResultCsv(
+  context: Context,
+  llmResult: LlmBenchmarkResult,
+  aggregation: Aggregation,
+): String {
   val basicInfo = llmResult.baiscInfo
   val stats = llmResult.stats
 
   val header =
     listOf(
-        "hora de inicio (ms)",
-        "hora de fin (ms)",
-        "nombre del modelo",
-        "acelerador",
-        "cantidad de tokens de prellenado",
-        "cantidad de tokens de decodificación",
-        "número de pasadas",
-        "versión de la app",
-        "velocidad de prellenado (tokens/seg)",
-        "velocidad de decodificación (tokens/seg)",
-        "tiempo hasta el primer token (s)",
-        "tiempo de la primera inicialización (ms)",
-        "tiempo de inicialización estable (ms)",
+        context.getString(R.string.misc2_benchmark_csv_start_ms),
+        context.getString(R.string.misc2_benchmark_csv_end_ms),
+        context.getString(R.string.misc2_benchmark_csv_model_name),
+        context.getString(R.string.misc2_benchmark_csv_accelerator),
+        context.getString(R.string.misc2_benchmark_csv_prefill_tokens),
+        context.getString(R.string.misc2_benchmark_csv_decode_tokens),
+        context.getString(R.string.misc2_benchmark_csv_runs),
+        context.getString(R.string.misc2_benchmark_csv_app_version),
+        context.getString(R.string.misc2_benchmark_csv_prefill_speed),
+        context.getString(R.string.misc2_benchmark_csv_decode_speed),
+        context.getString(R.string.misc2_benchmark_csv_ttft),
+        context.getString(R.string.misc2_benchmark_csv_first_init_ms),
+        context.getString(R.string.misc2_benchmark_csv_stable_init_ms),
       )
       .joinToString(",")
 

@@ -28,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.toCard
 import com.google.ai.edge.gallery.ui.common.sheetNestedScroll
 import com.google.ai.edge.gallery.store.StorePreview
@@ -91,7 +93,7 @@ fun StoreCardPreviewSheet(
           Column {
             Text(character.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-              "por @${card.author}",
+              stringResource(R.string.app_store_preview_by_author, card.author),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -113,7 +115,7 @@ fun StoreCardPreviewSheet(
           if (card.tokens > 0) Text("${shortCount(card.tokens)} tokens", style = MaterialTheme.typography.labelMedium)
           if (card.nsfw) {
             Text(
-              "+18",
+              stringResource(R.string.app_store_nsfw),
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.error,
             )
@@ -130,13 +132,26 @@ fun StoreCardPreviewSheet(
           )
         }
 
-        ExpandableBlock("Descripción", character.description)
-        ExpandableBlock("Personalidad", character.personality)
-        ExpandableBlock("Escenario actual", character.scenario, emptyText = "No hay escenario establecido.")
-        if (character.creatorNotes.isNotBlank()) ExpandableBlock("Notas del creador", character.creatorNotes)
+        ExpandableBlock(stringResource(R.string.app_store_preview_description), character.description)
+        ExpandableBlock(stringResource(R.string.app_store_preview_personality), character.personality)
+        ExpandableBlock(
+          stringResource(R.string.app_store_preview_scenario),
+          character.scenario,
+          emptyText = stringResource(R.string.app_store_preview_no_scenario),
+        )
+        if (character.creatorNotes.isNotBlank()) {
+          ExpandableBlock(
+            stringResource(R.string.app_store_preview_creator_notes),
+            character.creatorNotes,
+          )
+        }
         if (greetings.isNotEmpty()) {
           ExpandableBlock(
-            if (greetings.size > 1) "Saludos (${greetings.size})" else "Saludo inicial",
+            if (greetings.size > 1) {
+              stringResource(R.string.app_store_preview_greetings_count, greetings.size)
+            } else {
+              stringResource(R.string.app_store_preview_first_greeting)
+            },
             greetings.mapIndexed { i, greeting -> "${i + 1}. $greeting" }.joinToString("\n\n"),
           )
         }
@@ -147,7 +162,9 @@ fun StoreCardPreviewSheet(
         Modifier.fillMaxWidth().padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+        OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+          Text(stringResource(R.string.app_store_cancel))
+        }
         Button(
           onClick = onImport,
           enabled = !alreadyAdded && !importing,
@@ -160,7 +177,12 @@ fun StoreCardPreviewSheet(
               color = MaterialTheme.colorScheme.onPrimary,
             )
           } else {
-            Text(if (alreadyAdded) "Ya importado" else "Importar")
+            Text(
+              stringResource(
+                if (alreadyAdded) R.string.app_store_preview_already_imported
+                else R.string.app_store_preview_import
+              )
+            )
           }
         }
       }

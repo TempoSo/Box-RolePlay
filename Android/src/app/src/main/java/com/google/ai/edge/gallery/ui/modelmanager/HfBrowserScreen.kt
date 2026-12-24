@@ -33,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfApi
 import com.google.ai.edge.gallery.data.characters.HfFileKind
 import com.google.ai.edge.gallery.data.downloads.DownloadLink
@@ -102,7 +104,7 @@ fun HfBrowserScreen(
 
   NexoScaffold(
     title = "Hugging Face",
-    subtitle = repo ?: "Busca modelos .gguf o pega un enlace",
+    subtitle = repo ?: stringResource(R.string.misc1_hf_subtitle),
     onBack = { if (repo != null) viewModel.closeRepo() else onBack() },
   ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -110,11 +112,11 @@ fun HfBrowserScreen(
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          placeholder = { Text("p. ej., qwen 3b, o usuario/repositorio") },
+          placeholder = { Text(stringResource(R.string.misc1_hf_search_placeholder)) },
           leadingIcon = { Icon(Icons.Rounded.Search, null) },
           trailingIcon = {
             IconButton(enabled = query.isNotBlank() && !loading, onClick = { viewModel.searchOrOpen(query) }) {
-              Icon(Icons.Rounded.Search, "Buscar")
+              Icon(Icons.Rounded.Search, stringResource(R.string.misc1_search))
             }
           },
           singleLine = true,
@@ -124,7 +126,9 @@ fun HfBrowserScreen(
       message?.let {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(it, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-          TextButton(onClick = { viewModel.clearMessage() }) { Text("Entendido") }
+          TextButton(onClick = { viewModel.clearMessage() }) {
+            Text(stringResource(R.string.misc1_understood))
+          }
         }
       }
       if (loading) {
@@ -146,9 +150,9 @@ fun HfBrowserScreen(
           }
         } else {
           item {
-            NexoSectionLabel("Archivos")
+            NexoSectionLabel(stringResource(R.string.misc1_files))
             Text(
-              "Tu teléfono tiene ${fmtSize(viewModel.ramBytes)} de RAM. Los modelos que caben con holgura salen marcados. Los \"mmproj\" son la visión.",
+              stringResource(R.string.misc1_hf_ram_note, fmtSize(viewModel.ramBytes)),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -174,8 +178,8 @@ fun HfBrowserScreen(
                       fmtSize(f.size),
                       HfApi.quant(f.name),
                       when (kind) {
-                        HfFileKind.MMPROJ -> "visión"
-                        HfFileKind.SPLIT -> "partido en varios archivos"
+                        HfFileKind.MMPROJ -> stringResource(R.string.misc1_kind_vision)
+                        HfFileKind.SPLIT -> stringResource(R.string.misc1_kind_split)
                         else -> null
                       },
                       // BUG-020/BUG-028: la etiqueta de holgura se pinta aparte, con su color.
@@ -195,10 +199,12 @@ fun HfBrowserScreen(
                       },
                     ) {
                       Icon(Icons.Rounded.Download, null)
-                      Text(" Descargar")
+                      Text(" " + stringResource(R.string.misc1_download))
                     }
                   } else {
-                    TextButton(onClick = { link?.let(onCancelLink) }) { Text("Cancelar") }
+                    TextButton(onClick = { link?.let(onCancelLink) }) {
+                      Text(stringResource(R.string.misc1_cancel))
+                    }
                   }
                 }
                 if (kind == HfFileKind.MODEL) {
@@ -207,13 +213,16 @@ fun HfBrowserScreen(
                       checked = useVision,
                       onCheckedChange = { visionChoices[f.path] = it },
                     )
-                    Text("Usar también en Visión", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                      stringResource(R.string.misc1_use_vision_too),
+                      style = MaterialTheme.typography.bodySmall,
+                    )
                   }
                 }
                 TextButton(
                   enabled = !downloading && kind != HfFileKind.SPLIT && repo != null,
                   onClick = { onAddLink(linkFor(f, kind, useVision), false) },
-                ) { Text("Añadir a Descargas") }
+                ) { Text(stringResource(R.string.misc1_add_to_downloads)) }
                 // BUG-028: hueco propio y separación fija bajo los metadatos. Nunca se pega al
                 // texto ni se recorta contra el botón, y conserva el color de BUG-020.
                 if (fit != HfFit.UNKNOWN && kind == HfFileKind.MODEL) {
@@ -225,7 +234,11 @@ fun HfBrowserScreen(
                     if (link.sizeBytes > 0) (link.receivedBytes.toFloat() / link.sizeBytes).coerceIn(0f, 1f) else 0f
                   LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                   Text(
-                    "${fmtSize(link.receivedBytes)} de ${fmtSize(link.sizeBytes)}",
+                    stringResource(
+                      R.string.misc1_progress_of,
+                      fmtSize(link.receivedBytes),
+                      fmtSize(link.sizeBytes),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                   )
@@ -235,7 +248,7 @@ fun HfBrowserScreen(
           }
           item {
             Text(
-              "«Descargar» añade el enlace a Descargas y empieza al instante; «Añadir a Descargas» solo lo guarda. En ambos casos el progreso se ve aquí y en Descargas, y continúa al cambiar de pantalla.",
+              stringResource(R.string.misc1_hf_help),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(vertical = 8.dp),

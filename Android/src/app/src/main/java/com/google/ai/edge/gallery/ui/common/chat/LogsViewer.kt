@@ -94,7 +94,7 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
             }
           }
         ) {
-          Icon(Icons.Filled.Close, contentDescription = "Cerrar visor")
+          Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.common_cd_close_viewer))
         }
       }
 
@@ -115,7 +115,7 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
         trailingIcon = {
           if (filterText.isNotEmpty()) {
             IconButton(onClick = { filterText = "" }) {
-              Icon(Icons.Outlined.Cancel, contentDescription = "Borrar filtro")
+              Icon(Icons.Outlined.Cancel, contentDescription = stringResource(R.string.common_cd_clear_filter))
             }
           }
         },
@@ -149,9 +149,9 @@ fun LogsViewer(logs: List<LogMessage>, onDismissRequest: () -> Unit) {
           ) {
             Text(
               when (level) {
-                LogMessageLevel.Info -> "Información"
-                LogMessageLevel.Warning -> "Aviso"
-                LogMessageLevel.Error -> "Error"
+                LogMessageLevel.Info -> stringResource(R.string.common_log_level_info)
+                LogMessageLevel.Warning -> stringResource(R.string.common_log_level_warning)
+                LogMessageLevel.Error -> stringResource(R.string.error)
               }
             )
           }
@@ -218,9 +218,9 @@ private fun LogItem(log: LogMessage) {
       imageVector = icon,
       contentDescription =
         when (log.level) {
-          LogMessageLevel.Info -> "Información"
-          LogMessageLevel.Warning -> "Aviso"
-          LogMessageLevel.Error -> "Error"
+          LogMessageLevel.Info -> stringResource(R.string.common_log_level_info)
+          LogMessageLevel.Warning -> stringResource(R.string.common_log_level_warning)
+          LogMessageLevel.Error -> stringResource(R.string.error)
         },
       tint = tint,
       modifier = Modifier.size(20.dp),

@@ -9,10 +9,12 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.SD_IMPORTS_DIR
 import com.google.ai.edge.gallery.stablediffusion.StableDiffusion
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,7 +53,9 @@ data class ImageGenUiState(
 )
 
 @HiltViewModel
-class ImageGenViewModel @Inject constructor() : ViewModel() {
+class ImageGenViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ImageGenUiState())
     val uiState: StateFlow<ImageGenUiState> = _uiState.asStateFlow()
@@ -109,7 +113,10 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
 
             val (fileSize, fileName) = getFileInfo(context, uri)
             if (fileName.isEmpty()) {
-                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "No se pudo leer la información del archivo")
+                _uiState.value = _uiState.value.copy(
+                    isImporting = false,
+                    errorMessage = context.getString(R.string.misc2_imagegen_file_info_error),
+                )
                 return@launch
             }
 
@@ -139,7 +146,10 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
                 withContext(Dispatchers.Main) { onDone(fileName, outFile.length()) }
             } catch (e: Exception) {
                 outFile.delete()
-                _uiState.value = _uiState.value.copy(isImporting = false, errorMessage = "Error al importar: ${e.message}")
+                _uiState.value = _uiState.value.copy(
+                    isImporting = false,
+                    errorMessage = context.getString(R.string.misc2_imagegen_import_error, e.message),
+                )
             }
         }
     }
@@ -159,13 +169,13 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
 
     fun generateImage(model: Model) {
         val sd = model.instance as? StableDiffusion ?: run {
-            _uiState.value = _uiState.value.copy(errorMessage = "Modelo no cargado")
+            _uiState.value = _uiState.value.copy(errorMessage = context.getString(R.string.misc2_imagegen_model_not_loaded_error))
             return
         }
 
         val state = _uiState.value
         if (state.prompt.isBlank()) {
-            _uiState.value = state.copy(errorMessage = "Escribe primero una indicación")
+            _uiState.value = state.copy(errorMessage = context.getString(R.string.misc2_imagegen_prompt_required))
             return
         }
 
@@ -191,7 +201,7 @@ class ImageGenViewModel @Inject constructor() : ViewModel() {
                 .catch { e ->
                     _uiState.value = _uiState.value.copy(
                         isGenerating = false,
-                        errorMessage = e.message ?: "Error al generar",
+                        errorMessage = e.message ?: context.getString(R.string.misc2_imagegen_generate_error),
                     )
                 }
                 .collect { progress ->

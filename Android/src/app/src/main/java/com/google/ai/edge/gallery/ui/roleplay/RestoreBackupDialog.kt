@@ -16,7 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.BackupContents
 import com.google.ai.edge.gallery.data.characters.BackupSection
 
@@ -26,12 +28,11 @@ fun RestoreBackupDialog(contents: BackupContents, onConfirm: (Set<BackupSection>
     var selected by remember { mutableStateOf(contents.sections) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("¿Qué quieres restaurar?") },
+        title = { Text(stringResource(R.string.rp_restore_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Se fusiona con lo que ya tienes: si el personaje es idéntico no se duplica; si cambió, " +
-                        "se conserva tu versión y la de la copia se añade como personaje nuevo. Nada se borra.",
+                    stringResource(R.string.rp_restore_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -46,7 +47,7 @@ fun RestoreBackupDialog(contents: BackupContents, onConfirm: (Set<BackupSection>
                 }
             }
         },
-        confirmButton = { TextButton(enabled = selected.isNotEmpty(), onClick = { onConfirm(selected) }) { Text("Restaurar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(enabled = selected.isNotEmpty(), onClick = { onConfirm(selected) }) { Text(stringResource(R.string.rp_restore)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.rp_cancel)) } },
     )
 }

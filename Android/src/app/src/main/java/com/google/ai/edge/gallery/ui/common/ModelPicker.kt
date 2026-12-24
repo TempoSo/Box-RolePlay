@@ -91,7 +91,7 @@ fun ModelPicker(
         contentDescription = null,
       )
       Text(
-        "Modelos de ${task.label}",
+        stringResource(R.string.common_models_of, task.label),
         modifier = Modifier.fillMaxWidth(),
         style = MaterialTheme.typography.titleMedium,
         color = getTaskIconColor(task = task),
@@ -153,7 +153,7 @@ fun ModelPicker(
     }
 
     Text(
-      "Solo aparecen los modelos ya descargados o importados. Para añadir más, abre Apps → Modelos.",
+      stringResource(R.string.common_model_picker_hint),
       modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,

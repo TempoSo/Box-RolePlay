@@ -28,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 
 /** Un preset de la barra: [deletable] = false para los que vienen de fábrica. */
 data class PresetBarItem(val key: String, val label: String, val deletable: Boolean = true)
@@ -56,7 +58,7 @@ fun PresetBar(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "PRESETS",
+                stringResource(R.string.rp_presets_header),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
@@ -64,13 +66,13 @@ fun PresetBar(
             IconButton(onClick = { editing = !editing }) {
                 Icon(
                     if (editing) Icons.Rounded.Check else Icons.Rounded.Edit,
-                    contentDescription = if (editing) "Terminar edición" else "Editar presets (borrar)",
+                    contentDescription = if (editing) stringResource(R.string.rp_finish_editing) else stringResource(R.string.rp_edit_presets_delete),
                     tint = if (editing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             FilledTonalButton(onClick = { newName = ""; creating = true }) {
                 Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                Text(" Nuevo")
+                Text(" " + stringResource(R.string.rp_new))
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -82,7 +84,7 @@ fun PresetBar(
                     label = { Text(it.label) },
                     trailingIcon =
                         if (askDelete) {
-                            { Icon(Icons.Rounded.Close, "Borrar ${it.label}", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error) }
+                            { Icon(Icons.Rounded.Close, stringResource(R.string.rp_delete_item, it.label), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error) }
                         } else null,
                 )
             }
@@ -93,12 +95,12 @@ fun PresetBar(
     if (creating) {
         AlertDialog(
             onDismissRequest = { creating = false },
-            title = { Text("Nuevo preset") },
+            title = { Text(stringResource(R.string.rp_new_preset)) },
             text = {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Nombre") },
+                    label = { Text(stringResource(R.string.rp_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -107,19 +109,19 @@ fun PresetBar(
                 TextButton(
                     enabled = newName.isNotBlank(),
                     onClick = { onNew(newName.trim()); creating = false },
-                ) { Text("Guardar") }
+                ) { Text(stringResource(R.string.rp_save)) }
             },
-            dismissButton = { TextButton(onClick = { creating = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { creating = false }) { Text(stringResource(R.string.rp_cancel)) } },
         )
     }
 
     deleting?.let { item ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("¿Borrar «${item.label}»?") },
-            text = { Text("Esta acción no se puede deshacer.") },
-            confirmButton = { TextButton(onClick = { onDelete(item.key); deleting = null }) { Text("Borrar") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+            title = { Text(stringResource(R.string.rp_confirm_delete_preset, item.label)) },
+            text = { Text(stringResource(R.string.rp_action_undo_warning)) },
+            confirmButton = { TextButton(onClick = { onDelete(item.key); deleting = null }) { Text(stringResource(R.string.rp_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.rp_cancel)) } },
         )
     }
 }

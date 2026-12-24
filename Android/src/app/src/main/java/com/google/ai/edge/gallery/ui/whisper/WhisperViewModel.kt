@@ -1,15 +1,18 @@
 package com.google.ai.edge.gallery.ui.whisper
 
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.MAX_AUDIO_CLIP_DURATION_SEC
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.whisper.WhisperEngine
 import com.google.ai.edge.gallery.whisper.toFloat32
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +29,9 @@ data class WhisperUiState(
 )
 
 @HiltViewModel
-class WhisperViewModel @Inject constructor() : ViewModel() {
+class WhisperViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WhisperUiState())
     val uiState: StateFlow<WhisperUiState> = _uiState.asStateFlow()
@@ -80,7 +85,10 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
                     // Tope de 30 s: se deja de grabar y se transcribe lo capturado.
                     _uiState.value = _uiState.value.copy(
                         isRecording = false,
-                        errorMessage = "Máximo de $MAX_AUDIO_CLIP_DURATION_SEC s alcanzado.",
+                        errorMessage = context.getString(
+                            R.string.misc2_whisper_max_duration,
+                            MAX_AUDIO_CLIP_DURATION_SEC,
+                        ),
                     )
                     break
                 }
@@ -117,7 +125,7 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
         if (samples.isEmpty()) {
             _uiState.value = _uiState.value.copy(
                 isTranscribing = false,
-                errorMessage = "No se grabó audio",
+                errorMessage = context.getString(R.string.misc2_whisper_no_audio),
             )
             return
         }
@@ -125,7 +133,7 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
         val engine = model.instance as? WhisperEngine ?: run {
             _uiState.value = _uiState.value.copy(
                 isTranscribing = false,
-                errorMessage = "El modelo no está cargado",
+                errorMessage = context.getString(R.string.misc2_whisper_model_not_loaded),
             )
             return
         }
@@ -135,7 +143,7 @@ class WhisperViewModel @Inject constructor() : ViewModel() {
         _uiState.value = _uiState.value.copy(
             isTranscribing = false,
             transcript = result.ifEmpty { _uiState.value.transcript },
-            errorMessage = if (result.isEmpty()) "No se pudo transcribir el audio" else null,
+            errorMessage = if (result.isEmpty()) context.getString(R.string.misc2_whisper_transcribe_error) else null,
         )
     }
 

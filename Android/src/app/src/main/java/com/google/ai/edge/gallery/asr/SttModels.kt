@@ -1,9 +1,12 @@
 package com.google.ai.edge.gallery.asr
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
 import java.io.File
+import java.util.Locale
 
 /**
  * Motor que se usa para pasar voz a texto.
@@ -20,7 +23,7 @@ enum class SttEngine {
 }
 
 /** Idioma con el que se le pide la transcripción a Whisper. `auto` deja que lo detecte. */
-data class SttLanguage(val code: String, val label: String)
+data class SttLanguage(val code: String)
 
 /** Un modelo Whisper de la tarea «Whisper», ya resuelto para la biblioteca de voz. */
 data class SttWhisperModel(
@@ -51,113 +54,20 @@ object SttModels {
   private const val WHISPER_VERSION = "main"
 
   /**
-   * Todos los idiomas que entiende Whisper (código ISO + nombre en español). Se usan en el
-   * buscador del selector; [CURATED] es lo que se muestra sin buscar.
+   * Todos los idiomas que entiende Whisper (código ISO). El nombre visible se resuelve según el
+   * idioma de la app con [displayLanguage]; [CURATED] es lo que se muestra sin buscar.
    */
-  val LANGUAGES =
+  val LANGUAGES: List<SttLanguage> =
     listOf(
-      SttLanguage("auto", "Automático"),
-      SttLanguage("af", "Afrikáans"),
-      SttLanguage("am", "Amárico"),
-      SttLanguage("ar", "Árabe"),
-      SttLanguage("as", "Asamés"),
-      SttLanguage("az", "Azerí"),
-      SttLanguage("ba", "Baskir"),
-      SttLanguage("be", "Bielorruso"),
-      SttLanguage("bg", "Búlgaro"),
-      SttLanguage("bn", "Bengalí"),
-      SttLanguage("bo", "Tibetano"),
-      SttLanguage("br", "Bretón"),
-      SttLanguage("bs", "Bosnio"),
-      SttLanguage("ca", "Catalán"),
-      SttLanguage("cs", "Checo"),
-      SttLanguage("cy", "Galés"),
-      SttLanguage("da", "Danés"),
-      SttLanguage("de", "Alemán"),
-      SttLanguage("el", "Griego"),
-      SttLanguage("en", "Inglés"),
-      SttLanguage("es", "Español"),
-      SttLanguage("et", "Estonio"),
-      SttLanguage("eu", "Vasco"),
-      SttLanguage("fa", "Persa"),
-      SttLanguage("fi", "Finés"),
-      SttLanguage("fo", "Feroés"),
-      SttLanguage("fr", "Francés"),
-      SttLanguage("gl", "Gallego"),
-      SttLanguage("gu", "Guyaratí"),
-      SttLanguage("ha", "Hausa"),
-      SttLanguage("haw", "Hawaiano"),
-      SttLanguage("he", "Hebreo"),
-      SttLanguage("hi", "Hindi"),
-      SttLanguage("hr", "Croata"),
-      SttLanguage("ht", "Criollo haitiano"),
-      SttLanguage("hu", "Húngaro"),
-      SttLanguage("hy", "Armenio"),
-      SttLanguage("id", "Indonesio"),
-      SttLanguage("is", "Islandés"),
-      SttLanguage("it", "Italiano"),
-      SttLanguage("ja", "Japonés"),
-      SttLanguage("jw", "Javanés"),
-      SttLanguage("ka", "Georgiano"),
-      SttLanguage("kk", "Kazajo"),
-      SttLanguage("km", "Jemer"),
-      SttLanguage("kn", "Kannada"),
-      SttLanguage("ko", "Coreano"),
-      SttLanguage("la", "Latín"),
-      SttLanguage("lb", "Luxemburgués"),
-      SttLanguage("ln", "Lingala"),
-      SttLanguage("lo", "Laosiano"),
-      SttLanguage("lt", "Lituano"),
-      SttLanguage("lv", "Letón"),
-      SttLanguage("mg", "Malgache"),
-      SttLanguage("mi", "Maorí"),
-      SttLanguage("mk", "Macedonio"),
-      SttLanguage("ml", "Malayalam"),
-      SttLanguage("mn", "Mongol"),
-      SttLanguage("mr", "Maratí"),
-      SttLanguage("ms", "Malayo"),
-      SttLanguage("mt", "Maltés"),
-      SttLanguage("my", "Birmano"),
-      SttLanguage("ne", "Nepalí"),
-      SttLanguage("nl", "Neerlandés"),
-      SttLanguage("nn", "Noruego nynorsk"),
-      SttLanguage("no", "Noruego"),
-      SttLanguage("oc", "Occitano"),
-      SttLanguage("pa", "Panyabí"),
-      SttLanguage("pl", "Polaco"),
-      SttLanguage("ps", "Pastún"),
-      SttLanguage("pt", "Portugués"),
-      SttLanguage("ro", "Rumano"),
-      SttLanguage("ru", "Ruso"),
-      SttLanguage("sa", "Sánscrito"),
-      SttLanguage("sd", "Sindhi"),
-      SttLanguage("si", "Cingalés"),
-      SttLanguage("sk", "Eslovaco"),
-      SttLanguage("sl", "Esloveno"),
-      SttLanguage("sn", "Shona"),
-      SttLanguage("so", "Somalí"),
-      SttLanguage("sq", "Albanés"),
-      SttLanguage("sr", "Serbio"),
-      SttLanguage("su", "Sudanés"),
-      SttLanguage("sv", "Sueco"),
-      SttLanguage("sw", "Suajili"),
-      SttLanguage("ta", "Tamil"),
-      SttLanguage("te", "Telugu"),
-      SttLanguage("tg", "Tayiko"),
-      SttLanguage("th", "Tailandés"),
-      SttLanguage("tk", "Turcomano"),
-      SttLanguage("tl", "Tagalo"),
-      SttLanguage("tr", "Turco"),
-      SttLanguage("tt", "Tártaro"),
-      SttLanguage("uk", "Ucraniano"),
-      SttLanguage("ur", "Urdu"),
-      SttLanguage("uz", "Uzbeko"),
-      SttLanguage("vi", "Vietnamita"),
-      SttLanguage("yi", "Yidis"),
-      SttLanguage("yo", "Yoruba"),
-      SttLanguage("yue", "Cantonés"),
-      SttLanguage("zh", "Chino"),
-    )
+        "auto", "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca",
+        "cs", "cy", "da", "de", "el", "en", "es", "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu",
+        "ha", "haw", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja", "jw", "ka", "kk",
+        "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr",
+        "ms", "mt", "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa",
+        "sd", "si", "sk", "sl", "sn", "so", "sq", "sr", "su", "sv", "sw", "ta", "te", "tg", "th",
+        "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "yue", "zh",
+      )
+      .map { SttLanguage(it) }
 
   /** Idiomas que se ofrecen sin escribir nada en el buscador. */
   private val CURATED_CODES =
@@ -172,22 +82,46 @@ object SttModels {
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+  private fun appLocale(context: Context): Locale =
+    context.resources.configuration.locales[0] ?: Locale.getDefault()
+
+  /**
+   * Nombre visible de un código ISO en [locale]. Para «auto» devuelve el propio código: la
+   * interfaz lo resuelve con [labelOf] y el recurso traducido.
+   */
+  fun displayLanguage(code: String, locale: Locale): String {
+    val normalizado = normalizeLanguage(code)
+    if (normalizado == "auto") return normalizado
+    // Whisper usa el código histórico «jw» para el javanés; Locale espera «jv».
+    val tag = if (normalizado == "jw") "jv" else normalizado
+    val nombre = Locale.forLanguageTag(tag).getDisplayLanguage(locale)
+    if (nombre.isBlank() || nombre.equals(tag, ignoreCase = true)) return normalizado
+    return nombre.replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+  }
+
   /** Quita tildes y mayúsculas para buscar «fines» y encontrar «Finés». */
   private fun plain(text: String): String =
-    java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
+    java.text.Normalizer.normalize(text.trim().lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
       .replace("\\p{Mn}+".toRegex(), "")
 
   /**
-   * Idiomas que coinciden con [query] por nombre o código. Sin texto devuelve la lista curada;
-   * con texto busca en los 99 idiomas de Whisper (así aparecen los que no están a la vista).
+   * Idiomas que coinciden con [query] por nombre visible o código. Sin texto devuelve la lista
+   * curada; con texto busca en los 99 idiomas de Whisper (así aparecen los que no están a la vista).
    */
-  fun searchLanguages(query: String): List<SttLanguage> {
+  fun searchLanguages(query: String, locale: Locale): List<SttLanguage> {
     val q = plain(query)
     if (q.isEmpty()) return CURATED
     return LANGUAGES.filter { idioma ->
-      idioma.code != "auto" && (q in plain(idioma.label) || idioma.code.startsWith(q))
+      idioma.code != "auto" &&
+        (q in plain(displayLanguage(idioma.code, locale)) || idioma.code.startsWith(q))
     }
   }
+
+  fun searchLanguages(query: String): List<SttLanguage> =
+    searchLanguages(query, Locale.getDefault())
+
+  fun searchLanguages(query: String, context: Context): List<SttLanguage> =
+    searchLanguages(query, appLocale(context))
 
   fun engine(context: Context): SttEngine {
     val guardado = prefs(context).getString(KEY_ENGINE, null)
@@ -204,9 +138,12 @@ object SttModels {
     return LANGUAGES.firstOrNull { it.code == limpio }?.code ?: "auto"
   }
 
-  /** Nombre visible de un idioma («Español» en vez de «es»). */
-  fun labelOf(code: String?): String =
-    LANGUAGES.firstOrNull { it.code == normalizeLanguage(code) }?.label ?: "Automático"
+  /** Nombre visible de un idioma según el idioma de la app («Español» en vez de «es»). */
+  fun labelOf(context: Context, code: String?): String {
+    val normalizado = normalizeLanguage(code)
+    if (normalizado == "auto") return context.getString(R.string.stt2_language_auto)
+    return displayLanguage(normalizado, appLocale(context))
+  }
 
   fun language(context: Context): String =
     normalizeLanguage(prefs(context).getString(KEY_LANGUAGE, null))
@@ -287,10 +224,14 @@ object SttModels {
   fun whisperReady(context: Context, task: Task? = null): Boolean =
     AsrModels.enabled(context) && activeWhisper(context, task) != null
 
-  fun labelOf(engine: SttEngine): String =
+  @StringRes
+  fun labelRes(engine: SttEngine): Int =
     when (engine) {
-      SttEngine.STREAMING -> "En tiempo real (Kroko)"
-      SttEngine.WHISPER -> "Whisper por turnos"
-      SttEngine.PARAKEET -> "Parakeet TDT 0.6B v3 (25 idiomas)"
+      SttEngine.STREAMING -> R.string.stt2_engine_streaming
+      SttEngine.WHISPER -> R.string.stt2_engine_whisper
+      SttEngine.PARAKEET -> R.string.stt2_engine_parakeet
     }
+
+  fun labelOf(context: Context, engine: SttEngine): String =
+    context.getString(labelRes(engine))
 }

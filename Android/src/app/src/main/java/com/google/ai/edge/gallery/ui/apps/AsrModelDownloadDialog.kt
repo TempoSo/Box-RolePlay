@@ -22,7 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.AsrModels
 import com.google.ai.edge.gallery.asr.AsrPreset
 import com.google.ai.edge.gallery.asr.AsrPresets
@@ -65,7 +67,7 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
       val res = withContext(Dispatchers.IO) {
         runCatching {
           for (f in preset.files) {
-            status = "Descargando ${f.localName}…"
+            status = context.getString(R.string.app_asr_dialog_downloading_file, f.localName)
             HfClient.download(
               url = HfApi.downloadUrl(f.repo, f.path),
               dest = File(stage, f.localName),
@@ -93,21 +95,20 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
           onDone()
           onDismiss()
         }
-        .onFailure { status = "Falló: ${it.message}. Vuelve a intentarlo para reanudar." }
+        .onFailure { status = context.getString(R.string.app_asr_dialog_failed, it.message.orEmpty()) }
     }
   }
 
   AlertDialog(
     onDismissRequest = { if (!busy) onDismiss() },
-    title = { Text("Descargar modelo de dictado") },
+    title = { Text(stringResource(R.string.app_asr_dialog_title)) },
     text = {
       Column(
         Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
-          "Reconocimiento 100 % local: el audio no sale del teléfono y funciona sin conexión. " +
-            "Se descarga una vez.",
+          stringResource(R.string.app_asr_dialog_intro),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -122,11 +123,11 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               enabled = !busy,
             )
             Column(Modifier.weight(1f)) {
-              Text(preset.label, style = MaterialTheme.typography.bodyMedium)
-              Text(preset.note, style = MaterialTheme.typography.bodySmall)
+              Text(stringResource(preset.labelRes), style = MaterialTheme.typography.bodyMedium)
+              Text(stringResource(preset.noteRes), style = MaterialTheme.typography.bodySmall)
               if (preset.label in installed) {
                 Text(
-                  "Ya instalado",
+                  stringResource(R.string.app_asr_dialog_installed),
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.primary,
                 )
@@ -139,18 +140,24 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
         }
         if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall)
         Text(
-          picked.licenseNote,
+          stringResource(picked.licenseRes),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },
     confirmButton = {
-      TextButton(onClick = { descargar() }, enabled = !busy) { Text("Descargar") }
+      TextButton(onClick = { descargar() }, enabled = !busy) {
+        Text(stringResource(R.string.app_asr_dialog_download))
+      }
     },
     dismissButton = {
       TextButton(onClick = { if (busy) cancelled = true else onDismiss() }) {
-        Text(if (busy) "Cancelar" else "Cerrar")
+        Text(
+          stringResource(
+            if (busy) R.string.app_asr_dialog_cancel else R.string.app_asr_dialog_close
+          )
+        )
       }
     },
   )

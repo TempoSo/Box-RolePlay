@@ -1,7 +1,9 @@
 package com.google.ai.edge.gallery.ui.scenarios
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.CharacterRepository
 import com.google.ai.edge.gallery.data.characters.PersonaRepository
 import com.google.ai.edge.gallery.data.characters.Scenario
@@ -10,6 +12,7 @@ import com.google.ai.edge.gallery.data.characters.ScenePromptBuilder
 import com.google.ai.edge.gallery.data.local.ChatRepository
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +30,7 @@ class ScenariosViewModel @Inject constructor(
     characterRepository: CharacterRepository,
     private val personaRepository: PersonaRepository,
     private val chatRepository: ChatRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     /**
      * BUG-005: la lista y el editor son destinos distintos, pero comparten este store singleton.
@@ -63,7 +67,7 @@ class ScenariosViewModel @Inject constructor(
             try {
                 val chars = characters.value.filter { it.id in scenario.participantIds }
                 if (chars.isEmpty()) {
-                    _message.value = "Esta escena no tiene personajes: añade al menos uno."
+                    _message.value = context.getString(R.string.misc1_scene_no_chars)
                     return@launch
                 }
                 // BUG-035: con «Usar mi persona» apagado la escena no la menciona ni la liga a la conversación.
@@ -82,7 +86,7 @@ class ScenariosViewModel @Inject constructor(
                 )
                 val conv = withContext(Dispatchers.IO) {
                     chatRepository.createConversation(
-                        title = scenario.name.ifBlank { "Escena" },
+                        title = scenario.name.ifBlank { context.getString(R.string.misc1_scene_default_title) },
                         taskType = "llm_chat",
                         modelName = modelName,
                         systemPrompt = prompt,
@@ -92,7 +96,11 @@ class ScenariosViewModel @Inject constructor(
                 }
                 onReady(conv.id)
             } catch (e: Exception) {
-                _message.value = "No se pudo abrir la escena: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    context.getString(
+                        R.string.misc1_scene_open_failed,
+                        e.message ?: context.getString(R.string.misc1_unknown_error),
+                    )
             }
         }
     }

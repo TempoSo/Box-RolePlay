@@ -1,5 +1,6 @@
 package com.google.ai.edge.gallery.asr
 
+import com.google.ai.edge.gallery.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,7 +45,7 @@ class WhisperCatalogTest {
     val small = WhisperCatalog.models.first { it.downloadFileName == "ggml-small-q8_0.bin" }
     assertEquals("Small", WhisperCatalog.familyOf(small))
     assertEquals("q8_0", WhisperCatalog.variantOf(small))
-    assertEquals("Calidad", WhisperCatalog.qualityLabel(small))
+    assertEquals(R.string.stt2_quality_quality, WhisperCatalog.qualityLabelRes(small))
   }
 
   @Test
@@ -65,7 +66,7 @@ class WhisperCatalogTest {
     assertTrue(WhisperCatalog.isEnglish(english))
     assertEquals("Small", WhisperCatalog.familyOf(english))
     assertEquals("q8_0", WhisperCatalog.variantOf(english))
-    assertEquals("Calidad", WhisperCatalog.qualityLabel(english))
+    assertEquals(R.string.stt2_quality_quality, WhisperCatalog.qualityLabelRes(english))
 
     val multilingue = WhisperCatalog.models.first { it.downloadFileName == "ggml-small.bin" }
     assertTrue(!WhisperCatalog.isEnglish(multilingue))

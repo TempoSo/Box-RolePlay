@@ -511,7 +511,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.PhotoCamera, contentDescription = null)
-                              Text("Hacer una foto")
+                              Text(stringResource(R.string.take_a_picture))
                             }
                           },
                           enabled = enableAddImageMenuItems,
@@ -548,7 +548,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.Photo, contentDescription = null)
-                              Text("Elegir del álbum")
+                              Text(stringResource(R.string.pick_from_album))
                             }
                           },
                           enabled = enableAddImageMenuItems,
@@ -580,7 +580,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.Mic, contentDescription = null)
-                              Text("Grabar nota de audio")
+                              Text(stringResource(R.string.common_record_audio_note))
                             }
                           },
                           enabled = enableRecordAudioClipMenuItems,
@@ -612,7 +612,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.AudioFile, contentDescription = null)
-                              Text("Elegir archivo WAV")
+                              Text(stringResource(R.string.common_choose_wav_file))
                             }
                           },
                           enabled = enableRecordAudioClipMenuItems,
@@ -648,7 +648,7 @@ fun MessageInputText(
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                               Icon(Icons.Rounded.AttachFile, contentDescription = null)
-                              Text("Adjuntar documento")
+                              Text(stringResource(R.string.common_attach_document))
                             }
                           },
                           onClick = {
@@ -687,7 +687,7 @@ fun MessageInputText(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                           ) {
                             Icon(Icons.Rounded.History, contentDescription = null)
-                            Text("Historial de entradas")
+                            Text(stringResource(R.string.input_history))
                           }
                         },
                         onClick = {
@@ -721,7 +721,7 @@ fun MessageInputText(
                     ) {
                       Icon(
                         Icons.Rounded.Call,
-                        contentDescription = "Modo conversación",
+                        contentDescription = stringResource(R.string.common_cd_conversation_mode),
                       )
                     }
                   }
@@ -761,7 +761,7 @@ fun MessageInputText(
                       val doc = pendingDocument
                       val fullText = if (doc != null) {
                         val docBlock =
-                          "\n\n---\n📄 **Documento adjunto: ${doc.first}**\n```\n${doc.second}\n```\n---\n"
+                          context.getString(R.string.common_attached_document_block, doc.first, doc.second)
                         if (baseMessage.isEmpty()) docBlock.trimStart('\n') else baseMessage + docBlock
                       } else {
                         baseMessage
@@ -1189,7 +1189,7 @@ private fun readDocumentContent(context: Context, uri: Uri): Pair<String, String
   val filename = resolveDocumentFilename(context, uri)
   val content = context.contentResolver.openInputStream(uri)?.use { stream ->
     val text = stream.bufferedReader(Charsets.UTF_8).readText()
-    if (text.length > 50_000) text.take(50_000) + "\n\n[Contenido recortado por longitud]" else text
+    if (text.length > 50_000) text.take(50_000) + context.getString(R.string.common_content_truncated) else text
   } ?: return null
   return Pair(filename, content)
 }
@@ -1203,7 +1203,7 @@ private fun resolveDocumentFilename(context: Context, uri: Uri): String {
       if (idx >= 0) return cursor.getString(idx)
     }
   }
-  return uri.lastPathSegment?.substringAfterLast('/') ?: "documento"
+  return uri.lastPathSegment?.substringAfterLast('/') ?: context.getString(R.string.common_document_fallback)
 }
 
 /**

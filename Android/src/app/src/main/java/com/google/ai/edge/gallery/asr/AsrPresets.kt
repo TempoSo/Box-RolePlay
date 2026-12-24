@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.asr
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
+
 /** Un archivo remoto que hay que bajar para instalar un modelo de dictado. */
 data class AsrRemoteFile(
   val repo: String,
@@ -13,11 +17,16 @@ data class AsrRemoteFile(
  * qué motor lo carga: streaming (OnlineRecognizer) o por turnos (OfflineRecognizer).
  */
 data class AsrPreset(
+  /** Etiqueta estable guardada en `label.txt` y usada para emparejar modelos instalados. */
   val label: String,
+  /** Nota y licencia heredadas; la interfaz muestra [noteRes] y [licenseRes]. */
   val note: String,
   val licenseNote: String,
   val files: List<AsrRemoteFile>,
   val kind: AsrModelKind = AsrModelKind.STREAMING,
+  @StringRes val labelRes: Int,
+  @StringRes val noteRes: Int,
+  @StringRes val licenseRes: Int,
 ) {
   val totalBytes: Long = files.sumOf { it.bytes }
 }
@@ -51,6 +60,9 @@ object AsrPresets {
           AsrRemoteFile(KROKO_ES_REPO, "tokens.txt", "tokens.txt", 6_385),
           AsrRemoteFile(SILERO_REPO, "silero_vad.onnx", AsrModels.VAD_FILE, 2_327_524),
         ),
+      labelRes = R.string.stt2_asr_kroko_label,
+      noteRes = R.string.stt2_asr_kroko_note,
+      licenseRes = R.string.stt2_asr_kroko_license,
     )
 
   val PARAKEET_V3 =
@@ -68,7 +80,18 @@ object AsrPresets {
           AsrRemoteFile(PARAKEET_V3_REPO, "tokens.txt", "tokens.txt", 93_939),
         ),
       kind = AsrModelKind.OFFLINE,
+      labelRes = R.string.stt2_asr_parakeet_label,
+      noteRes = R.string.stt2_asr_parakeet_note,
+      licenseRes = R.string.stt2_asr_parakeet_license,
     )
 
   val all: List<AsrPreset> = listOf(KROKO_ES, PARAKEET_V3)
+
+  @StringRes
+  fun labelResOf(storedLabel: String): Int? =
+    all.firstOrNull { it.label == storedLabel }?.labelRes
+
+  /** Nombre visible de un modelo instalado a partir de su etiqueta estable guardada. */
+  fun displayLabel(context: Context, storedLabel: String): String =
+    labelResOf(storedLabel)?.let { context.getString(it) } ?: storedLabel
 }

@@ -24,9 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 
 /** Acción de un mensaje. `etiqueta` se usa en accesibilidad y en el menú desplegable. */
 data class MessageAction(
@@ -56,7 +58,7 @@ fun MessageActions(acciones: List<MessageAction>, modifier: Modifier = Modifier)
     if (ocultas.isNotEmpty()) {
       Box {
         ActionIcon(
-          MessageAction("Más acciones", Icons.Rounded.MoreVert) { menuAbierto = true },
+          MessageAction(stringResource(R.string.common_more_actions), Icons.Rounded.MoreVert) { menuAbierto = true },
         )
         DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
           ocultas.forEach { accion ->

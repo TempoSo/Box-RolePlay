@@ -679,7 +679,9 @@ private fun ScriptsTabContent(
     AlertDialog(
       onDismissRequest = { showDeleteConfirmation = false },
       title = { Text(stringResource(R.string.delete_script_dialog_title)) },
-      text = { Text("¿Estás seguro de que quieres eliminar '$selectedScript'?") },
+      text = {
+        Text(stringResource(R.string.ct_delete_script_confirm, selectedScript ?: ""))
+      },
       confirmButton = {
         Button(
           onClick = {

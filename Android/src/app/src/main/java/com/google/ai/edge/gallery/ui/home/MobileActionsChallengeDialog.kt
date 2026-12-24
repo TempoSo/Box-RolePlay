@@ -78,18 +78,22 @@ fun MobileActionsChallengeDialog(
         text = stringResource(R.string.mobile_actions_challenge_instructions_title),
         fontWeight = FontWeight.Bold,
       )
+      val step1Bold = stringResource(R.string.home_challenge_on_computer)
+      val guideLink = stringResource(R.string.home_challenge_this_guide)
+      val step2 = stringResource(R.string.home_challenge_step2)
+      val step3 = stringResource(R.string.home_challenge_step3)
+      val step4Load = stringResource(R.string.home_challenge_step4_load)
+      val step4Tail = stringResource(R.string.home_challenge_step4_tail)
       val instructions = buildAnnotatedString {
         append("1. ")
-        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append("En tu ordenador") }
+        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append(step1Bold) }
         append(", open ")
-        append(buildTrackableUrlAnnotatedString(url = guideUrl, linkText = "esta guía"))
-        append(
-          "\n2. Sigue las instrucciones para afinar el modelo y convertirlo a formato .litertlm."
-        )
-        append("\n3. Pasa el archivo a este teléfono.")
+        append(buildTrackableUrlAnnotatedString(url = guideUrl, linkText = guideLink))
+        append(step2)
+        append(step3)
         append("\n4. Tap ")
-        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append("Cargar modelo") }
-        append(" de abajo para desbloquear la demo.")
+        withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) { append(step4Load) }
+        append(" " + step4Tail)
       }
       Text(
         text = instructions,

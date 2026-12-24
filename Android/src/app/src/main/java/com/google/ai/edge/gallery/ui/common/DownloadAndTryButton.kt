@@ -516,9 +516,9 @@ fun DownloadAndTryButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.padding(horizontal = 16.dp),
       ) {
-        Text("Aceptar el acuerdo de usuario", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.common_accept_user_agreement), style = MaterialTheme.typography.titleLarge)
         Text(
-          "Este modelo requiere aceptar la licencia. Pulsa el botón de abajo para ver y aceptar el acuerdo de usuario. Tras aceptarlo, cierra esa pestaña para continuar con la descarga del modelo.",
+          stringResource(R.string.common_user_agreement_required_desc),
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.padding(vertical = 16.dp),
         )
@@ -538,7 +538,7 @@ fun DownloadAndTryButton(
             showAgreementAckSheet = false
           }
         ) {
-          Text("Abrir acuerdo de usuario")
+          Text(stringResource(R.string.common_open_user_agreement))
         }
       }
     }
@@ -553,10 +553,10 @@ fun DownloadAndTryButton(
           tint = MaterialTheme.colorScheme.error,
         )
       },
-      title = { Text("Error de red desconocido") },
-      text = { Text("Comprueba tu conexión a internet.") },
+      title = { Text(stringResource(R.string.common_unknown_network_error)) },
+      text = { Text(stringResource(R.string.common_check_internet_connection)) },
       onDismissRequest = { showErrorDialog = false },
-      confirmButton = { TextButton(onClick = { showErrorDialog = false }) { Text("Cerrar") } },
+      confirmButton = { TextButton(onClick = { showErrorDialog = false }) { Text(stringResource(R.string.close)) } },
     )
   }
 

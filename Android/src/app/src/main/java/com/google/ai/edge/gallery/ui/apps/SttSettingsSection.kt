@@ -42,8 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.asr.SttEngine
 import com.google.ai.edge.gallery.asr.SttModels
 import com.google.ai.edge.gallery.asr.SttWhisperModel
@@ -77,15 +79,16 @@ fun SttSettingsSection(
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(
-      "«En vivo», el dictado del chat y «Archivo» usan el motor que elijas aquí. «Entender audio» " +
-        "no usa estos modelos: necesita uno de LiteRT-LM con audio.",
+      stringResource(R.string.app_stt_settings_intro),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Text("Motor del dictado", style = MaterialTheme.typography.titleSmall)
     Text(
-      "El modo en tiempo real reconoce mientras hablas y envía el turno al callarte. Whisper y Parakeet graban " +
-        "el turno y lo transcriben al final: tardan algo más, pero suelen acertar más con ruido.",
+      stringResource(R.string.app_stt_settings_engine_title),
+      style = MaterialTheme.typography.titleSmall,
+    )
+    Text(
+      stringResource(R.string.app_stt_settings_engine_desc),
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -99,13 +102,12 @@ fun SttSettingsSection(
           },
         )
         Column(Modifier.weight(1f)) {
-          Text(SttModels.labelOf(opcion), style = MaterialTheme.typography.bodyMedium)
+          Text(SttModels.labelOf(context, opcion), style = MaterialTheme.typography.bodyMedium)
           Text(
             when (opcion) {
-              SttEngine.STREAMING -> "Parciales en el campo y respuesta inmediata. Modelo Kroko."
-              SttEngine.WHISPER -> "Más preciso; sin parciales, transcribe al callar. Modelo aparte."
-              SttEngine.PARAKEET ->
-                "25 idiomas (español incluido); transcribe el turno al callar, sin parciales."
+              SttEngine.STREAMING -> stringResource(R.string.app_stt_settings_streaming_desc)
+              SttEngine.WHISPER -> stringResource(R.string.app_stt_settings_whisper_desc)
+              SttEngine.PARAKEET -> stringResource(R.string.app_stt_settings_parakeet_desc)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -121,11 +123,16 @@ fun SttSettingsSection(
         }
       val activeIsEnglish = activeModel?.let { WhisperCatalog.isEnglish(it) } == true
 
-      Text("Idioma de Whisper", style = MaterialTheme.typography.titleSmall)
+      Text(
+        stringResource(R.string.app_stt_settings_whisper_language_title),
+        style = MaterialTheme.typography.titleSmall,
+      )
       if (activeIsEnglish) {
         Text(
-          "«${activeModel?.name}» solo transcribe en inglés, así que aquí no hay idioma que " +
-            "elegir. Elige un modelo multilingüe si hablas otro idioma.",
+          stringResource(
+            R.string.app_stt_settings_english_only,
+            activeModel?.let { WhisperCatalog.displayName(context, it) }.orEmpty(),
+          ),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -162,19 +169,30 @@ fun SttSettingsSection(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhisperLanguageSelector(language: String, onSelect: (String) -> Unit) {
+  val context = LocalContext.current
   var open by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
-  val idiomas = remember(query) { SttModels.searchLanguages(query) }
+  val idiomas = remember(query) { SttModels.searchLanguages(query, context) }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     FilterChip(
       selected = open,
       onClick = { open = !open },
-      label = { Text("Idioma: ${SttModels.labelOf(language)}") },
+      label = {
+        Text(
+          stringResource(
+            R.string.app_stt_settings_language_chip,
+            SttModels.labelOf(context, language),
+          )
+        )
+      },
       trailingIcon = {
         Icon(
           if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-          contentDescription = if (open) "Ocultar idiomas" else "Elegir idioma",
+          contentDescription = stringResource(
+            if (open) R.string.app_stt_settings_hide_languages_cd
+            else R.string.app_stt_settings_choose_language_cd
+          ),
         )
       },
     )
@@ -183,8 +201,8 @@ private fun WhisperLanguageSelector(language: String, onSelect: (String) -> Unit
         value = query,
         onValueChange = { query = it },
         singleLine = true,
-        label = { Text("Buscar idioma") },
-        placeholder = { Text("finés, portugués, pt…") },
+        label = { Text(stringResource(R.string.app_stt_settings_search_language)) },
+        placeholder = { Text(stringResource(R.string.app_stt_settings_search_language_placeholder)) },
         modifier = Modifier.fillMaxWidth(),
       )
       FlowRow(
@@ -195,26 +213,26 @@ private fun WhisperLanguageSelector(language: String, onSelect: (String) -> Unit
           FilterChip(
             selected = language == idioma.code,
             onClick = { onSelect(idioma.code) },
-            label = { Text(idioma.label) },
+            label = { Text(SttModels.labelOf(context, idioma.code)) },
           )
         }
       }
       if (query.isBlank()) {
         Text(
-          "Faltan idiomas (finés, húngaro, vietnamita…): escríbelo en el buscador para ver si está.",
+          stringResource(R.string.app_stt_settings_missing_languages),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else if (idiomas.isEmpty()) {
         Text(
-          "Ningún idioma coincide con «$query».",
+          stringResource(R.string.app_stt_settings_no_language_match, query),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.error,
         )
       }
     } else {
       Text(
-        "Automático lo detecta solo; fijarlo es más rápido y más fiable en frases cortas.",
+        stringResource(R.string.app_stt_settings_auto_language_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -269,9 +287,15 @@ private fun WhisperModelsSection(
     }
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text("Modelos Whisper", style = MaterialTheme.typography.titleSmall)
+    Text(
+      stringResource(R.string.app_stt_settings_whisper_models_title),
+      style = MaterialTheme.typography.titleSmall,
+    )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf(false to "Multilingüe", true to "Inglés").forEach { (english, etiqueta) ->
+      listOf(
+        false to stringResource(R.string.app_stt_settings_tab_multilingual),
+        true to stringResource(R.string.app_stt_settings_tab_english),
+      ).forEach { (english, etiqueta) ->
         FilterChip(
           selected = englishTab == english,
           onClick = {
@@ -304,9 +328,17 @@ private fun WhisperModelsSection(
         Column(Modifier.weight(1f)) {
           Text(family, style = MaterialTheme.typography.bodyLarge)
           Text(
-            "$min–$max MB · ${variants.size} versiones" +
+            stringResource(
+              R.string.app_stt_settings_versions_info,
+              min,
+              max,
+              variants.size,
+            ) +
               if (activeVariant != null) {
-                " · Activo: ${WhisperCatalog.variantOf(activeVariant.model)}"
+                stringResource(
+                  R.string.app_stt_settings_active_variant,
+                  WhisperCatalog.variantOf(activeVariant.model),
+                )
               } else {
                 ""
               },
@@ -314,16 +346,19 @@ private fun WhisperModelsSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Ver versiones")
+        Icon(
+          Icons.Rounded.KeyboardArrowRight,
+          contentDescription = stringResource(R.string.app_stt_settings_view_versions_cd),
+        )
       }
       HorizontalDivider()
     }
     if (visible.isEmpty()) {
       Text(
         if (englishTab) {
-          "No hay modelos solo para inglés. Turbo y Large v3 son únicamente multilingües."
+          stringResource(R.string.app_stt_settings_no_english_models)
         } else {
-          "No hay modelos multilingües disponibles."
+          stringResource(R.string.app_stt_settings_no_multilingual_models)
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -331,15 +366,13 @@ private fun WhisperModelsSection(
     }
     if (englishTab) {
       Text(
-        "Estos modelos solo entienden inglés: son algo más precisos y rápidos en inglés, pero no " +
-          "sirven para español. Turbo y Large v3 no tienen versión inglesa.",
+        stringResource(R.string.app_stt_settings_english_tab_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     } else if (models.none { it.installed }) {
       Text(
-        "Sin un Whisper instalado, el motor Whisper no funciona. Todos los modelos de esta " +
-          "pestaña son multilingües (detectan o aceptan el idioma que elijas).",
+        stringResource(R.string.app_stt_settings_no_whisper_note),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -357,16 +390,14 @@ private fun WhisperModelsSection(
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text(
-          if (englishTab) "$family · inglés" else family,
+          if (englishTab) stringResource(R.string.app_stt_settings_family_english, family) else family,
           style = MaterialTheme.typography.titleLarge,
         )
         Text(
           if (englishTab) {
-            "Solo inglés. q8_0 es el mejor equilibrio calidad/tamaño; q5_0/q5_1 es la más ligera; " +
-              "f16 es la referencia."
+            stringResource(R.string.app_stt_settings_english_variants_note)
           } else {
-            "q8_0 es el mejor equilibrio calidad/tamaño; q5_1/q5_0 es la más ligera; f16 es la " +
-              "referencia."
+            stringResource(R.string.app_stt_settings_multilingual_variants_note)
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -390,14 +421,18 @@ private fun WhisperModelsSection(
               Column(Modifier.weight(1f)) {
                 Text(
                   if (englishTab) {
-                    "inglés ${WhisperCatalog.variantOf(item.model)}"
+                    stringResource(
+                      R.string.app_stt_settings_english_variant,
+                      WhisperCatalog.variantOf(item.model),
+                    )
                   } else {
                     WhisperCatalog.variantOf(item.model)
                   },
                   style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                  "${item.sizeMb} MB · ${WhisperCatalog.qualityLabel(item.model)}" +
+                  "${item.sizeMb} MB · " +
+                    stringResource(WhisperCatalog.qualityLabelRes(item.model)) +
                     statusText(status, item.installed),
                   style = MaterialTheme.typography.bodySmall,
                   color =
@@ -413,9 +448,10 @@ private fun WhisperModelsSection(
                     modifier = Modifier.fillMaxWidth(),
                   )
                 }
-                if (item.model.info.isNotBlank()) {
+                val descripcion = WhisperCatalog.displayInfo(context, item.model)
+                if (descripcion.isNotBlank()) {
                   Text(
-                    item.model.info,
+                    descripcion,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -426,13 +462,20 @@ private fun WhisperModelsSection(
               if (!item.installed) {
                 val downloading = isDownloading(status)
                 TextButton(onClick = { onDownload(item.model) }, enabled = !downloading) {
-                  Text(if (downloading) "Descargando" else "Descargar")
+                  Text(
+                    stringResource(
+                      if (downloading) R.string.app_stt_settings_downloading
+                      else R.string.app_stt_settings_download
+                    )
+                  )
                 }
               } else if (item.label != activeName) {
-                TextButton(onClick = { onActivate(item.model) }) { Text("Usar") }
+                TextButton(onClick = { onActivate(item.model) }) {
+                  Text(stringResource(R.string.app_stt_settings_use))
+                }
               } else {
                 Text(
-                  "Activo",
+                  stringResource(R.string.app_stt_settings_active),
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.padding(horizontal = 8.dp),
@@ -456,6 +499,7 @@ private fun RecommendedWhisperCard(
   onActivate: () -> Unit,
   onDownload: () -> Unit,
 ) {
+  val context = LocalContext.current
   val downloading = isDownloading(status)
   Card(
     Modifier.fillMaxWidth(),
@@ -463,23 +507,37 @@ private fun RecommendedWhisperCard(
   ) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Text(
-        "Recomendado para tu móvil ($ramGb GB)",
+        stringResource(R.string.app_stt_settings_recommended, ramGb),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
       )
-      Text(item.model.name, style = MaterialTheme.typography.titleSmall)
       Text(
-        "${item.sizeMb} MB · ${WhisperCatalog.qualityLabel(item.model)}",
+        WhisperCatalog.displayName(context, item.model),
+        style = MaterialTheme.typography.titleSmall,
+      )
+      Text(
+        "${item.sizeMb} MB · " +
+          stringResource(WhisperCatalog.qualityLabelRes(item.model)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
-          item.label == activeName -> Text("Activo", style = MaterialTheme.typography.labelMedium)
-          item.installed -> Button(onClick = onActivate) { Text("Usar") }
+          item.label == activeName -> Text(
+            stringResource(R.string.app_stt_settings_active),
+            style = MaterialTheme.typography.labelMedium,
+          )
+          item.installed -> Button(onClick = onActivate) {
+            Text(stringResource(R.string.app_stt_settings_use))
+          }
           else ->
             OutlinedButton(onClick = onDownload, enabled = !downloading) {
-              Text(if (downloading) "Descargando" else "Descargar")
+              Text(
+                stringResource(
+                  if (downloading) R.string.app_stt_settings_downloading
+                  else R.string.app_stt_settings_download
+                )
+              )
             }
         }
         if (status?.status == ModelDownloadStatusType.IN_PROGRESS && status.totalBytes > 0) {
@@ -497,11 +555,12 @@ private fun isDownloading(status: ModelDownloadStatus?): Boolean =
   status?.status == ModelDownloadStatusType.IN_PROGRESS ||
     status?.status == ModelDownloadStatusType.PARTIALLY_DOWNLOADED
 
+@Composable
 private fun statusText(status: ModelDownloadStatus?, installed: Boolean): String =
   when (status?.status) {
-    ModelDownloadStatusType.IN_PROGRESS -> " · descargando…"
-    ModelDownloadStatusType.FAILED -> " · falló la descarga"
-    else -> if (installed) " · instalado" else ""
+    ModelDownloadStatusType.IN_PROGRESS -> stringResource(R.string.app_stt_settings_status_downloading)
+    ModelDownloadStatusType.FAILED -> stringResource(R.string.app_stt_settings_status_failed)
+    else -> if (installed) stringResource(R.string.app_stt_settings_status_installed) else ""
   }
 
 private fun variantRank(model: Model): Int =

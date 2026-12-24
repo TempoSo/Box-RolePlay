@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfFile
 
 /** Un archivo a bajar y el nombre con el que se guarda en la app. */
@@ -9,6 +11,9 @@ data class PocketPick(val file: HfFile, val localName: String)
 data class PocketVariant(val folder: String, val files: List<PocketPick>) {
   val totalBytes: Long get() = files.sumOf { it.file.size }
   val label: String get() = PocketHfSelect.friendly(folder)
+
+  /** Nombre visible de la variante en el idioma de la interfaz. */
+  fun localizedLabel(context: Context): String = PocketHfSelect.friendly(context, folder)
 }
 
 /**
@@ -74,6 +79,12 @@ object PocketHfSelect {
       "italian" to "Italiano", "portuguese" to "Portugués",
     )
 
+  private val LANG_CODES =
+    mapOf(
+      "english" to "en", "spanish" to "es", "french" to "fr", "german" to "de",
+      "italian" to "it", "portuguese" to "pt",
+    )
+
   /** Nombre legible de una carpeta: «spanish_24l» → «Español (24l)». */
   fun friendly(folder: String): String {
     if (folder.isEmpty()) return "Principal (raíz del repositorio)"
@@ -82,5 +93,16 @@ object PocketHfSelect {
     val rest = leaf.substringAfter('_', "").replace('_', ' ')
     val name = LANGS[lang] ?: return leaf
     return if (rest.isEmpty()) name else "$name ($rest)"
+  }
+
+  /** Nombre legible de una carpeta con los nombres de idioma en el idioma de la interfaz. */
+  fun friendly(context: Context, folder: String): String {
+    if (folder.isEmpty()) return context.getString(R.string.ttsx_pocket_variant_root)
+    val leaf = folder.substringAfterLast('/')
+    val lang = leaf.substringBefore('_').lowercase()
+    val rest = leaf.substringAfter('_', "").replace('_', ' ')
+    val code = LANG_CODES[lang] ?: return leaf
+    val name = ttsLanguageName(context, code, LANGS[lang] ?: leaf)
+    return if (rest.isEmpty()) name else context.getString(R.string.ttsx_variant_with_rest, name, rest)
   }
 }

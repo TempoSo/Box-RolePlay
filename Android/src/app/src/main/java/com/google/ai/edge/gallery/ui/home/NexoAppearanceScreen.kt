@@ -43,8 +43,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.proto.Theme
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.NexoPalette
@@ -95,20 +97,20 @@ fun NexoAppearanceScreen(
 
   val themeOptions =
     listOf(
-      Theme.THEME_AUTO to "Automático",
-      Theme.THEME_LIGHT to "Claro",
-      Theme.THEME_DARK to "Oscuro",
+      Theme.THEME_AUTO to stringResource(R.string.home_theme_auto),
+      Theme.THEME_LIGHT to stringResource(R.string.home_theme_light),
+      Theme.THEME_DARK to stringResource(R.string.home_theme_dark),
     )
 
   NexoScaffold(
-    title = "Apariencia",
-    subtitle = "Tema claro/oscuro y paleta de colores",
+    title = stringResource(R.string.home_appearance_title),
+    subtitle = stringResource(R.string.home_appearance_subtitle),
     onBack = onBack,
   ) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
     ) {
-      NexoSectionLabel("Tema")
+      NexoSectionLabel(stringResource(R.string.home_theme_title))
       SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         themeOptions.forEachIndexed { index, (theme, label) ->
           SegmentedButton(
@@ -120,10 +122,9 @@ fun NexoAppearanceScreen(
         }
       }
 
-      NexoSectionLabel("Paleta de colores")
+      NexoSectionLabel(stringResource(R.string.home_appearance_palette_section))
       Text(
-        "Se aplica a toda la app. Con Material You se usan los colores del fondo de pantalla; " +
-          "si el dispositivo no lo admite, elige una paleta Nexo o crea tu propio color.",
+        stringResource(R.string.home_appearance_palette_description),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -133,16 +134,16 @@ fun NexoAppearanceScreen(
       if (materialAvailable) {
         NexoActionCard(
           icon = Icons.Rounded.Palette,
-          title = "Material You (fondo de pantalla)",
-          subtitle = "Colores dinámicos de Android 12 o superior",
+          title = stringResource(R.string.home_appearance_material_you_title),
+          subtitle = stringResource(R.string.home_appearance_material_you_subtitle),
           selected = paletteMode == NexoPaletteMode.MATERIAL_YOU,
           onClick = { ThemeSettings.setPaletteMode(context, NexoPaletteMode.MATERIAL_YOU) },
         )
       } else {
         NexoActionCard(
           icon = Icons.Rounded.Palette,
-          title = "Material You no disponible",
-          subtitle = "Este dispositivo no tiene colores dinámicos (requiere Android 12+ con Material You)",
+          title = stringResource(R.string.home_appearance_material_unavailable_title),
+          subtitle = stringResource(R.string.home_appearance_material_unavailable_subtitle),
           enabled = false,
           onClick = {},
         )
@@ -150,10 +151,10 @@ fun NexoAppearanceScreen(
 
       NexoActionCard(
         icon = Icons.Rounded.AutoAwesome,
-        title = "Automático",
+        title = stringResource(R.string.home_theme_auto),
         subtitle =
-          if (materialAvailable) "Usa Material You si está activo; si no, la paleta Nexo"
-          else "Usa la paleta Nexo (Material You no está disponible aquí)",
+          if (materialAvailable) stringResource(R.string.home_appearance_auto_subtitle_material)
+          else stringResource(R.string.home_appearance_auto_subtitle_no_material),
         selected = paletteMode == NexoPaletteMode.AUTO,
         onClick = { ThemeSettings.setPaletteMode(context, NexoPaletteMode.AUTO) },
       )
@@ -171,8 +172,8 @@ fun NexoAppearanceScreen(
 
       NexoActionCard(
         icon = Icons.Rounded.Colorize,
-        title = "Color personalizado",
-        subtitle = "Desliza el tono y la saturación para crear cualquier paleta",
+        title = stringResource(R.string.home_appearance_custom_color_title),
+        subtitle = stringResource(R.string.home_appearance_custom_color_subtitle),
         selected = paletteMode == NexoPaletteMode.CUSTOM,
         onClick = {
           ThemeSettings.setCustomColor(context, customHue, customSat)
@@ -186,24 +187,24 @@ fun NexoAppearanceScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           listOf(
-            "Primario" to previewScheme.primary,
-            "Contenedor" to previewScheme.primaryContainer,
-            "Secundario" to previewScheme.secondary,
-            "Terciario" to previewScheme.tertiary,
+            stringResource(R.string.home_appearance_color_primary) to previewScheme.primary,
+            stringResource(R.string.home_appearance_color_container) to previewScheme.primaryContainer,
+            stringResource(R.string.home_appearance_color_secondary) to previewScheme.secondary,
+            stringResource(R.string.home_appearance_color_tertiary) to previewScheme.tertiary,
           ).forEach { (_, color) ->
             Box(
               Modifier.size(38.dp).clip(CircleShape).background(color).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
             )
           }
           Text(
-            "Vista previa",
+            stringResource(R.string.home_appearance_preview),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
 
         Text(
-          "Tono: ${customHue.roundToInt()}°",
+          stringResource(R.string.home_appearance_hue, customHue.roundToInt()),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(start = 4.dp),
@@ -233,7 +234,7 @@ fun NexoAppearanceScreen(
         )
 
         Text(
-          "Saturación: ${(customSat * 100).roundToInt()}%",
+          stringResource(R.string.home_appearance_saturation, (customSat * 100).roundToInt()),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(start = 4.dp),
@@ -253,7 +254,7 @@ fun NexoAppearanceScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            "Color actual",
+            stringResource(R.string.home_appearance_current_color),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -265,12 +266,12 @@ fun NexoAppearanceScreen(
               customSat = sat
               ThemeSettings.setCustomColor(context, hue, sat)
             }
-          ) { Text("Color aleatorio", fontWeight = FontWeight.Medium) }
+          ) { Text(stringResource(R.string.home_appearance_random_color), fontWeight = FontWeight.Medium) }
         }
       }
 
       // Muestra rápida de los roles principales de la paleta activa.
-      NexoSectionLabel("Vista previa de la paleta")
+      NexoSectionLabel(stringResource(R.string.home_appearance_palette_preview))
       Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

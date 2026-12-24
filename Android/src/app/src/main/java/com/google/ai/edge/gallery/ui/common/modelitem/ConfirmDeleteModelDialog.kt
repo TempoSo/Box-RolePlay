@@ -69,10 +69,10 @@ fun ConfirmDeleteModelDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Desinstalar modelo") },
+    title = { Text(stringResource(R.string.common_uninstall_model)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Se borrarán los archivos de «$name» del teléfono.")
+        Text(stringResource(R.string.common_delete_model_files, name))
         if (projector != null && projector.canDelete) {
           Row(
             modifier = Modifier.fillMaxWidth().clickable { deleteProjector = !deleteProjector },
@@ -84,12 +84,11 @@ fun ConfirmDeleteModelDialog(
             )
             Column(Modifier.weight(1f)) {
               Text(
-                "Borrar también el proyector de visión ($projectorSize)",
+                stringResource(R.string.common_also_delete_projector, projectorSize),
                 style = MaterialTheme.typography.titleSmall,
               )
               Text(
-                "Sin él, el modelo no podrá leer imágenes si lo vuelves a instalar solo. " +
-                  "Puedes descargarlo otra vez desde el catálogo.",
+                stringResource(R.string.common_projector_delete_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -97,17 +96,16 @@ fun ConfirmDeleteModelDialog(
           }
         } else if (projector != null) {
           Text(
-            "El proyector de visión ($projectorSize) se conserva: ${projectorReason(projector)}",
+            stringResource(R.string.common_projector_kept, projectorSize, projectorReason(projector)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
         if (freed.isNotEmpty()) {
-          Text("Se liberarán aproximadamente $freed.", style = MaterialTheme.typography.titleSmall)
+          Text(stringResource(R.string.common_space_freed_approx, freed), style = MaterialTheme.typography.titleSmall)
         }
         Text(
-          "Tus chats, personajes y ajustes se conservan. Puedes volver a descargarlo desde el " +
-            "catálogo cuando quieras.",
+          stringResource(R.string.common_model_delete_keeps_data),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -118,7 +116,7 @@ fun ConfirmDeleteModelDialog(
         onClick = { onConfirm(deleteProjector && projector?.canDelete == true) },
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
       ) {
-        Text(if (freed.isEmpty()) "Desinstalar" else "Desinstalar ($freed)")
+        Text(if (freed.isEmpty()) stringResource(R.string.common_uninstall) else stringResource(R.string.common_uninstall_with_size, freed))
       }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -126,13 +124,17 @@ fun ConfirmDeleteModelDialog(
 }
 
 /** Motivo por el que el proyector no se puede borrar con su modelo. */
+@Composable
 private fun projectorReason(projector: ProjectorInfo): String {
+  val sharedReason = stringResource(R.string.common_projector_reason_shared)
+  val activeReason = stringResource(R.string.common_projector_reason_active)
+  val presetReason = stringResource(R.string.common_projector_reason_preset)
   val reasons = buildList {
     if (projector.sharedWith > 0) {
-      add("lo usan otros modelos instalados de la misma familia")
+      add(sharedReason)
     }
-    if (projector.activeForEngine) add("es el que usa el motor ahora mismo")
-    if (projector.usedByPreset) add("lo usa un motor guardado")
+    if (projector.activeForEngine) add(activeReason)
+    if (projector.usedByPreset) add(presetReason)
   }
-  return if (reasons.isEmpty()) "sigue en uso." else reasons.joinToString(", ") + "."
+  return if (reasons.isEmpty()) stringResource(R.string.common_projector_reason_in_use) else reasons.joinToString(", ") + "."
 }

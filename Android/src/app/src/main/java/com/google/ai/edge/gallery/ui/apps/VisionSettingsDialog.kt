@@ -21,8 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.VisionSettings
 import com.google.ai.edge.gallery.data.characters.VisionStore
 
@@ -45,21 +47,21 @@ fun VisionSettingsDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Ajustes de visión") },
+    title = { Text(stringResource(R.string.app_vision_dialog_title)) },
     text = {
       Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
-          "Solo se aplican a la aplicación Visión. El chat y el juego de rol no cambian.",
+          stringResource(R.string.app_vision_dialog_scope_note),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
           value = tokens,
           onValueChange = { tokens = it.filter { c -> c.isDigit() || c == '-' }.take(5) },
-          label = { Text("Tokens máximos por descripción (-1 = sin límite)") },
+          label = { Text(stringResource(R.string.app_vision_dialog_max_tokens_label)) },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           modifier = Modifier.fillMaxWidth(),
@@ -74,14 +76,14 @@ fun VisionSettingsDialog(
           }
         }
         Text(
-          "Por defecto 256. Bajarlo acelera la respuesta; subirlo permite descripciones más largas.",
+          stringResource(R.string.app_vision_dialog_tokens_note),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
           value = systemPrompt,
           onValueChange = { systemPrompt = it },
-          label = { Text("Indicación del sistema") },
+          label = { Text(stringResource(R.string.app_vision_dialog_system_prompt_label)) },
           minLines = 3,
           maxLines = 6,
           modifier = Modifier.fillMaxWidth(),
@@ -89,7 +91,7 @@ fun VisionSettingsDialog(
         OutlinedTextField(
           value = instruction,
           onValueChange = { instruction = it },
-          label = { Text("Instrucción al enviar solo una imagen") },
+          label = { Text(stringResource(R.string.app_vision_dialog_image_instruction_label)) },
           minLines = 2,
           maxLines = 4,
           modifier = Modifier.fillMaxWidth(),
@@ -104,7 +106,7 @@ fun VisionSettingsDialog(
           onSaved(reset)
         }
       ) {
-        Text("Restablecer")
+        Text(stringResource(R.string.app_vision_dialog_reset))
       }
     },
     confirmButton = {
@@ -121,7 +123,7 @@ fun VisionSettingsDialog(
           onSaved(saved)
         }
       ) {
-        Text("Guardar")
+        Text(stringResource(R.string.app_vision_dialog_save))
       }
     },
   )

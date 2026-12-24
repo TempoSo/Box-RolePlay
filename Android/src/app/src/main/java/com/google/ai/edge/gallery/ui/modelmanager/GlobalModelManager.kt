@@ -254,17 +254,16 @@ fun GlobalModelManager(
           importingMmproj = false
           if (name == null) {
             snackbarHostState.showSnackbar(
-              "No se pudo importar: debe ser un archivo .gguf (mmproj)"
+              context.getString(R.string.misc1_mmproj_import_failed)
             )
           } else {
             perfStore.setMmproj(name)
             mmprojRefresh++
             val message =
               if (!name.contains("mmproj", ignoreCase = true)) {
-                "Aviso: «$name» no lleva «mmproj» en el nombre; comprueba que es un proyector. " +
-                  "Elegido para GGUF."
+                context.getString(R.string.misc1_mmproj_import_warning, name)
               } else {
-                "Proyector «$name» importado y elegido."
+                context.getString(R.string.misc1_mmproj_imported, name)
               }
             snackbarHostState.showSnackbar(message)
           }
@@ -329,7 +328,7 @@ fun GlobalModelManager(
                 tint = MaterialTheme.colorScheme.onSurface,
               )
               Text(
-                text = "Modelos",
+                text = stringResource(R.string.misc1_models_title),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
               )
@@ -353,7 +352,10 @@ fun GlobalModelManager(
             onClick = { selectedTab = TAB_INSTALLED },
             text = {
               Text(
-                "Mis modelos (${builtInModels.size + importedModels.size})",
+                stringResource(
+                  R.string.misc1_tab_my_models,
+                  builtInModels.size + importedModels.size,
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -362,7 +364,7 @@ fun GlobalModelManager(
           Tab(
             selected = selectedTab == TAB_CATALOG,
             onClick = { selectedTab = TAB_CATALOG },
-            text = { Text("Catálogo", maxLines = 1) },
+            text = { Text(stringResource(R.string.misc1_tab_catalog), maxLines = 1) },
           )
         }
       }
@@ -467,12 +469,12 @@ fun GlobalModelManager(
         }
 
         item(key = "mmproj_manager") {
-          NexoSectionLabel("Proyectores de visión (mmproj)")
+          NexoSectionLabel(stringResource(R.string.misc1_mmproj_section))
         }
         if (mmprojFiles.isEmpty()) {
           item(key = "mmproj_empty") {
             Text(
-              "Aún no hay proyectores. Pulsa + e importa un archivo .gguf (mmproj).",
+              stringResource(R.string.misc1_mmproj_empty),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -492,7 +494,11 @@ fun GlobalModelManager(
               onDelete = {
                 viewModel.deleteMmproj(fileName)
                 mmprojRefresh++
-                scope.launch { snackbarHostState.showSnackbar("Proyector «$fileName» borrado") }
+                scope.launch {
+                  snackbarHostState.showSnackbar(
+                    context.getString(R.string.misc1_mmproj_deleted, fileName)
+                  )
+                }
               },
             )
           }
@@ -571,14 +577,14 @@ fun GlobalModelManager(
   if (showImportModelSheet) {
     ModalBottomSheet(onDismissRequest = { showImportModelSheet = false }, sheetState = sheetState) {
       Text(
-        "Importar",
+        stringResource(R.string.misc1_import),
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 16.dp),
       )
       ImportOptionRow(
         icon = Icons.AutoMirrored.Outlined.NoteAdd,
-        title = "Importar modelo",
-        subtitle = "Archivo .gguf, .litertlm o .task de tu teléfono",
+        title = stringResource(R.string.misc1_import_model),
+        subtitle = stringResource(R.string.misc1_import_model_subtitle),
       ) {
         scope.launch {
           // Give it sometime to show the click effect.
@@ -598,8 +604,10 @@ fun GlobalModelManager(
       }
       ImportOptionRow(
         icon = Icons.Rounded.RemoveRedEye,
-        title = if (importingMmproj) "Importando proyector…" else "Importar proyector (mmproj)",
-        subtitle = "Archivo .gguf que da visión a los modelos GGUF",
+        title =
+          if (importingMmproj) stringResource(R.string.misc1_import_mmproj_in_progress)
+          else stringResource(R.string.misc1_import_mmproj),
+        subtitle = stringResource(R.string.misc1_import_mmproj_subtitle),
         enabled = !importingMmproj,
       ) {
         scope.launch {
@@ -640,7 +648,9 @@ fun GlobalModelManager(
             showImportingDialog = false
 
             // Show a snack bar for successful import.
-            scope.launch { snackbarHostState.showSnackbar("Modelo importado correctamente") }
+            scope.launch {
+              snackbarHostState.showSnackbar(context.getString(R.string.misc1_model_imported_ok))
+            }
           },
         )
       }
@@ -656,7 +666,9 @@ fun GlobalModelManager(
       onSave = { overrides ->
         viewModel.saveModelOverrides(model, overrides)
         modelToEdit = null
-        scope.launch { snackbarHostState.showSnackbar("Cambios guardados") }
+        scope.launch {
+          snackbarHostState.showSnackbar(context.getString(R.string.misc1_changes_saved))
+        }
       },
     )
   }
@@ -674,7 +686,9 @@ fun GlobalModelManager(
           // que el aviso desaparece, y antes la tarjeta seguía ahí varios segundos hasta cambiar de
           // pestaña y volver.
           residues = withContext(Dispatchers.IO) { viewModel.scanResidues() }
-          snackbarHostState.showSnackbar("Se liberaron ${DownloadLinkFormat.size(freed)}")
+          snackbarHostState.showSnackbar(
+            context.getString(R.string.misc1_residues_freed, DownloadLinkFormat.size(freed))
+          )
         }
       },
     )
@@ -691,8 +705,8 @@ fun GlobalModelManager(
         )
       },
       onDismissRequest = { showUnsupportedFileTypeDialog = false },
-      title = { Text("Tipo de archivo no compatible") },
-      text = { Text("Solo se admiten archivos .task, .litertlm o .gguf.") },
+      title = { Text(stringResource(R.string.misc1_unsupported_file_title)) },
+      text = { Text(stringResource(R.string.misc1_unsupported_file_body)) },
       confirmButton = {
         Button(onClick = { showUnsupportedFileTypeDialog = false }) {
           Text(stringResource(R.string.ok))
@@ -712,8 +726,8 @@ fun GlobalModelManager(
         )
       },
       onDismissRequest = { showUnsupportedWebModelDialog = false },
-      title = { Text("Tipo de modelo no compatible") },
-      text = { Text("Parece que el modelo es solo para web y la app no lo admite.") },
+      title = { Text(stringResource(R.string.misc1_unsupported_web_title)) },
+      text = { Text(stringResource(R.string.misc1_unsupported_web_body)) },
       confirmButton = {
         Button(onClick = { showUnsupportedWebModelDialog = false }) {
           Text(stringResource(R.string.ok))
@@ -817,7 +831,11 @@ private fun MmprojCard(
               modifier = Modifier.size(18.dp),
             )
             Text(
-              DownloadLinkFormat.size(sizeBytes) + if (isActive) " · en uso" else "",
+              if (isActive) {
+                stringResource(R.string.misc1_mmproj_in_use_size, DownloadLinkFormat.size(sizeBytes))
+              } else {
+                DownloadLinkFormat.size(sizeBytes)
+              },
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,
               style = MaterialTheme.typography.bodyMedium,
@@ -831,7 +849,7 @@ private fun MmprojCard(
           ) {
             Icon(
               Icons.Outlined.Delete,
-              contentDescription = "Borrar proyector",
+              contentDescription = stringResource(R.string.misc1_delete_projector),
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.alpha(0.6f),
             )
@@ -845,7 +863,7 @@ private fun MmprojCard(
       ) {
         Icon(Icons.Rounded.PlayArrow, contentDescription = null)
         Text(
-          "Probar",
+          stringResource(R.string.misc1_try),
           style = MaterialTheme.typography.titleMedium,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -858,13 +876,8 @@ private fun MmprojCard(
   if (showConfirmDelete) {
     AlertDialog(
       onDismissRequest = { showConfirmDelete = false },
-      title = { Text("Borrar proyector") },
-      text = {
-        Text(
-          "¿Borrar «$fileName»? Se libera su espacio y, si era el activo, el motor se queda sin " +
-            "visión hasta elegir o importar otro."
-        )
-      },
+      title = { Text(stringResource(R.string.misc1_delete_projector)) },
+      text = { Text(stringResource(R.string.misc1_delete_projector_confirm, fileName)) },
       confirmButton = {
         Button(
           onClick = {
@@ -873,11 +886,11 @@ private fun MmprojCard(
           },
           colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
         ) {
-          Text("Borrar")
+          Text(stringResource(R.string.misc1_delete))
         }
       },
       dismissButton = {
-        TextButton(onClick = { showConfirmDelete = false }) { Text("Cancelar") }
+        TextButton(onClick = { showConfirmDelete = false }) { Text(stringResource(R.string.misc1_cancel)) }
       },
     )
   }
@@ -909,19 +922,25 @@ private fun ResiduesCard(report: ResidueReport, onClean: () -> Unit) {
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Text(
-        "Archivos sin usar",
+        stringResource(R.string.misc1_residues_title),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
       )
       Text(
-        "Quedan ${DownloadLinkFormat.size(report.totalBytes)} en descargas a medias, modelos que " +
-          "ya no están en la lista o proyectores de visión sin modelo. Limpiarlos no borra ningún " +
-          "modelo instalado, chat ni personaje.",
+        stringResource(
+          R.string.misc1_residues_card_body,
+          DownloadLinkFormat.size(report.totalBytes),
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       TextButton(onClick = onClean) {
-        Text("Limpiar residuos (${DownloadLinkFormat.size(report.totalBytes)})")
+        Text(
+          stringResource(
+            R.string.misc1_clean_residues_button,
+            DownloadLinkFormat.size(report.totalBytes),
+          )
+        )
       }
     }
   }
@@ -931,23 +950,27 @@ private fun ResiduesCard(report: ResidueReport, onClean: () -> Unit) {
 private fun ResiduesDialog(report: ResidueReport, onDismiss: () -> Unit, onConfirm: () -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Limpiar residuos") },
+    title = { Text(stringResource(R.string.misc1_clean_residues_title)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Se borrarán solo estos archivos, que ningún modelo usa:")
-        ResidueLine(kind = ResidueKind.PARTIAL, report = report, label = "Descargas a medias")
+        Text(stringResource(R.string.misc1_residues_dialog_intro))
+        ResidueLine(
+          kind = ResidueKind.PARTIAL,
+          report = report,
+          label = stringResource(R.string.misc1_residue_partial),
+        )
         ResidueLine(
           kind = ResidueKind.ORPHAN_MODEL,
           report = report,
-          label = "Modelos que ya no están en la lista",
+          label = stringResource(R.string.misc1_residue_orphan_model),
         )
         ResidueLine(
           kind = ResidueKind.ORPHAN_MMPROJ,
           report = report,
-          label = "Proyectores de visión sin modelo",
+          label = stringResource(R.string.misc1_residue_orphan_mmproj),
         )
         Text(
-          "Tus modelos instalados, chats, personajes y ajustes no se tocan.",
+          stringResource(R.string.misc1_residues_kept),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -955,10 +978,15 @@ private fun ResiduesDialog(report: ResidueReport, onDismiss: () -> Unit, onConfi
     },
     confirmButton = {
       Button(onClick = onConfirm) {
-        Text("Limpiar (${DownloadLinkFormat.size(report.totalBytes)})")
+        Text(
+          stringResource(
+            R.string.misc1_residues_clean_button,
+            DownloadLinkFormat.size(report.totalBytes),
+          )
+        )
       }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.misc1_cancel)) } },
   )
 }
 
@@ -967,7 +995,7 @@ private fun ResidueLine(kind: ResidueKind, report: ResidueReport, label: String)
   val bytes = report.bytesOf(kind)
   if (bytes <= 0L) return
   Text(
-    "• $label: ${report.countOf(kind)} archivo(s), ${DownloadLinkFormat.size(bytes)}",
+    stringResource(R.string.misc1_residue_line, label, report.countOf(kind), DownloadLinkFormat.size(bytes)),
     style = MaterialTheme.typography.bodyMedium,
   )
 }

@@ -156,8 +156,8 @@ fun LlmAskImageScreen(
         TextButton(onClick = { showVisionSettings = true }) {
           val tope =
             if (visionSettings.maxResponseTokens > 0) "${visionSettings.maxResponseTokens} tok"
-            else "sin tope"
-          Text("Ajustes de visión · $tope")
+            else stringResource(R.string.common_no_limit)
+          Text(stringResource(R.string.common_vision_settings_with_limit, tope))
         }
       }
     },
@@ -547,7 +547,7 @@ fun ChatViewWrapper(
         if (ooc) null
         else
           when {
-            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> "Narrador: "
+            sceneSpeaker == com.google.ai.edge.gallery.data.characters.ScenePromptBuilder.NARRATOR -> context.getString(R.string.common_narrator_prefix)
             sceneSpeaker != null -> "$sceneSpeaker: "
             sceneUsesPersona && !scenePersonaName.isNullOrBlank() -> "$scenePersonaName: "
             else -> null
@@ -570,7 +570,7 @@ fun ChatViewWrapper(
       if (droppedImages) {
         android.widget.Toast.makeText(
           context,
-          "Este modelo no tiene visión activada: la imagen no se envía.",
+          context.getString(R.string.common_vision_disabled_image_not_sent),
           android.widget.Toast.LENGTH_LONG,
         ).show()
       }
@@ -596,7 +596,7 @@ fun ChatViewWrapper(
         if (noResponder) {
           android.widget.Toast.makeText(
             context,
-            "Nadie puede responder: silenciados o con charlatanería 0. Elige un personaje y envía vacío.",
+            context.getString(R.string.common_no_one_can_reply_scene),
             android.widget.Toast.LENGTH_LONG,
           ).show()
         }
@@ -802,7 +802,7 @@ fun ChatViewWrapper(
             } else {
               android.widget.Toast.makeText(
                 context,
-                "Nadie puede hablar al azar: silenciados o con charlatanería 0. Elige un personaje y envía vacío.",
+                context.getString(R.string.common_no_one_can_talk_random_scene),
                 android.widget.Toast.LENGTH_LONG,
               ).show()
             }
@@ -846,31 +846,31 @@ private fun ContextWindowIndicator(model: Model, viewModel: LlmChatViewModelBase
     val summary = viewModel.lastMemorySummary
     AlertDialog(
       onDismissRequest = { showInfo = false },
-      confirmButton = { TextButton(onClick = { showInfo = false }) { Text("Cerrar") } },
-      title = { Text("Información del chat") },
+      confirmButton = { TextButton(onClick = { showInfo = false }) { Text(stringResource(R.string.close)) } },
+      title = { Text(stringResource(R.string.common_chat_info_title)) },
       text = {
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-          Text("Contexto: ~${usage.usedTokens} / ${usage.maxTokens} tokens (${usage.percent}%)")
+          Text(stringResource(R.string.common_context_usage, usage.usedTokens, usage.maxTokens, usage.percent))
           Text(
-            if (usage.windowActive) "Ventana deslizante: activa. Los mensajes viejos se resumen."
-            else "Ventana deslizante: aún no hace falta.",
+            if (usage.windowActive) stringResource(R.string.common_sliding_window_active)
+            else stringResource(R.string.common_sliding_window_inactive),
             style = MaterialTheme.typography.bodySmall,
             color = muted,
           )
-          Text("\nMemoria (resumen de lo ya olvidado):", style = MaterialTheme.typography.titleSmall)
+          Text(stringResource(R.string.common_chat_memory_summary_header), style = MaterialTheme.typography.titleSmall)
           Text(
-            if (summary.isBlank()) "Todavía no hay nada que resumir." else summary,
+            if (summary.isBlank()) stringResource(R.string.common_nothing_to_summarize) else summary,
             style = MaterialTheme.typography.bodySmall,
           )
-          Text("\nRecuperación de memoria (este turno):", style = MaterialTheme.typography.titleSmall)
+          Text(stringResource(R.string.common_memory_retrieval_header), style = MaterialTheme.typography.titleSmall)
           Text(
-            viewModel.lastMemoryTrace.ifBlank { "Sin recuperación de memoria en este chat." },
+            viewModel.lastMemoryTrace.ifBlank { stringResource(R.string.common_no_memory_retrieval) },
             style = MaterialTheme.typography.bodySmall,
             color = muted,
           )
-          Text("\nIndicación del personaje:", style = MaterialTheme.typography.titleSmall)
+          Text(stringResource(R.string.common_character_instruction_header), style = MaterialTheme.typography.titleSmall)
           Text(
-            viewModel.currentSystemPrompt.value.ifBlank { "(vacío)" },
+            viewModel.currentSystemPrompt.value.ifBlank { stringResource(R.string.common_empty_parentheses) },
             style = MaterialTheme.typography.bodySmall,
           )
         }
@@ -894,8 +894,8 @@ private fun ContextWindowIndicator(model: Model, viewModel: LlmChatViewModelBase
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        if (usage.windowActive) "Contexto: ${usage.maxTokens} tokens · memoria deslizante activa"
-        else "Contexto: ${usage.maxTokens} tokens (${usage.percent}%)",
+        if (usage.windowActive) stringResource(R.string.common_context_window_active, usage.maxTokens)
+        else stringResource(R.string.common_context_window_usage, usage.maxTokens, usage.percent),
         style = MaterialTheme.typography.labelSmall,
         color = muted,
       )

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,7 +161,7 @@ fun NexoScaffold(
         },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.home_action_back))
           }
         },
       )
@@ -221,18 +222,18 @@ fun NexoHomeScreen(
     )
     Spacer(Modifier.height(6.dp))
     Text(
-      "Toca para chatear",
+      stringResource(R.string.home_tap_to_chat),
       style = MaterialTheme.typography.headlineMedium,
       fontWeight = FontWeight.Bold,
       modifier = Modifier.clickable(onClick = onChat).padding(8.dp),
     )
     Image(
       painter = painterResource(R.drawable.ic_nexo_mascot),
-      contentDescription = "Toca para chatear",
+      contentDescription = stringResource(R.string.home_tap_to_chat),
       modifier = Modifier.size(190.dp).clickable(onClick = onChat),
     )
     Text(
-      if (modelLabel != null) "Modelo: $modelLabel" else "Aún no hay modelo: elígelo en Configuración",
+      if (modelLabel != null) stringResource(R.string.home_model_label, modelLabel) else stringResource(R.string.home_no_model),
       style = MaterialTheme.typography.bodyMedium,
       color =
         if (modelLabel != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -240,7 +241,7 @@ fun NexoHomeScreen(
       modifier = Modifier.padding(top = 4.dp, bottom = 18.dp),
     )
     Text(
-      "APPS FIJADAS",
+      stringResource(R.string.home_pinned_apps),
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp),
@@ -255,26 +256,26 @@ fun NexoHomeScreen(
     Spacer(Modifier.height(8.dp))
     NexoActionCard(
       icon = Icons.Rounded.People,
-      title = "Hablar con personajes",
-      subtitle = "Chat 1 a 1 con voz, visión y memoria",
+      title = stringResource(R.string.home_card_characters_title),
+      subtitle = stringResource(R.string.home_card_characters_subtitle),
       onClick = onCharacters,
     )
     NexoActionCard(
       icon = Icons.Rounded.Apps,
-      title = "Tus aplicaciones",
-      subtitle = "Voz, visión, imágenes, pruebas de rendimiento… cada una por separado",
+      title = stringResource(R.string.home_card_apps_title),
+      subtitle = stringResource(R.string.home_card_apps_subtitle),
       onClick = onApps,
     )
     NexoActionCard(
       icon = Icons.Rounded.History,
-      title = "Historial",
-      subtitle = "Tus conversaciones anteriores",
+      title = stringResource(R.string.home_history_title),
+      subtitle = stringResource(R.string.home_card_history_subtitle),
       onClick = onHistory,
     )
     NexoActionCard(
       icon = Icons.Rounded.Settings,
-      title = "Configuración",
-      subtitle = "Modelo, visión, voz, rendimiento y copias de seguridad",
+      title = stringResource(R.string.home_settings_title),
+      subtitle = stringResource(R.string.home_card_settings_subtitle),
       onClick = onSettings,
     )
     Spacer(Modifier.height(24.dp))
@@ -284,7 +285,7 @@ fun NexoHomeScreen(
   androidx.compose.material3.IconButton(
     onClick = { drawerScope.launch { drawerState.open() } },
     modifier = Modifier.systemBarsPadding().padding(start = 8.dp, top = 8.dp).align(Alignment.TopStart),
-  ) { Icon(Icons.Rounded.Menu, "Menú") }
+  ) { Icon(Icons.Rounded.Menu, stringResource(R.string.home_menu)) }
   }
   }
 }

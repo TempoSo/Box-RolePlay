@@ -73,6 +73,74 @@ object TtsModels {
       else -> TtsModelType.POCKET
     }
 
+  /** Normaliza un idioma de voz/modelo (`es-ES` → `es`). */
+  fun normalizeLanguage(code: String?): String {
+    val c = code?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_').orEmpty()
+    return if (c.length in 2..3 && c.all { it in 'a'..'z' }) c else ""
+  }
+
+  private val LANGUAGE_WORDS: Map<String, String> =
+    mapOf(
+      "spanish" to "es", "espanol" to "es", "español" to "es", "es" to "es",
+      "english" to "en", "ingles" to "en", "inglés" to "en", "en" to "en",
+      "french" to "fr", "frances" to "fr", "francés" to "fr", "français" to "fr", "fr" to "fr",
+      "german" to "de", "aleman" to "de", "alemán" to "de", "deutsch" to "de", "de" to "de",
+      "italian" to "it", "italiano" to "it", "it" to "it",
+      "portuguese" to "pt", "portugues" to "pt", "portugués" to "pt", "português" to "pt", "pt" to "pt",
+      "dutch" to "nl", "neerlandes" to "nl", "neerlandés" to "nl", "nl" to "nl",
+      "japanese" to "ja", "japones" to "ja", "japonés" to "ja", "ja" to "ja",
+      "chinese" to "zh", "chino" to "zh", "zh" to "zh",
+      "korean" to "ko", "coreano" to "ko", "ko" to "ko",
+      "hindi" to "hi", "hi" to "hi",
+      "russian" to "ru", "ruso" to "ru", "ru" to "ru",
+    )
+
+  /**
+   * Deduce el idioma de un texto de etiqueta/carpeta (p. ej. «Español (24l)» → es).
+   * Primero busca nombres completos de idioma; los códigos de dos letras solo se aceptan si
+   * [allowCodeTokens] es true (para ids de carpeta como `pocket_es`, no para frases en español
+   * donde «de» o «en» son preposiciones).
+   */
+  fun languageFromText(text: String, allowCodeTokens: Boolean = true): String? {
+    val tokens =
+      text.lowercase()
+        .replace(Regex("[^\\p{L}]+"), " ")
+        .trim()
+        .split(' ')
+        .filter { it.isNotBlank() }
+    tokens.forEach { token ->
+      if (token.length > 2) LANGUAGE_WORDS[token]?.let { return it }
+    }
+    if (!allowCodeTokens) return null
+    tokens.forEach { token ->
+      if (token.length == 2) LANGUAGE_WORDS[token]?.let { return it }
+    }
+    return null
+  }
+
+  /**
+   * Idiomas que puede hablar un modelo instalado (`es`, `en`…). Vacío = no se puede saber
+   * (p. ej. un modelo Pocket importado a mano sin idioma en la etiqueta): se muestra siempre.
+   */
+  fun languagesOf(model: TtsModelInfo): Set<String> =
+    when (model.type) {
+      TtsModelType.KOKORO ->
+        KokoroVoices.available(KokoroModelFiles.estimatedVoices(model.dir))
+          .map { normalizeLanguage(it.langCode) }
+          .filter { it.isNotEmpty() }
+          .toSet()
+      TtsModelType.SUPERTONIC -> SupertonicVoices.languages.map { it.first }.toSet()
+      TtsModelType.MEDIAPIPE ->
+        MediaPipePocketModelFiles.voices(model.dir)
+          .map { normalizeLanguage(it.locale) }
+          .filter { it.isNotEmpty() }
+          .toSet()
+      TtsModelType.POCKET ->
+        (languageFromText(model.label, allowCodeTokens = false)
+            ?: languageFromText(model.id, allowCodeTokens = true))
+          ?.let { setOf(it) } ?: emptySet()
+    }
+
   /** El modelo activo (el elegido, o el primero completo), o null si no hay ninguno. */
   fun active(context: Context): TtsModelInfo? {
     val id = activeId(context)

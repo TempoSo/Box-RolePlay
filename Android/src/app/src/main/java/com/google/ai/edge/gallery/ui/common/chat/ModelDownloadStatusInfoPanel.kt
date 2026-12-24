@@ -33,8 +33,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.Task
@@ -101,9 +103,7 @@ fun ModelDownloadStatusInfoPanel(
         exit = scaleOut(targetScale = 0.9f) + fadeOut(),
       ) {
         Text(
-          "Puedes cambiar de aplicación o bloquear el dispositivo.\n" +
-            "La descarga continuará en segundo plano.\n" +
-            "Te avisaremos cuando termine.",
+          stringResource(R.string.common_download_background_info),
           style = MaterialTheme.typography.bodyLarge,
           textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth(),

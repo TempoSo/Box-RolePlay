@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import kotlin.math.max
 
 /**
@@ -50,5 +52,13 @@ object VoiceScript {
       Fit.CORTO -> "≈ %.1f s · demasiado corto (mínimo 5 s)".format(seconds)
       Fit.IDEAL -> "≈ %.1f s · rango ideal (5-12 s)".format(seconds)
       Fit.LARGO -> "≈ %.1f s · demasiado largo (el motor usa 12 s)".format(seconds)
+    }
+
+  /** Texto localizado para mostrar en la interfaz. */
+  fun describe(context: Context, seconds: Float): String =
+    when (fit(seconds)) {
+      Fit.CORTO -> context.getString(R.string.ttsx_script_describe_short, seconds)
+      Fit.IDEAL -> context.getString(R.string.ttsx_script_describe_ideal, seconds)
+      Fit.LARGO -> context.getString(R.string.ttsx_script_describe_long, seconds)
     }
 }
