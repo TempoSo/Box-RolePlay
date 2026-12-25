@@ -103,7 +103,7 @@ fun ModelList(
       derivedStateOf {
         val trigger = task.updateTrigger.value
         if (trigger >= 0) {
-          task.models.toList().filter { !it.imported }
+          task.models.toList().filter { !it.imported }.distinctBy { it.name }
         } else {
           listOf()
         }
@@ -114,7 +114,7 @@ fun ModelList(
       derivedStateOf {
         val trigger = task.updateTrigger.value
         if (trigger >= 0) {
-          task.models.toList().filter { it.imported }
+          task.models.toList().filter { it.imported }.distinctBy { it.name }
         } else {
           listOf()
         }
@@ -304,7 +304,7 @@ fun ModelList(
         }
 
       // List of models within a task.
-      items(items = models, key = { it.name }) { model ->
+      items(items = models, key = { "model_${it.name}" }) { model ->
         val expanded = modelItemExpandedStates.getOrDefault(model.name, null)
         ModelItem(
           model = model,
@@ -340,7 +340,7 @@ fun ModelList(
       }
 
       // List of imported models within a task.
-      items(items = importedModels, key = { it.name }) { model ->
+      items(items = importedModels, key = { "imported_${it.name}" }) { model ->
         Box {
           ModelItem(
             model = model,

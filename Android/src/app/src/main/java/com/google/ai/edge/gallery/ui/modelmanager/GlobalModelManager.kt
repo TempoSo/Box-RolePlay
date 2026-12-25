@@ -273,10 +273,12 @@ fun GlobalModelManager(
     }
 
   LaunchedEffect(uiState.modelImportingUpdateTrigger, uiState.modelDownloadStatus) {
-    val allModelsSet = mutableSetOf<Model>()
+    // Por nombre: Model tiene campos mutables y su equals/hashCode cambia; un Set<Model> podía
+    // dejar pasar dos instancias con el mismo nombre y romper las claves de la LazyColumn.
+    val allModelsByName = linkedMapOf<String, Model>()
     for (task in uiState.tasks) {
       for (model in task.models) {
-        allModelsSet.add(model)
+        allModelsByName[model.name] = model
       }
     }
     // «Mis modelos» solo lista lo que ya está instalado (descargado o importado); lo que falta por
@@ -285,7 +287,7 @@ fun GlobalModelManager(
       uiState.modelDownloadStatus[model.name]?.status == ModelDownloadStatusType.SUCCEEDED
 
     val sortedModels =
-      allModelsSet.toList().sortedBy { it.displayName.ifEmpty { it.name } }
+      allModelsByName.values.sortedBy { it.displayName.ifEmpty { it.name } }
     builtInModels.clear()
     builtInModels.addAll(sortedModels.filter { !it.imported && isInstalled(it) })
     importedModels.clear()
@@ -432,7 +434,7 @@ fun GlobalModelManager(
           }
         }
 
-        items(builtInModels, key = { it.name }) { model ->
+        items(builtInModels, key = { "model_${it.name}" }) { model ->
           val expanded = modelItemExpandedStates.getOrDefault(model.name, true)
           ModelItem(
             model = model,
@@ -457,7 +459,7 @@ fun GlobalModelManager(
             )
           }
         }
-        items(importedModels, key = { it.name }) { model ->
+        items(importedModels, key = { "imported_${it.name}" }) { model ->
           ModelItem(
             model = model,
             task = null,

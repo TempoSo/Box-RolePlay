@@ -42,6 +42,25 @@
 
 ## 📝 Registro
 
+### 2026-12-25 — Corregido crash por modelo importado duplicado tras recrear la actividad
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Causa**: al recrear la actividad (cambio de idioma, rotación…), `MainActivity.onCreate` vuelve a llamar a `ModelManagerViewModel.loadModelAllowlist()` sobre el mismo ViewModel y las mismas tareas. `createUiState()` añadía los modelos importados a `task.models` sin quitar los ya existentes, así que se duplicaban (p. ej. `gemma-4-E4B-it-abliterix.i1-Q4_K_M.gguf`) y Compose lanzaba `IllegalArgumentException: Key ... was already used` en la LazyColumn.
+  - `ModelManagerViewModel.kt`: `createUiState()` reemplaza ahora el importado previo por nombre en cada tarea (LLM y SD) en lugar de acumular; `getAllModels()` deduplica por nombre con `LinkedHashMap` (no `Set<Model>`, cuyo `equals/hashCode` cambia por campos mutables).
+  - `GlobalModelManager.kt` y `ModelList.kt`: deduplicación defensiva por nombre y claves de sección con prefijo (`model_…` / `imported_…`) en las LazyColumn para que una entrada repetida nunca tumbe la pantalla.
+  - Sin cambios en catálogos de idioma (siguen 2483 `string` y 13 `plurals` es/en).
+- **Archivos**:
+```
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelList.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManagerViewModel.kt
+analisis/CAMBIOS.md
+analisis/TRASPASO_LINUX.md
+```
+- **Verificación**: `compileDebugKotlin` y `testDebugUnitTest` en verde (**84 suites, 576 pruebas, 0 fallos**). APK release arm64 (577.787.097 B, MD5 `47dec7a84d8dba7df7fd4f37274af86f`, `com.temposo.nexo`, `localeConfig`, sin `testOnly`, en https://gofile.io/d/tvH1mGmm, HTTP 200), instalado y arrancado en Motorola `ZE2228SRLN` sin crashes en logcat.
+- **Motivo**: reporte de cierre inesperado real en Xiaomi (Android 16) al desplazar una lista con un modelo GGUF importado; el registro apuntaba a clave Compose duplicada.
+
 ### 2026-12-25 — Idioma en vivo sin salir de Configuración de Nexo, AICore y fallbacks GGUF
 
 - **Rama**: `desarrollo`.

@@ -271,13 +271,15 @@ constructor(
   }
 
   fun getAllModels(): List<Model> {
-    val allModels = mutableSetOf<Model>()
+    // Por nombre: Model es data class con campos mutables (configValues, instance...) y su
+    // equals/hashCode cambia, así que un Set<Model> no garantiza deduplicar bien.
+    val allModels = linkedMapOf<String, Model>()
     for (task in uiState.value.tasks) {
       for (model in task.models) {
-        allModels.add(model)
+        allModels[model.name] = model
       }
     }
-    return allModels.toList().sortedBy { it.displayName.ifEmpty { it.name } }
+    return allModels.values.sortedBy { it.displayName.ifEmpty { it.name } }
   }
 
   fun getAllDownloadedModels(): List<Model> {
@@ -1622,19 +1624,21 @@ constructor(
       // usuario activó imagen/audio/Mobile Actions, el modelo aparece en esas apps desde el arranque.
       applyModelOverrides(model)
 
-      // Add to task.
-      tasks.get(key = BuiltInTaskId.LLM_CHAT)?.models?.add(model)
-      tasks.get(key = BuiltInTaskId.LLM_PROMPT_LAB)?.models?.add(model)
-      tasks.get(key = BuiltInTaskId.LLM_AGENT_CHAT)?.models?.add(model)
-      if (model.llmSupportImage) {
-        tasks.get(key = BuiltInTaskId.LLM_ASK_IMAGE)?.models?.add(model)
+      // Reemplaza el importado previo con el mismo nombre en cada tarea. `loadModelAllowlist()` se
+      // vuelve a llamar al recrear la actividad (cambio de idioma, rotación...) y el ViewModel
+      // conserva las mismas tareas: sin quitar el anterior, el modelo importado se duplicaba en
+      // `task.models` y Compose crasheaba por clave repetida en la lista.
+      fun putImported(taskId: String) {
+        val task = tasks.get(key = taskId) ?: return
+        task.models.removeAll { it.imported && it.name == model.name }
+        task.models.add(model)
       }
-      if (model.llmSupportAudio) {
-        tasks.get(key = BuiltInTaskId.LLM_ASK_AUDIO)?.models?.add(model)
-      }
-            if (model.llmSupportMobileActions) {
-        tasks.get(key = BuiltInTaskId.LLM_MOBILE_ACTIONS)?.models?.add(model)
-      }
+      putImported(BuiltInTaskId.LLM_CHAT)
+      putImported(BuiltInTaskId.LLM_PROMPT_LAB)
+      putImported(BuiltInTaskId.LLM_AGENT_CHAT)
+      if (model.llmSupportImage) putImported(BuiltInTaskId.LLM_ASK_IMAGE)
+      if (model.llmSupportAudio) putImported(BuiltInTaskId.LLM_ASK_AUDIO)
+      if (model.llmSupportMobileActions) putImported(BuiltInTaskId.LLM_MOBILE_ACTIONS)
 
       // Update status.
       modelDownloadStatus[model.name] =
@@ -1650,7 +1654,10 @@ constructor(
     if (sdImportsDir.exists()) {
       for (file in sdImportsDir.listFiles { _, name -> name.endsWith(".gguf") } ?: emptyArray()) {
         val model = createImportedSdModel(fileName = file.name, fileSize = file.length())
-        tasks.get(key = BuiltInTaskId.IMAGE_GEN)?.models?.add(model)
+        tasks.get(key = BuiltInTaskId.IMAGE_GEN)?.let { task ->
+          task.models.removeAll { it.imported && it.name == model.name }
+          task.models.add(model)
+        }
         modelDownloadStatus[model.name] = ModelDownloadStatus(
           status = ModelDownloadStatusType.SUCCEEDED,
           receivedBytes = file.length(),

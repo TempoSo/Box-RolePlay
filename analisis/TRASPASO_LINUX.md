@@ -100,7 +100,7 @@ La compilación tarda ~5 min y Gradle puede devolver código de salida 1 aunque 
 
 | Artefacto | Ruta / enlace | Tamaño | MD5 |
 |---|---|---|---|
-| APK release actual (Textos es/en y Configuración de Nexo) | `Android/src/app/build/intermediates/apk/release/app-release.apk` · https://gofile.io/d/MccCJppU | 577.787.097 B | `8ede2d381f7ecabbe86c27e950d3055c` |
+| APK release actual (fix crash de modelo importado duplicado) | `Android/src/app/build/intermediates/apk/release/app-release.apk` · https://gofile.io/d/tvH1mGmm | 577.787.097 B | `47dec7a84d8dba7df7fd4f37274af86f` |
 | APK release tanda C (Parakeet) | `Android/src/app/build/intermediates/apk/release/app-release.apk` · https://gofile.io/d/FHgoPsxt | 533.108.708 B | `442FE6420FC404F0D408714641B597CA` |
 | APK release tanda A (anterior bueno) | https://gofile.io/d/gYC11job | — | — |
 
