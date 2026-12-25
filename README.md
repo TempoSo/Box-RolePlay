@@ -55,8 +55,8 @@ Puedes instalar una compilación de la app o generarla tú mismo desde el códig
 ## Compilar desde fuente
 
 ```bash
-git clone --recurse-submodules https://github.com/TempoSo/Box-RolePlay.git
-cd Box-RolePlay/Android/src
+git clone --recurse-submodules https://github.com/TempoSo/Nexo.git
+cd Nexo/Android/src
 ./gradlew :app:assembleDebug
 ```
 
