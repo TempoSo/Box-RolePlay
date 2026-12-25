@@ -57,14 +57,14 @@ It started as a fork of [Box](https://github.com/jegly/Box) (itself derived from
 ### ⚙️ Models and settings
 - Unified **model manager**: installed models, recommended catalogue and Hugging Face search.
 - Download models and voices with resume support, a memory-fit warning and vision support.
-- Import your own GGUF models and **generate images** with Stable Diffusion.
+- Import your own GGUF models.
 - Built-in **benchmark** to compare model performance on your phone.
 - **Saved engines**: store model, vision, persona and response settings; apply them with one tap or assign them to each character.
 - Choose a different model and voice for each character without changing the global settings.
 
 ### 👁 Vision and other apps
 - **Vision** to analyse images with compatible models.
-- Separate apps for image generation, audio transcription, asking with voice, prompt lab and benchmarks.
+- Separate apps for audio transcription, asking with voice and benchmarks.
 - Customisable home screen with your favourite apps pinned.
 
 ### 🌍 Language, theme and accessibility
@@ -83,7 +83,7 @@ It started as a fork of [Box](https://github.com/jegly/Box) (itself derived from
 
 ## 🧱 Based on Box (base 1.0.12)
 
-Nexo is built on the open-source code of Box 1.0.12 and inherits its chat base, encrypted history, biometric lock, Stable Diffusion image generation, Whisper transcription and benchmarks, as well as support for local LiteRT and GGUF models.
+Nexo is built on the open-source code of Box 1.0.12 and inherits its chat base, encrypted history, biometric lock, Whisper transcription and benchmarks, as well as support for local LiteRT and GGUF models.
 
 Everything related to characters, scenes, memory, voice, store, downloads, saved engines and customisation is original to this project.
 
@@ -97,7 +97,7 @@ cd Nexo/Android/src
 ./gradlew :app:assembleDebug
 ```
 
-> Clone with `--recurse-submodules`: the project uses `llama.cpp`, `stable-diffusion.cpp` and `whisper.cpp`. The first build prepares native libraries and can take 15–25 minutes.
+> Clone with `--recurse-submodules`: the project uses submodules for its native engines. The first build prepares the libraries and can take 15–25 minutes.
 >
 > If it fails because of sherpa-onnx, place the AAR in `Android/src/app/libs/sherpa-onnx.aar` (see `Android/src/app/libs/LEEME.txt`, in Spanish).
 
@@ -118,7 +118,7 @@ You can also open `Android/src/` in **Android Studio** and run on a physical pho
 │   └── src/
 │       ├── app/        #   main module
 │       ├── llama.cpp/  #   submodule for GGUF models
-│       └── ...         #   stable-diffusion.cpp, whisper.cpp and smollm
+│       └── ...         #   whisper.cpp and other native modules
 ├── model_allowlists/   # Recommended model lists per version
 └── .github/            # Automatic APK builds
 ```
@@ -132,7 +132,7 @@ You can also open `Android/src/` in **Android Studio** and run on a physical pho
 - **[llama.cpp](https://github.com/ggerganov/llama.cpp)** — GGUF model engine.
 - **[sherpa-onnx (k2-fsa)](https://github.com/k2-fsa/sherpa-onnx)** — Pocket TTS and Kokoro voice engines.
 - **[LiteRT](https://ai.google.dev/edge/litert)** — support for `.litertlm` models.
-- **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)** and **[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)** — local speech-to-text and image generation.
+- **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)** — local speech-to-text.
 - **[Hugging Face](https://huggingface.co)** — downloadable models and voices.
 
 > **Disclaimer:** Nexo is an independent project, not affiliated with or endorsed by Google LLC or the original author of Box.
