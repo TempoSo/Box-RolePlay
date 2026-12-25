@@ -17,6 +17,10 @@
 package com.temposo.nexo
 
 import android.app.Application
+import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.os.LocaleList
 import com.google.ai.edge.gallery.data.DataStoreRepository
 import com.google.ai.edge.gallery.i18n.NexoLocale
 import com.google.ai.edge.gallery.security.OfflineMode
@@ -31,8 +35,36 @@ class GalleryApplication : Application() {
 
   @Inject lateinit var dataStoreRepository: DataStoreRepository
 
-  override fun attachBaseContext(base: android.content.Context) {
-    super.attachBaseContext(NexoLocale.wrap(base))
+  private var baseForLocale: Context? = null
+  private var localizedCode: String? = null
+  private var localizedResources: Resources? = null
+  private var resolvingResources = false
+
+  override fun attachBaseContext(base: Context) {
+    // El idioma se aplica en getResources(): así también cambia en caliente para los ViewModels y
+    // objetos de proceso que guardan el contexto de la aplicación tras cambiar en Configuración.
+    baseForLocale = base
+    super.attachBaseContext(base)
+  }
+
+  override fun getResources(): Resources {
+    val base = baseForLocale ?: return super.getResources()
+    if (resolvingResources) return super.getResources()
+    resolvingResources = true
+    try {
+      val code = runCatching { NexoLocale.saved(this) }.getOrDefault("")
+      if (code.isEmpty()) return super.getResources()
+      val cached = localizedResources
+      if (cached != null && localizedCode == code) return cached
+      val config = Configuration(base.resources.configuration)
+      config.setLocales(LocaleList.forLanguageTags(code))
+      val res = base.createConfigurationContext(config).resources
+      localizedCode = code
+      localizedResources = res
+      return res
+    } finally {
+      resolvingResources = false
+    }
   }
 
   override fun onCreate() {

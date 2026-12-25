@@ -783,10 +783,11 @@ private fun AppearanceEditor(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val appearanceContext = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val choices =
             listOf("" to stringResource(R.string.rpmain_none)) +
-                CharacterAppearanceStore.PRESETS.map { it to CharacterAppearanceStore.labelsFor(it) } +
+                CharacterAppearanceStore.PRESETS.map { it to CharacterAppearanceStore.labelsFor(appearanceContext, it) } +
                 listOf(CharacterAppearanceStore.CUSTOM to stringResource(R.string.rpmain_custom_image))
         choices.forEach { (id, label) ->
             FilterChip(selected = wallpaperId == id, onClick = { onWallpaper(id) }, label = { Text(label) })
@@ -812,7 +813,7 @@ private fun AppearanceEditor(
             FilterChip(
                 selected = expression == label,
                 onClick = { onExpression(if (expression == label) "" else label) },
-                label = { Text(label) },
+                label = { Text(CharacterAppearanceStore.expressionLabel(appearanceContext, label)) },
             )
         }
     }

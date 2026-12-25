@@ -129,7 +129,7 @@ fun PromptTemplatesPanel(
   }
   val fullPrompt by remember {
     derivedStateOf {
-      uiState.selectedPromptTemplateType.genFullPrompt(curTextInputContent, inputEditorValues)
+      uiState.selectedPromptTemplateType.genFullPrompt(context, curTextInputContent, inputEditorValues)
     }
   }
   val clipboard = LocalClipboard.current
@@ -426,7 +426,7 @@ fun PromptTemplatesPanel(
         )
 
         // Examples
-        for (prompt in selectedPromptTemplateType.examplePrompts) {
+        for (prompt in selectedPromptTemplateType.examplePrompts(context)) {
           var textLayoutResultState by remember { mutableStateOf<TextLayoutResult?>(null) }
           val hasOverflow =
             remember(textLayoutResultState) { textLayoutResultState?.hasVisualOverflow ?: false }

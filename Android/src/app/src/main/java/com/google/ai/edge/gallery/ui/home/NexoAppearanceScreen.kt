@@ -164,7 +164,7 @@ fun NexoAppearanceScreen(
         .forEach { preset ->
           NexoActionCard(
             icon = Icons.Rounded.Palette,
-            title = preset.label,
+            title = stringResource(preset.labelRes),
             selected = paletteMode == preset,
             onClick = { ThemeSettings.setPaletteMode(context, preset) },
           )

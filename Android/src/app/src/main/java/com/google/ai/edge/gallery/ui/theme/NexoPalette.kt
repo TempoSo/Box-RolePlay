@@ -2,12 +2,14 @@ package com.google.ai.edge.gallery.ui.theme
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import com.google.ai.edge.gallery.R
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -258,18 +260,24 @@ object NexoPalette {
 }
 
 /** Selección de paleta del usuario, persistida en SharedPreferences propias. */
-enum class NexoPaletteMode(val id: String, val label: String, val hue: Float, val sat: Float) {
-  AUTO("auto", "Automático", 220f, 0.68f),
-  MATERIAL_YOU("material_you", "Material You", 220f, 0.68f),
-  NEXO("nexo", "Nexo (azul)", 220f, 0.68f),
-  VIOLET("violet", "Violeta", 266f, 0.56f),
-  GREEN("green", "Verde", 142f, 0.56f),
-  ROSE("rose", "Rosa", 338f, 0.62f),
-  AMBER("amber", "Ámbar", 36f, 0.72f),
-  RED("red", "Rojo", 4f, 0.66f),
-  CYAN("cyan", "Cian", 190f, 0.64f),
-  TURQUOISE("turquoise", "Turquesa", 172f, 0.56f),
-  CUSTOM("custom", "Color personalizado", 220f, 0.68f);
+enum class NexoPaletteMode(
+  val id: String,
+  val label: String,
+  val hue: Float,
+  val sat: Float,
+  @StringRes val labelRes: Int,
+) {
+  AUTO("auto", "Automático", 220f, 0.68f, R.string.palette_label_auto),
+  MATERIAL_YOU("material_you", "Material You", 220f, 0.68f, 0),
+  NEXO("nexo", "Nexo (azul)", 220f, 0.68f, R.string.palette_label_nexo),
+  VIOLET("violet", "Violeta", 266f, 0.56f, R.string.palette_label_violet),
+  GREEN("green", "Verde", 142f, 0.56f, R.string.palette_label_green),
+  ROSE("rose", "Rosa", 338f, 0.62f, R.string.palette_label_rose),
+  AMBER("amber", "Ámbar", 36f, 0.72f, R.string.palette_label_amber),
+  RED("red", "Rojo", 4f, 0.66f, R.string.palette_label_red),
+  CYAN("cyan", "Cian", 190f, 0.64f, R.string.palette_label_cyan),
+  TURQUOISE("turquoise", "Turquesa", 172f, 0.56f, R.string.palette_label_turquoise),
+  CUSTOM("custom", "Color personalizado", 220f, 0.68f, R.string.palette_label_custom);
 
   companion object {
     fun fromId(id: String?): NexoPaletteMode =

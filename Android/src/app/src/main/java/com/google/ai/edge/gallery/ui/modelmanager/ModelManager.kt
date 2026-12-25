@@ -36,6 +36,7 @@ import com.google.ai.edge.gallery.data.AppBarAction
 import com.google.ai.edge.gallery.data.AppBarActionType
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.TaskText
 
 /** A screen to manage models. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,7 +50,7 @@ fun ModelManager(
   modifier: Modifier = Modifier,
 ) {
   // Set title based on the task.
-  val title = task.label
+  val title = TaskText.label(task)
   // Model count.
   val modelCount by remember {
     derivedStateOf {

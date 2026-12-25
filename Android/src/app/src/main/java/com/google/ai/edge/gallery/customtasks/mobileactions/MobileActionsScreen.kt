@@ -143,67 +143,65 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "AGMAScreen"
 
-data class PromptTemplate(@StringRes val labelResId: Int, val prompt: String)
+data class PromptTemplate(@StringRes val labelResId: Int, @StringRes val promptResId: Int)
 
 private val PROMPT_TEMPLATES =
   listOf(
     PromptTemplate(
       labelResId = R.string.prompt_template_label_flash_on,
-      prompt = "Enciende la linterna",
+      promptResId = R.string.mobile_actions_prompt_flash_on,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_flash_off,
-      prompt = "Apaga la linterna",
+      promptResId = R.string.mobile_actions_prompt_flash_off,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_create_contact,
-      prompt =
-        "Crea un contacto llamado John Smith con el correo js@example.com y el teléfono 123 456 7890.",
+      promptResId = R.string.mobile_actions_prompt_create_contact,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_send_email,
-      prompt =
-        "Envía un correo a js@example.com con asunto \"Reunión\" y cuerpo \"Hola John, quedamos mañana a las 15:00.\"",
+      promptResId = R.string.mobile_actions_prompt_send_email,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_create_calendar_event,
-      prompt = "Crea un evento en el calendario mañana a las 14:30 llamado \"reunión de equipo\"",
+      promptResId = R.string.mobile_actions_prompt_create_calendar_event,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_show_location_on_map,
-      prompt = "Muestra Googleplex en el mapa",
+      promptResId = R.string.mobile_actions_prompt_show_location_on_map,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_open_wifi_settings,
-      prompt = "Abre los ajustes de WIFI",
+      promptResId = R.string.mobile_actions_prompt_open_wifi_settings,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_set_alarm,
-      prompt = "Pon una alarma a las 7:30",
+      promptResId = R.string.mobile_actions_prompt_set_alarm,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_set_timer,
-      prompt = "Pon un temporizador de 5 minutos",
+      promptResId = R.string.mobile_actions_prompt_set_timer,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_dial_number,
-      prompt = "Llama al 555-123-4567",
+      promptResId = R.string.mobile_actions_prompt_dial_number,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_send_sms,
-      prompt = "Envía un SMS al 555-123-4567 diciendo que voy en camino",
+      promptResId = R.string.mobile_actions_prompt_send_sms,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_open_url,
-      prompt = "Abre google.com en el navegador",
+      promptResId = R.string.mobile_actions_prompt_open_url,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_open_bluetooth_settings,
-      prompt = "Abre los ajustes de Bluetooth",
+      promptResId = R.string.mobile_actions_prompt_open_bluetooth_settings,
     ),
     PromptTemplate(
       labelResId = R.string.prompt_template_label_open_sound_settings,
-      prompt = "Abre los ajustes de sonido",
+      promptResId = R.string.mobile_actions_prompt_open_sound_settings,
     ),
   )
 
@@ -703,7 +701,7 @@ fun MainUi(
                 style = MaterialTheme.typography.labelLarge,
                 modifier =
                   Modifier.clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = !uiState.processing) { send(item.prompt) }
+                    .clickable(enabled = !uiState.processing) { send(context.getString(item.promptResId)) }
                     .background(color = MaterialTheme.colorScheme.surfaceContainerLow)
                     .border(
                       width = 1.dp,

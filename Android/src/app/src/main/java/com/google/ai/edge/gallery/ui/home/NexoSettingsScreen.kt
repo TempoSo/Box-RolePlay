@@ -17,9 +17,11 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +62,7 @@ fun NexoSettingsScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var showTts by remember { mutableStateOf(false) }
+  var showNexoSettings by remember { mutableStateOf(false) }
   var showAppearance by remember { mutableStateOf(false) }
   var showSampler by remember { mutableStateOf(false) }
   var showPerf by remember { mutableStateOf(false) }
@@ -120,6 +123,11 @@ fun NexoSettingsScreen(
 
   when {
     showAppearance -> NexoAppearanceScreen(onBack = { showAppearance = false }, modelManagerViewModel = modelManagerViewModel)
+    showNexoSettings ->
+      NexoOwnSettingsScreen(
+        onBack = { showNexoSettings = false },
+        onOpenAppearance = { showAppearance = true },
+      )
     showTts -> TtsSettingsScreen(onBack = { showTts = false })
     showSampler -> SamplerScreen(onBack = { showSampler = false })
     showPerf -> EnginePerfScreen(onBack = { showPerf = false })
@@ -140,68 +148,12 @@ fun NexoSettingsScreen(
         onClick = { showTts = true },
       )
       NexoActionCard(
-        icon = Icons.Rounded.Palette,
-        title = stringResource(R.string.rpmain_appearance),
-        subtitle = stringResource(R.string.rpmain_appearance_subtitle),
-        onClick = { showAppearance = true },
+        icon = Icons.Rounded.Settings,
+        title = stringResource(R.string.rpmain_nexo_settings),
+        subtitle = stringResource(R.string.rpmain_nexo_settings_subtitle),
+        onClick = { showNexoSettings = true },
       )
 
-      // Idioma de la interfaz: «Seguir sistema» por defecto y el resto en una lista.
-      NexoSectionLabel(stringResource(R.string.nexo_language_section))
-      var languageCode by remember { mutableStateOf(NexoLocale.saved(context)) }
-      val rawSystemTag = NexoLocale.systemTag(context)
-      fun nativeName(tag: String): String =
-        when (tag) {
-          "es" -> "Español"
-          "en" -> "English"
-          else -> {
-            val l = java.util.Locale.forLanguageTag(tag)
-            l.getDisplayLanguage(l).replaceFirstChar { it.uppercase() }
-          }
-        }
-      val systemLabel =
-        if (NexoLocale.systemIsSupported(context)) {
-          stringResource(R.string.nexo_language_system_detected, nativeName(rawSystemTag))
-        } else {
-          stringResource(
-            R.string.nexo_language_system_fallback,
-            nativeName(rawSystemTag),
-            nativeName("es"),
-          )
-        }
-      val languageOptions =
-        listOf(
-          "" to systemLabel,
-          "es" to stringResource(R.string.nexo_language_spanish),
-          "en" to stringResource(R.string.nexo_language_english),
-        )
-      languageOptions.forEach { (code, label) ->
-        Row(
-          Modifier
-            .fillMaxWidth()
-            .clickable {
-              if (languageCode != code) {
-                NexoLocale.set(context, code)
-                languageCode = code
-                NexoLocale.recreate(context)
-              }
-            }
-            .padding(vertical = 4.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          RadioButton(
-            selected = languageCode == code,
-            onClick = {
-              if (languageCode != code) {
-                NexoLocale.set(context, code)
-                languageCode = code
-                NexoLocale.recreate(context)
-              }
-            },
-          )
-          Text(label, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
-        }
-      }
       // Muestreo y rendimiento solo se aplican a modelos GGUF (llama.cpp): con un LiteRT-LM activo
       // no tienen efecto, así que se ocultan igual que «Visión LLM (solo GGUF)» en Inferencia.
       if (activeModelIsGguf) {
@@ -312,5 +264,84 @@ fun NexoSettingsScreen(
       androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 24.dp))
     }
   }
+  }
+}
+
+/** Ajustes propios de Nexo: apariencia (tema y paleta) e idioma de la interfaz. */
+@Composable
+private fun NexoOwnSettingsScreen(
+  onBack: () -> Unit,
+  onOpenAppearance: () -> Unit,
+) {
+  val context = LocalContext.current
+  var languageCode by remember { mutableStateOf(NexoLocale.saved(context)) }
+  val rawSystemTag = NexoLocale.systemTag(context)
+  fun nativeName(tag: String): String =
+    when (tag) {
+      "es" -> "Español"
+      "en" -> "English"
+      else -> {
+        val l = java.util.Locale.forLanguageTag(tag)
+        l.getDisplayLanguage(l).replaceFirstChar { it.uppercase() }
+      }
+    }
+  val systemLabel =
+    if (NexoLocale.systemIsSupported(context)) {
+      stringResource(R.string.nexo_language_system_detected, nativeName(rawSystemTag))
+    } else {
+      stringResource(
+        R.string.nexo_language_system_fallback,
+        nativeName(rawSystemTag),
+        nativeName("es"),
+      )
+    }
+  val languageOptions =
+    listOf(
+      "" to systemLabel,
+      "es" to stringResource(R.string.nexo_language_spanish),
+      "en" to stringResource(R.string.nexo_language_english),
+    )
+
+  NexoScaffold(
+    title = stringResource(R.string.rpmain_nexo_settings),
+    subtitle = stringResource(R.string.rpmain_nexo_settings_subtitle),
+    onBack = onBack,
+  ) {
+    Column(
+      Modifier
+        .fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp)
+        .padding(bottom = 24.dp),
+    ) {
+      NexoActionCard(
+        icon = Icons.Rounded.Palette,
+        title = stringResource(R.string.rpmain_appearance),
+        subtitle = stringResource(R.string.rpmain_appearance_subtitle),
+        onClick = onOpenAppearance,
+      )
+
+      // Idioma de la interfaz: «Seguir sistema» por defecto y el resto en una lista.
+      NexoSectionLabel(stringResource(R.string.nexo_language_section))
+      languageOptions.forEach { (code, label) ->
+        fun select() {
+          if (languageCode != code) {
+            NexoLocale.set(context, code)
+            languageCode = code
+            NexoLocale.recreate(context)
+          }
+        }
+        Row(
+          Modifier
+            .fillMaxWidth()
+            .clickable { select() }
+            .padding(vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          RadioButton(selected = languageCode == code, onClick = { select() })
+          Text(label, style = MaterialTheme.typography.bodyMedium)
+        }
+      }
+    }
   }
 }

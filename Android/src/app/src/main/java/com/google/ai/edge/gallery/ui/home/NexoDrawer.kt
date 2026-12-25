@@ -1,6 +1,5 @@
 package com.google.ai.edge.gallery.ui.home
 
-import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,7 +51,6 @@ import com.google.ai.edge.gallery.data.characters.PersonaRepository
 import com.google.ai.edge.gallery.data.local.ChatRepository
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +65,8 @@ data class DrawerGroup(
   val name: String,
   val avatarPath: String,
   val chats: List<Conversation>,
+  /** Recurso del nombre fijo (Chat libre, Escenas, Sin personaje) para resolverlo al mostrarlo. */
+  val nameRes: Int? = null,
 )
 
 @HiltViewModel
@@ -74,23 +74,23 @@ class NexoDrawerViewModel @Inject constructor(
   private val chatRepository: ChatRepository,
   characterRepository: CharacterRepository,
   personaRepository: PersonaRepository,
-  @ApplicationContext private val context: Context,
 ) : ViewModel() {
   val groups: StateFlow<List<DrawerGroup>> =
     combine(chatRepository.getAllConversations(), characterRepository.observeAll()) { convs, chars ->
       val byId = chars.associateBy { it.id }
       convs.groupBy { it.characterId }.map { (cid, list) ->
         when {
-          cid.isBlank() -> DrawerGroup("", context.getString(R.string.home_drawer_free_chat), "", list)
-          cid.startsWith("scene:") -> DrawerGroup(cid, context.getString(R.string.home_drawer_scenes), "", list)
-          else -> DrawerGroup(cid, byId[cid]?.name ?: context.getString(R.string.home_drawer_no_character), byId[cid]?.avatarPath ?: "", list)
+          cid.isBlank() -> DrawerGroup("", "", "", list, nameRes = R.string.home_drawer_free_chat)
+          cid.startsWith("scene:") -> DrawerGroup(cid, "", "", list, nameRes = R.string.home_drawer_scenes)
+          else -> DrawerGroup(cid, byId[cid]?.name ?: "", byId[cid]?.avatarPath ?: "", list, nameRes = if (byId[cid] == null) R.string.home_drawer_no_character else null)
         }
       }.sortedByDescending { g -> g.chats.maxOf { it.updatedAt } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+  // Sin texto localizado guardado aquí: el composable pone «Usuario»/«User» según el idioma actual.
   val personaName: StateFlow<String> =
-    personaRepository.observeAll().map { list -> (list.firstOrNull { it.isActive } ?: list.firstOrNull())?.name ?: context.getString(R.string.home_drawer_user) }
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), context.getString(R.string.home_drawer_user))
+    personaRepository.observeAll().map { list -> (list.firstOrNull { it.isActive } ?: list.firstOrNull())?.name ?: "" }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
   fun delete(c: Conversation) {
     viewModelScope.launch { chatRepository.deleteConversation(c) }
@@ -130,8 +130,10 @@ fun NexoDrawerContent(
   onOpenConversation: (Conversation) -> Unit,
   viewModel: NexoDrawerViewModel = hiltViewModel(),
 ) {
+  val context = androidx.compose.ui.platform.LocalContext.current
   val groups by viewModel.groups.collectAsState()
-  val persona by viewModel.personaName.collectAsState()
+  val personaRaw by viewModel.personaName.collectAsState()
+  val persona = personaRaw.ifEmpty { stringResource(R.string.home_drawer_user) }
   var query by remember { mutableStateOf("") }
   var expanded by remember { mutableStateOf<String?>(null) }
 
@@ -150,7 +152,11 @@ fun NexoDrawerContent(
 
     Text(stringResource(R.string.home_drawer_chats), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
     val filtered = groups.map { g ->
-      g.copy(chats = g.chats.filter { query.isBlank() || it.title.contains(query, true) || g.name.contains(query, true) })
+      val displayName = g.nameRes?.let { context.getString(it) } ?: g.name
+      g.copy(
+        name = displayName,
+        chats = g.chats.filter { query.isBlank() || it.title.contains(query, true) || displayName.contains(query, true) },
+      )
     }.filter { it.chats.isNotEmpty() }
 
     LazyColumn(Modifier.weight(1f)) {

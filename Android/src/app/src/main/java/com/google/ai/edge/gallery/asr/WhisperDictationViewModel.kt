@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.asr
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
@@ -82,10 +83,8 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
                 onUtterance(texto)
               }
               .onFailure { e ->
-                val mensaje = e.message ?: "No se pudo transcribir el turno."
-                if (continuo && (mensaje.contains("No se entendió", ignoreCase = true) ||
-                    mensaje.contains("vacío", ignoreCase = true))
-                ) {
+                val mensaje = e.message ?: context.getString(R.string.asr_err_transcribe_turn)
+                if (continuo && e is AsrEmptyTranscriptionException) {
                   // Segmento vacío o inaudible mientras el micro sigue abierto: se ignora.
                 } else {
                   onError(mensaje)
@@ -113,7 +112,7 @@ constructor(@ApplicationContext private val context: Context) : ViewModel() {
     if (preparadoPath == path) return
     preparadoPath = path
     viewModelScope.launch(Dispatchers.Default) {
-      main.post { onStatus("Cargando Whisper…") }
+      main.post { onStatus(context.getString(R.string.asr_status_loading_whisper)) }
       transcriber.preparar(model)
       main.post { onStatus("") }
     }

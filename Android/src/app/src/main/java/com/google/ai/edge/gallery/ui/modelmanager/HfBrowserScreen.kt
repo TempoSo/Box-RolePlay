@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,7 @@ fun HfBrowserScreen(
   onCancelLink: (DownloadLink) -> Unit,
   viewModel: HfBrowserViewModel = hiltViewModel(),
 ) {
+  val localContext = LocalContext.current
   val loading by viewModel.loading.collectAsState()
   val results by viewModel.results.collectAsState()
   val repo by viewModel.repo.collectAsState()
@@ -100,6 +102,7 @@ fun HfBrowserScreen(
       sizeBytes = f.size,
       kind = if (kind == HfFileKind.MMPROJ) LinkKind.MMPROJ else LinkKind.MODEL,
       vision = vision,
+      context = localContext,
     )
 
   NexoScaffold(

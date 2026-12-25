@@ -18,6 +18,14 @@ class VoiceScriptTest {
     assertEquals(10.75f, seconds, 0.2f)
   }
 
+  @Test fun elGuionInglesTambienCaeEnElRangoIdeal() {
+    val seconds = VoiceScript.estimateSeconds(VoiceScript.DEFAULT_EN)
+    assertEquals(VoiceScript.Fit.IDEAL, VoiceScript.fit(seconds))
+    assertEquals(VoiceScript.DEFAULT, VoiceScript.defaultForLanguage("es"))
+    assertEquals(VoiceScript.DEFAULT_EN, VoiceScript.defaultForLanguage("en"))
+    assertEquals(VoiceScript.DEFAULT, VoiceScript.defaultForLanguage("fr"))
+  }
+
   @Test fun clasificaLosRangos() {
     assertEquals(VoiceScript.Fit.CORTO, VoiceScript.fit(4.9f))
     assertEquals(VoiceScript.Fit.IDEAL, VoiceScript.fit(5f))

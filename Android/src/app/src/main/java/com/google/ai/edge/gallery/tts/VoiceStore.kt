@@ -53,7 +53,7 @@ class VoiceStore(private val context: Context) {
 
     @Synchronized
     fun all(): List<Voice> {
-        var list = if (file.exists()) VoiceLibrary.decode(file.readText()) else emptyList()
+        var list = if (file.exists()) VoiceLibrary.decode(context, file.readText()) else emptyList()
         val alive = list.filter { fileFor(it) != null }
         var changed = alive.size != list.size
         list = alive
@@ -68,9 +68,9 @@ class VoiceStore(private val context: Context) {
         }
         // Solo se incorporan WAV huérfanos de Pocket Sherpa (los archivos de otros motores no son WAV).
         val stems = dir.listFiles { f -> f.extension.equals("wav", true) }?.map { it.nameWithoutExtension }.orEmpty()
-        VoiceLibrary.legacyVoices(list.map { it.id }.toSet(), stems).forEach { (id, name) ->
+        VoiceLibrary.legacyVoices(context, list.map { it.id }.toSet(), stems).forEach { (id, name) ->
             val ms = runCatching { WavReader.parse(File(pathOf(id)).readBytes())?.seconds?.times(1000)?.toLong() }.getOrNull() ?: 0L
-            list = list + Voice(id, VoiceLibrary.uniqueName(list, name), emptyList(), File(pathOf(id)).lastModified(), ms)
+            list = list + Voice(id, VoiceLibrary.uniqueName(context, list, name), emptyList(), File(pathOf(id)).lastModified(), ms)
             changed = true
         }
         if (changed) file.writeText(VoiceLibrary.encode(list))
@@ -96,7 +96,7 @@ class VoiceStore(private val context: Context) {
         val voice =
             Voice(
                 id,
-                VoiceLibrary.uniqueName(current, name),
+                VoiceLibrary.uniqueName(context, current, name),
                 VoiceLibrary.cleanTags(tags),
                 System.currentTimeMillis(),
                 (pcm.seconds * 1000).toLong(),
@@ -116,7 +116,7 @@ class VoiceStore(private val context: Context) {
         val voice =
             Voice(
                 id,
-                VoiceLibrary.uniqueName(current, name),
+                VoiceLibrary.uniqueName(context, current, name),
                 VoiceLibrary.cleanTags(tags),
                 System.currentTimeMillis(),
                 (pcm.seconds * 1000).toLong(),
@@ -149,7 +149,7 @@ class VoiceStore(private val context: Context) {
         val voice =
             Voice(
                 id = id,
-                name = VoiceLibrary.uniqueName(current, name),
+                name = VoiceLibrary.uniqueName(context, current, name),
                 tags = VoiceLibrary.cleanTags(tags),
                 createdAt = System.currentTimeMillis(),
                 durationMs = 0L,
@@ -183,14 +183,14 @@ class VoiceStore(private val context: Context) {
                     lastNotes = listOf(context.getString(R.string.ttsx_store_mediapipe_no_model))
                     return null
                 }
-        PocketPktv.validate(bytes)?.let {
+        PocketPktv.validate(context, bytes)?.let {
             lastNotes = listOf(it)
             return null
         }
         val current = all()
         val id = UUID.randomUUID().toString()
         val voiceId = runCatching {
-          MediaPipePocketModelFiles.importLateral(model.dir, bytes, name, displayName = name)
+          MediaPipePocketModelFiles.importLateral(model.dir, bytes, name, displayName = name, context = context)
         }.getOrElse {
             lastNotes = listOf(it.message ?: context.getString(R.string.ttsx_store_mediapipe_copy_failed))
             return null
@@ -198,7 +198,7 @@ class VoiceStore(private val context: Context) {
         val voice =
             Voice(
                 id = id,
-                name = VoiceLibrary.uniqueName(current, name),
+                name = VoiceLibrary.uniqueName(context, current, name),
                 tags = VoiceLibrary.cleanTags(tags),
                 createdAt = System.currentTimeMillis(),
                 durationMs = 0L,
@@ -236,7 +236,7 @@ class VoiceStore(private val context: Context) {
         val voice =
             Voice(
                 id = id,
-                name = VoiceLibrary.uniqueName(current, name),
+                name = VoiceLibrary.uniqueName(context, current, name),
                 tags = VoiceLibrary.cleanTags(tags),
                 createdAt = System.currentTimeMillis(),
                 durationMs = 0L,
@@ -257,7 +257,7 @@ class VoiceStore(private val context: Context) {
         val voice = current.firstOrNull { it.id == id } ?: return
         val renamed =
             voice.copy(
-                name = VoiceLibrary.uniqueName(current.filterNot { it.id == id }, name),
+                name = VoiceLibrary.uniqueName(context, current.filterNot { it.id == id }, name),
                 tags = VoiceLibrary.cleanTags(tags),
                 notes = notes.trim(),
                 language = if (language != null) VoiceLibrary.cleanLanguage(language) else voice.language,

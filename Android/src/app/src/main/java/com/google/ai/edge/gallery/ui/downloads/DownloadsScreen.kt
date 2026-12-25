@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +39,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.HfFit
 import com.google.ai.edge.gallery.data.downloads.DeviceProfile
+import com.google.ai.edge.gallery.data.downloads.DownloadLinkCatalog
 import com.google.ai.edge.gallery.data.downloads.DownloadLink
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
 import com.google.ai.edge.gallery.data.downloads.DownloadVariant
@@ -68,6 +70,7 @@ fun DownloadsCatalog(
 ) {
   val links by viewModel.links.collectAsState()
   val device = viewModel.device
+  val context = LocalContext.current
 
   // Al entrar en la pestaña se reconcilia el disco: lo desinstalado en «Mis modelos» deja de salir
   // como «Instalado» aquí sin necesidad de reiniciar la app.
@@ -157,7 +160,7 @@ fun DownloadsCatalog(
             projector = projector,
             device = device,
             groupBytes = groupBytes,
-            warning = device.warningFor(link, groupBytes),
+            warning = device.warningFor(context, link, groupBytes),
             onSelectVariant = { viewModel.selectVariant(link, it) },
             isVariantInstalled = { viewModel.isVariantInstalled(link, it) },
             onDownload = { viewModel.download(link) },
@@ -211,6 +214,9 @@ private fun DownloadLinkCard(
   projectorPartialBytes: Long,
   onDiscardProjectorPartial: () -> Unit,
 ) {
+  val context = LocalContext.current
+  val shownLink = DownloadLinkCatalog.localized(context, link)
+  val shownProjector = projector?.let { DownloadLinkCatalog.localized(context, it) }
   val extraBytes = projector?.sizeBytes ?: 0L
   val recommended = device.recommendedVariant(link, extraBytes)
   val fit = device.fit(groupBytes)
@@ -218,15 +224,15 @@ private fun DownloadLinkCard(
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Text(
-        DownloadLinkFormat.title(link),
+        DownloadLinkFormat.title(shownLink),
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
-      if (link.note.isNotBlank()) {
+      if (shownLink.note.isNotBlank()) {
         Text(
-          link.note,
+          shownLink.note,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -293,7 +299,7 @@ private fun DownloadLinkCard(
                 } else null,
               label = {
                 Text(
-                  "${variant.quant} · ${variantFit.label}",
+                  "${variant.quant} · ${stringResource(variantFit.labelRes)}",
                   color =
                     if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                     else fitColor(variantFit),
@@ -334,7 +340,7 @@ private fun DownloadLinkCard(
 
       if (projector != null) {
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-        Text(projector.label, style = MaterialTheme.typography.labelLarge)
+        Text(shownProjector?.label ?: projector.label, style = MaterialTheme.typography.labelLarge)
         val projectorState = stateLabel(projector.state)
         Text(
           "${DownloadLinkFormat.size(projector.sizeBytes)} · $projectorState",
@@ -369,7 +375,10 @@ private fun DownloadLinkCard(
 private fun ProgressOrError(link: DownloadLink) {
   if (link.state == LinkState.DOWNLOADING || link.state == LinkState.PAUSED) {
     LinearProgressIndicator(progress = { link.fraction }, modifier = Modifier.fillMaxWidth())
-    Text(DownloadLinkFormat.progress(link), style = MaterialTheme.typography.bodySmall)
+    Text(
+      DownloadLinkFormat.progress(link, stringResource(R.string.common_of)),
+      style = MaterialTheme.typography.bodySmall,
+    )
   }
   if (link.error.isNotBlank()) {
     Text(

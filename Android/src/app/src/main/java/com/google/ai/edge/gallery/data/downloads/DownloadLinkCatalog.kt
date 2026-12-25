@@ -388,6 +388,25 @@ object DownloadLinkCatalog {
       }
     }
 
+  /**
+   * Enlace con la etiqueta y la nota en el idioma de [context]. Las entradas fijas se guardan en
+   * disco con el texto del idioma en que se registraron; la UI las refresca al pintarlas para que
+   * un cambio de idioma en vivo no deje descripciones en el idioma anterior.
+   */
+  fun localized(context: Context, link: DownloadLink): DownloadLink {
+    if (!link.pinned) {
+      if (!link.id.startsWith("hf:")) return link
+      val rest = link.id.removePrefix("hf:")
+      val colon = rest.indexOf(':')
+      if (colon <= 0) return link
+      val repoId = rest.substring(0, colon)
+      val path = rest.substring(colon + 1)
+      return link.copy(label = HfApi.prettyTitle(repoId, path, context))
+    }
+    val fresh = buildBase { context.getString(it) }.firstOrNull { it.id == link.id } ?: return link
+    return link.copy(label = fresh.label, note = fresh.note)
+  }
+
   /** Convierte un archivo del navegador HF en enlace de la lista unificada. */
   fun fromHfFile(
     repoId: String,
@@ -395,12 +414,13 @@ object DownloadLinkCatalog {
     sizeBytes: Long,
     kind: LinkKind,
     vision: Boolean = false,
+    context: Context? = null,
   ): DownloadLink {
     val fileName = HfApi.safeFileName(path)
     val mmproj = kind == LinkKind.MMPROJ
     return DownloadLink(
       id = "hf:$repoId:$path",
-      label = HfApi.prettyTitle(repoId, path),
+      label = HfApi.prettyTitle(repoId, path, context),
       url = HfApi.downloadUrl(repoId, path),
       fileName = fileName,
       sizeBytes = sizeBytes,
@@ -434,24 +454,40 @@ data class DeviceProfile(val ramBytes: Long, val soc: String) {
    * el enlazado deja claro el coste real y no solo el peso del `.gguf`. El texto coincide con la
    * etiqueta de color (amarillo = justo, rojo = demasiado grande), sin contradicciones.
    */
-  fun warningFor(link: DownloadLink, totalBytes: Long = link.sizeBytes): String? {
+  fun warningFor(link: DownloadLink, totalBytes: Long = link.sizeBytes): String? =
+    warningFor(null, link, totalBytes)
+
+  /** Aviso de la tarjeta con el idioma de [context] (los textos salen siempre del recurso). */
+  fun warningFor(context: Context?, link: DownloadLink, totalBytes: Long = link.sizeBytes): String? {
     // El proyector no se usa solo: avisar de que "supera lo recomendado" por su propio tamaño sería
     // falso en un teléfono grande. El aviso se calcula sobre el grupo modelo + proyector.
     if (link.kind == LinkKind.MMPROJ) return null
     return when (fit(totalBytes)) {
       HfFit.TIGHT ->
-        DownloadLinkCatalog.resolveString(
-          R.string.ct_catalog_warning_tight,
-          soc,
-          ramBytes / GB,
-        ) ?: "Justo para $soc con ${ramBytes / GB} GB de RAM: puede ir lento."
+        if (context != null) context.getString(R.string.ct_catalog_warning_tight, soc, ramBytes / GB)
+        else
+          DownloadLinkCatalog.resolveString(
+            R.string.ct_catalog_warning_tight,
+            soc,
+            ramBytes / GB,
+          ) ?: "Justo para $soc con ${ramBytes / GB} GB de RAM: puede ir lento."
       HfFit.TOO_BIG ->
-        DownloadLinkCatalog.resolveString(
-          R.string.ct_catalog_warning_too_big,
-          DownloadLinkFormat.size(totalBytes),
-          soc,
-          ramBytes / GB,
-        ) ?: (DownloadLinkFormat.size(totalBytes) + " no caben con holgura en $soc (${ramBytes / GB} GB): elige una cuantización menor.")
+        if (context != null)
+          context.getString(
+            R.string.ct_catalog_warning_too_big,
+            DownloadLinkFormat.size(totalBytes),
+            soc,
+            ramBytes / GB,
+          )
+        else
+          DownloadLinkCatalog.resolveString(
+            R.string.ct_catalog_warning_too_big,
+            DownloadLinkFormat.size(totalBytes),
+            soc,
+            ramBytes / GB,
+          )
+            ?: (DownloadLinkFormat.size(totalBytes) +
+              " no caben con holgura en $soc (${ramBytes / GB} GB): elige una cuantización menor.")
       else -> null
     }
   }

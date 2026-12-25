@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.asr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import android.content.res.AssetManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -118,13 +119,13 @@ class SherpaStreamingDictation(
     val t =
       Thread(
         {
-          onStatus("Cargando voz local…")
+          onStatus(appContext.getString(R.string.asr_status_loading_local))
           try {
             cargar()
             onStatus("")
           } catch (e: Throwable) {
             Log.e(TAG, "No se pudo precargar el modelo de dictado", e)
-            onError("No se pudo cargar el modelo de dictado: ${msg(e)}")
+            onError(appContext.getString(R.string.asr_err_load_dictation, msg(e)))
           }
         },
         "nexo-asr-preload",
@@ -193,16 +194,16 @@ class SherpaStreamingDictation(
   private fun escuchar(myGen: Int) {
     var aviso = listener ?: return
     if (!tienePermiso()) {
-      aviso.onError("Falta el permiso de micrófono para el dictado local.")
+      aviso.onError(appContext.getString(R.string.asr_err_mic_permission_local))
       if (myGen == generation) running = false
       return
     }
-    if (recognizer == null) aviso.onStatus("Cargando voz local…")
+    if (recognizer == null) aviso.onStatus(appContext.getString(R.string.asr_status_loading_local))
     try {
       cargar()
     } catch (e: Throwable) {
       Log.e(TAG, "No se pudo cargar el modelo de dictado", e)
-      aviso.onError("No se pudo cargar el modelo de dictado: ${msg(e)}")
+      aviso.onError(appContext.getString(R.string.asr_err_load_dictation, msg(e)))
       if (myGen == generation) running = false
       return
     }
@@ -221,13 +222,13 @@ class SherpaStreamingDictation(
           bufBytes,
         )
       } catch (e: Throwable) {
-        aviso.onError("No se pudo abrir el micrófono: ${msg(e)}")
+        aviso.onError(appContext.getString(R.string.asr_err_mic_open, msg(e)))
         if (myGen == generation) running = false
         return
       }
     if (record.state != AudioRecord.STATE_INITIALIZED) {
       record.release()
-      aviso.onError("El micrófono no está disponible para el dictado local.")
+      aviso.onError(appContext.getString(R.string.asr_err_mic_unavailable_local))
       if (myGen == generation) running = false
       return
     }
@@ -248,7 +249,7 @@ class SherpaStreamingDictation(
         listener?.let { aviso = it }
         val n = record.read(shorts, 0, shorts.size)
         if (n < 0) {
-          aviso.onError("No se pudo leer del micrófono (código $n).")
+          aviso.onError(appContext.getString(R.string.asr_err_mic_read_code, n))
           break
         }
         if (n == 0) continue
@@ -313,7 +314,7 @@ class SherpaStreamingDictation(
     } catch (e: Throwable) {
       if (running) {
         Log.e(TAG, "Error en el bucle de dictado", e)
-        aviso.onError("Dictado local: ${msg(e)}")
+        aviso.onError(appContext.getString(R.string.asr_err_dictation_local, msg(e)))
       }
     } finally {
       AudioEcho.disable(aec)
@@ -338,7 +339,7 @@ class SherpaStreamingDictation(
     val joiner = File(model.dir, "joiner.onnx")
     val tokens = File(model.dir, "tokens.txt")
     for (f in listOf(encoder, decoder, joiner, tokens)) {
-      if (!f.isFile) throw IllegalStateException("falta ${f.name}")
+      if (!f.isFile) throw IllegalStateException(appContext.getString(R.string.asr_err_missing_file, f.name))
     }
 
     val t0 = SystemClock.elapsedRealtime()

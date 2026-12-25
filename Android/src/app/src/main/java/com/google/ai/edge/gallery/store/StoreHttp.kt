@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.store
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
+
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -11,11 +15,11 @@ object StoreHttp {
 
   class HttpError(val code: Int, message: String) : Exception(message)
 
-  fun get(url: String, accept: String = "*/*"): ByteArray = request(url, "GET", null, accept)
+  fun get(url: String, accept: String = "*/*", context: Context? = null): ByteArray = request(url, "GET", null, accept, context)
 
-  fun postJson(url: String, body: String): ByteArray = request(url, "POST", body, "application/json")
+  fun postJson(url: String, body: String, context: Context? = null): ByteArray = request(url, "POST", body, "application/json", context)
 
-  private fun request(url: String, method: String, body: String?, accept: String): ByteArray {
+  private fun request(url: String, method: String, body: String?, accept: String, context: Context?): ByteArray {
     var current = url
     // Redirecciones a mano (hasta 5) para poder pasar de http a https y entre dominios (avatars.charhub.io…).
     repeat(6) {
@@ -34,11 +38,11 @@ object StoreHttp {
         }
         val code = conn.responseCode
         if (code in 300..399) {
-          val loc = conn.getHeaderField("Location") ?: throw HttpError(code, "Redirección sin destino")
+          val loc = conn.getHeaderField("Location") ?: throw HttpError(code, nexoText(context, R.string.store_http_redirect_no_target, "Redirección sin destino"))
           current = URL(URL(current), loc).toString()
           return@repeat
         }
-        if (code !in 200..299) throw HttpError(code, "El servidor respondió $code")
+        if (code !in 200..299) throw HttpError(code, nexoText(context, R.string.store_http_server_code, "El servidor respondió $code", code))
         val out = ByteArrayOutputStream()
         conn.inputStream.use { input ->
           val buf = ByteArray(16 * 1024)
@@ -46,7 +50,7 @@ object StoreHttp {
             val n = input.read(buf)
             if (n < 0) break
             out.write(buf, 0, n)
-            if (out.size() > MAX_BYTES) throw HttpError(-1, "El archivo es demasiado grande")
+            if (out.size() > MAX_BYTES) throw HttpError(-1, nexoText(context, R.string.card_err_too_large, "El archivo es demasiado grande"))
           }
         }
         return out.toByteArray()
@@ -54,6 +58,6 @@ object StoreHttp {
         conn.disconnect()
       }
     }
-    throw HttpError(-1, "Demasiadas redirecciones")
+    throw HttpError(-1, nexoText(context, R.string.store_http_too_many_redirects, "Demasiadas redirecciones"))
   }
 }

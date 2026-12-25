@@ -136,7 +136,7 @@ fun GalleryTopAppBar(
 
         // Click a button to navigate up.
         AppBarActionType.NAVIGATE_UP -> {
-          TextButton(onClick = rightAction.actionFn) { Text("Hecho") }
+          TextButton(onClick = rightAction.actionFn) { Text(stringResource(R.string.done)) }
         }
 
         else -> {}

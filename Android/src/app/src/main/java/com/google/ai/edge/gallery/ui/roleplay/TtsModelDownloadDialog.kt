@@ -105,7 +105,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
       val res =
         withContext(Dispatchers.IO) {
           runCatching {
-            val tree = HfClient.treeFiles(repo)
+            val tree = HfClient.treeFiles(repo, context)
             val mediaPipe =
               tree
                 .filter {
@@ -166,6 +166,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               HfApi.downloadUrl(repo, j.first.path), File(stage, j.second), j.first.size,
               onProgress = { done, _ -> progress = ((base + done).toFloat() / total).coerceIn(0f, 1f) },
               isCancelled = { cancelled },
+              context = context,
             )
             base += j.first.size
           }
@@ -177,7 +178,7 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             if (bos.exists()) {
               status = context.getString(R.string.rp_tts_inserting_bos)
               for (enc in encoders.filter { it.exists() }) {
-                val patched = PocketBosPatch.patch(enc.readBytes(), bos.readBytes())
+                val patched = PocketBosPatch.patch(enc.readBytes(), bos.readBytes(), context)
                 if (!patched.contentEquals(enc.readBytes())) enc.writeBytes(patched)
               }
             }
@@ -187,8 +188,8 @@ fun TtsModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
             if (tokM.exists() || tokJ.exists()) {
               status = context.getString(R.string.rp_tts_preparing_tokenizer)
               val pieces =
-                if (tokM.exists()) SentencePieceModel.parse(tokM.readBytes())
-                else SentencePieceModel.parseHfJson(tokJ.readText())
+                if (tokM.exists()) SentencePieceModel.parse(tokM.readBytes(), context)
+                else SentencePieceModel.parseHfJson(tokJ.readText(), context)
               File(stage, "vocab.json").writeText(SentencePieceModel.vocabJson(pieces))
               File(stage, "token_scores.json").writeText(SentencePieceModel.scoresJson(pieces))
             }

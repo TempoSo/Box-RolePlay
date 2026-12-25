@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.ui.apps
 import android.content.Context
 import android.os.Debug
 import android.os.SystemClock
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.Model
@@ -112,7 +113,7 @@ object BenchRunner {
           if (part.isNotEmpty() || !thought.isNullOrEmpty()) {
             if (tFirst < 0) {
               tFirst = SystemClock.elapsedRealtime()
-              onStatus("Generando…")
+              onStatus(context.getString(R.string.bench_status_generating))
             }
             chunks++
           }
@@ -134,8 +135,8 @@ object BenchRunner {
       val tEnd = SystemClock.elapsedRealtime()
       if (!ok) helper.stopResponse(model)
       errMsg?.let { return null to it }
-      if (!ok) return null to "Tiempo agotado (10 min)"
-      if (tFirst < 0) return null to "El modelo no generó nada"
+      if (!ok) return null to context.getString(R.string.bench_err_timeout)
+      if (tFirst < 0) return null to context.getString(R.string.bench_err_no_output)
       val ttft = tFirst - t0
       val total = tEnd - t0
       val perf = LastEnginePerf.stats.takeIf { engine == "GGUF" }
@@ -149,7 +150,7 @@ object BenchRunner {
     }
 
     try {
-      onStatus("Liberando memoria…")
+      onStatus(context.getString(R.string.bench_status_freeing_memory))
       unloadAll(context, mm, task, allModels)
 
       if (engine == "GGUF") {
@@ -160,7 +161,7 @@ object BenchRunner {
             kvType = c.kv, noMmap = c.noMmap, repack = c.repack, contextLength = c.ctx,
           ).sanitized()
       }
-      onStatus("Cargando $engine…")
+      onStatus(context.getString(R.string.bench_status_loading, engine))
       val tLoad = SystemClock.elapsedRealtime()
       mm.initializeModel(context = context, task = task, model = model, force = true)
       val loaded = waitFor(300_000) {
@@ -169,14 +170,14 @@ object BenchRunner {
           (st == ModelInitializationStatusType.INITIALIZED && helper.isModelReady(model))
       }
       val st = mm.uiState.value.modelInitializationStatus[model.name]?.status
-      if (!loaded || st != ModelInitializationStatusType.INITIALIZED) return@withContext fail("No cargó el modelo")
+      if (!loaded || st != ModelInitializationStatusType.INITIALIZED) return@withContext fail(context.getString(R.string.bench_err_not_loaded))
       val loadSec = (SystemClock.elapsedRealtime() - tLoad) / 1000f
 
       val samples = mutableListOf<BenchSample>()
       val total = reps + if (warmup) 1 else 0
       for (i in 0 until total) {
         val isWarm = warmup && i == 0
-        onStatus(if (isWarm) "Calentamiento (no cuenta)…" else "Pasada ${i + (if (warmup) 0 else 1)} de $reps: procesando la indicación…")
+        onStatus(if (isWarm) context.getString(R.string.bench_status_warmup) else context.getString(R.string.bench_status_pass, i + (if (warmup) 0 else 1), reps))
         if (i > 0) {
           helper.prepareForAuxInference(model)
           delay(500)
@@ -185,7 +186,7 @@ object BenchRunner {
         if (sample == null) return@withContext fail(err)
         if (!isWarm) samples.add(sample)
       }
-      val avg = BenchMath.average(samples) ?: return@withContext fail("Sin pasadas medidas")
+      val avg = BenchMath.average(samples) ?: return@withContext fail(context.getString(R.string.bench_err_no_rounds))
       BenchRow(
         model = model.name, engine = engine, ok = true, loadSec = loadSec,
         promptTokens = avg.promptTokens, promptExact = engine == "GGUF", outTokens = avg.outTokens,

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.google.ai.edge.gallery.data.local.ChatRepository
 import com.google.ai.edge.gallery.data.local.dao.CharacterDao
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.local.entities.Conversation
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
 import com.google.ai.edge.gallery.data.local.entities.UserPersona
@@ -42,15 +43,15 @@ class CharacterRepository @Inject constructor(
     suspend fun importFromUri(uri: Uri): RoleplayCharacter = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use {
             it.readNBytes(CharacterCardParser.MAX_FILE_BYTES + 1)
-        } ?: throw CharacterCardException("No se pudo abrir el archivo")
+        } ?: throw CharacterCardException(context.getString(R.string.card_err_open_file))
         importFromBytes(bytes)
     }
 
     /** Lee el archivo elegido (tarjeta o copia de seguridad) con el tope de tamaño de las copias. */
     suspend fun readBackupBytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readNBytes(BACKUP_MAX_BYTES + 1) }
-            ?: throw CharacterCardException("No se pudo abrir el archivo")
-        if (bytes.size > BACKUP_MAX_BYTES) throw CharacterCardException("El archivo es demasiado grande")
+            ?: throw CharacterCardException(context.getString(R.string.card_err_open_file))
+        if (bytes.size > BACKUP_MAX_BYTES) throw CharacterCardException(context.getString(R.string.card_err_too_large))
         bytes
     }
 
@@ -61,8 +62,8 @@ class CharacterRepository @Inject constructor(
     suspend fun importAnyFromUri(uri: Uri): List<RoleplayCharacter> = withContext(Dispatchers.IO) {
         val bytes = context.contentResolver.openInputStream(uri)?.use {
             it.readNBytes(BACKUP_MAX_BYTES + 1)
-        } ?: throw CharacterCardException("No se pudo abrir el archivo")
-        if (bytes.size > BACKUP_MAX_BYTES) throw CharacterCardException("El archivo es demasiado grande")
+        } ?: throw CharacterCardException(context.getString(R.string.card_err_open_file))
+        if (bytes.size > BACKUP_MAX_BYTES) throw CharacterCardException(context.getString(R.string.card_err_too_large))
         val isZip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
         if (!isZip) return@withContext listOf(importFromBytes(bytes))
 
@@ -91,12 +92,12 @@ class CharacterRepository @Inject constructor(
                 c.copy(avatarPath = f.absolutePath).also { characterDao.insert(it) }
             } else c
         }
-        if (created.isEmpty()) throw CharacterCardException("El zip no contiene tarjetas válidas")
+        if (created.isEmpty()) throw CharacterCardException(context.getString(R.string.card_err_zip_no_cards))
         created
     }
 
     suspend fun importFromBytes(bytes: ByteArray): RoleplayCharacter = withContext(Dispatchers.IO) {
-        val parsed = CharacterCardParser.parse(bytes)
+        val parsed = CharacterCardParser.parse(context, bytes)
         val id = UUID.randomUUID().toString()
         // Si la tarjeta venía en un PNG, esa imagen es el avatar del personaje.
         val avatarPath = parsed.avatarPng?.let { png ->
@@ -127,7 +128,7 @@ class CharacterRepository @Inject constructor(
     val copy =
       character.copy(
         id = newId,
-        name = "Copia de ${character.name}",
+        name = context.getString(R.string.rp_copy_name, character.name),
         avatarPath = copiedAvatarPath,
         createdAt = now,
         updatedAt = now,

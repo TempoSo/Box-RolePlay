@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.runtime
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.DEFAULT_MAX_TOKEN
 import com.google.ai.edge.gallery.data.DEFAULT_TEMPERATURE
@@ -53,7 +54,7 @@ object LlamaCppModelHelper : LlmModelHelper {
         val modelPath = model.getPath(context = context)
         Log.d(TAG, "Initializing llama.cpp engine for: $modelPath")
 
-        val engine = LlamaCppEngine()
+        val engine = LlamaCppEngine(context)
         // BUG-015: si el modelo es Gemma 4 (por nombre), el prompt se construye en Kotlin con la
         // plantilla de turnos canonica; el nativo la tokeniza tal cual.
         engine.setGemma4Template(com.google.ai.edge.gallery.engine.GgufChatTemplate.isGemma4(model.name))
@@ -266,13 +267,16 @@ object LlamaCppModelHelper : LlmModelHelper {
             engine = engines[model.name]
         }
         if (engine == null || !engine.isModelLoaded.get()) {
-            onError("El modelo sigue cargando (${model.name}). Vuelve a enviar el mensaje en unos segundos.")
+            onError(
+                appContext?.getString(R.string.rp_err_model_loading, model.name)
+                    ?: "El modelo sigue cargando (${model.name}). Vuelve a enviar el mensaje en unos segundos."
+            )
             return
         }
         // BUG-001: no mandar cadenas vacias al tokenizador nativo (con imágenes el texto puede
         // ir vacío y solo van los marcadores).
         if (input.isBlank() && images.isEmpty()) {
-            onError("No hay mensaje que enviar.")
+            onError(appContext?.getString(R.string.rp_err_no_message) ?: "No hay mensaje que enviar.")
             return
         }
 

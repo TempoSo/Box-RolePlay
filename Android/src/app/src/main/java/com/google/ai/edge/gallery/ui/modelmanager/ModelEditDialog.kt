@@ -53,6 +53,7 @@ import android.content.Context
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Accelerator
 import com.google.ai.edge.gallery.data.ConfigKeys
+import com.google.ai.edge.gallery.data.ModelText
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.characters.ModelOverridesStore
 import com.google.ai.edge.gallery.data.characters.RecommendedContext
@@ -135,7 +136,7 @@ fun ModelEditDialog(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
-          stringResource(R.string.misc1_edit_model_title, model.displayName.ifBlank { model.name }),
+          stringResource(R.string.misc1_edit_model_title, ModelText.displayName(appContext, model)),
           style = MaterialTheme.typography.titleLarge,
         )
         Text(

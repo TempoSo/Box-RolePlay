@@ -42,7 +42,7 @@ fun RestoreBackupDialog(contents: BackupContents, onConfirm: (Set<BackupSection>
                             checked = sec in selected,
                             onCheckedChange = { on -> selected = if (on) selected + sec else selected - sec },
                         )
-                        Text("${sec.label} (${contents.counts[sec] ?: 0})")
+                        Text("${stringResource(sec.labelRes)} (${contents.counts[sec] ?: 0})")
                     }
                 }
             }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
+import com.google.ai.edge.gallery.data.ModelText
 import com.google.ai.edge.gallery.data.RuntimeType
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.ui.common.MarkdownText
@@ -82,6 +84,7 @@ fun ModelItem(
   onEditModel: ((Model) -> Unit)? = null,
   onExpanded: (Boolean) -> Unit = {},
 ) {
+  val context = LocalContext.current
   val modelManagerUiState by modelManagerViewModel.uiState.collectAsState()
   // `remember(model)`: las listas de Compose reutilizan el estado por posición. Al borrar un
   // modelo, la tarjeta del siguiente ocupaba ese hueco y conservaba el estado del modelo borrado
@@ -161,9 +164,10 @@ fun ModelItem(
         // Show description when expanded.
         if (targetState) {
           Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (model.info.isNotEmpty()) {
+            val modelInfo = ModelText.displayInfo(context, model)
+            if (modelInfo.isNotEmpty()) {
               MarkdownText(
-                model.info,
+                modelInfo,
                 smallFontSize = true,
                 textColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),

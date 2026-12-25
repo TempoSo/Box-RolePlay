@@ -1,6 +1,8 @@
 package com.google.ai.edge.gallery.ui.roleplay
 
+import android.content.Context
 import android.net.Uri
+import com.google.ai.edge.gallery.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.gallery.data.characters.BackupContents
@@ -14,6 +16,7 @@ import com.google.ai.edge.gallery.data.characters.ScenarioStore
 import com.google.ai.edge.gallery.data.local.entities.RoleplayCharacter
 import com.google.ai.edge.gallery.data.local.entities.UserPersona
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +33,7 @@ class RoleplayViewModel @Inject constructor(
     private val memoryRepository: com.google.ai.edge.gallery.data.characters.MemoryRepository,
     scenarioStore: ScenarioStore,
     private val backup: BackupRepository,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     /** BUG-006: etiquetas de escenas para los chips del editor de personajes. */
@@ -82,12 +86,16 @@ class RoleplayViewModel @Inject constructor(
             try {
                 val list = repository.importAnyFromUri(uri)
                 _message.value =
-                    if (list.size == 1) "Personaje importado: ${list[0].name}"
-                    else "Se importaron ${list.size} personajes"
+                    if (list.size == 1) appContext.getString(R.string.rp_msg_imported_one, list[0].name)
+                    else appContext.getString(R.string.rp_msg_imported_many, list.size)
             } catch (e: CharacterCardException) {
-                _message.value = e.message ?: "No se pudo importar la tarjeta"
+                _message.value = e.message ?: appContext.getString(R.string.rp_msg_import_failed_card)
             } catch (e: Exception) {
-                _message.value = "No se pudo importar: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_import_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -107,23 +115,37 @@ class RoleplayViewModel @Inject constructor(
         try {
             val bytes = repository.readBackupBytes(uri)
             if (!backup.isZip(bytes)) {
-                RestorePlan.Done("Personaje importado: ${repository.importFromBytes(bytes).name}")
+                RestorePlan.Done(
+                    appContext.getString(
+                        R.string.rp_msg_imported_one,
+                        repository.importFromBytes(bytes).name,
+                    )
+                )
             } else {
                 val contents = backup.inspect(bytes)
-                if (contents.sections.isEmpty()) RestorePlan.Done("El .zip no contiene nada que restaurar.")
-                else RestorePlan.Choose(bytes, contents)
+                if (contents.sections.isEmpty()) {
+                    RestorePlan.Done(appContext.getString(R.string.rp_msg_restore_nothing))
+                } else RestorePlan.Choose(bytes, contents)
             }
         } catch (e: CharacterCardException) {
-            RestorePlan.Done(e.message ?: "No se pudo importar la tarjeta")
+            RestorePlan.Done(e.message ?: appContext.getString(R.string.rp_msg_import_failed_card))
         } catch (e: Exception) {
-            RestorePlan.Done("No se pudo restaurar: ${e.message ?: "error desconocido"}")
+            RestorePlan.Done(
+                appContext.getString(
+                    R.string.rp_msg_restore_failed,
+                    e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                )
+            )
         }
 
     suspend fun restoreBackup(bytes: ByteArray, selected: Set<BackupSection>): String =
         try {
             backup.restore(bytes, selected)
         } catch (e: Exception) {
-            "No se pudo restaurar: ${e.message ?: "error desconocido"}"
+            appContext.getString(
+                R.string.rp_msg_restore_failed,
+                e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+            )
         }
 
     fun save(character: RoleplayCharacter, onDone: () -> Unit) {
@@ -132,7 +154,11 @@ class RoleplayViewModel @Inject constructor(
                 repository.save(character)
                 onDone()
             } catch (e: Exception) {
-                _message.value = "No se pudo guardar: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_save_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -142,7 +168,11 @@ class RoleplayViewModel @Inject constructor(
             try {
                 personaRepository.save(persona)
             } catch (e: Exception) {
-                _message.value = "No se pudo guardar la persona: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_save_persona_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -152,7 +182,11 @@ class RoleplayViewModel @Inject constructor(
             try {
                 personaRepository.setActive(persona)
             } catch (e: Exception) {
-                _message.value = "No se pudo cambiar de persona: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_select_persona_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -162,7 +196,11 @@ class RoleplayViewModel @Inject constructor(
             try {
                 personaRepository.delete(persona)
             } catch (e: Exception) {
-                _message.value = "No se pudo borrar la persona: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_delete_persona_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -174,7 +212,11 @@ class RoleplayViewModel @Inject constructor(
         val copy = repository.duplicate(character)
         onDone(copy.id)
       } catch (e: Exception) {
-        _message.value = "No se pudo duplicar: ${e.message ?: "error desconocido"}"
+        _message.value =
+          appContext.getString(
+            R.string.rp_msg_duplicate_failed,
+            e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+          )
       }
     }
   }
@@ -184,7 +226,11 @@ class RoleplayViewModel @Inject constructor(
             try {
                 repository.delete(character)
             } catch (e: Exception) {
-                _message.value = "No se pudo borrar: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_delete_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -214,7 +260,11 @@ class RoleplayViewModel @Inject constructor(
                 val (chats, msgs) = repository.chatStats(character.id)
                 onLoaded(CharacterDetail(greetings, last?.id, last?.modelName, chats, msgs))
             } catch (e: Exception) {
-                _message.value = "No se pudo cargar el personaje: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_load_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }
@@ -231,7 +281,11 @@ class RoleplayViewModel @Inject constructor(
                 val conversation = repository.startChat(character, modelName, personaRepository.getActive(), greetingOverride = greetingOverride)
                 onReady(conversation.id)
             } catch (e: Exception) {
-                _message.value = "No se pudo abrir el chat: ${e.message ?: "error desconocido"}"
+                _message.value =
+                    appContext.getString(
+                        R.string.rp_msg_open_chat_failed,
+                        e.message ?: appContext.getString(R.string.rp_msg_unknown_error),
+                    )
             }
         }
     }

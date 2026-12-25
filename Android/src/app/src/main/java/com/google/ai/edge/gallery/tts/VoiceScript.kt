@@ -2,6 +2,7 @@ package com.google.ai.edge.gallery.tts
 
 import android.content.Context
 import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.NexoLocale
 import kotlin.math.max
 
 /**
@@ -15,6 +16,18 @@ object VoiceScript {
     "Hola, buenos días. Hoy voy a leer este texto con calma para que la voz aprenda mi forma de hablar. " +
       "Me gusta que suene natural, sin prisa y con una pausa breve entre las frases. " +
       "Así podré escuchar el resultado con claridad."
+
+  /** Versión inglesa equivalente (~10-11 s hablados), pensada para la interfaz en inglés. */
+  const val DEFAULT_EN =
+    "Hello, good morning. Today I am going to read this text slowly so the voice can learn how I speak. " +
+      "I like it to sound natural, unhurried, with a short pause between sentences. " +
+      "This way I will be able to hear the result clearly."
+
+  /** Guion de ejemplo según el código de idioma de la interfaz (español si no es inglés). */
+  fun defaultForLanguage(code: String): String = if (code == "en") DEFAULT_EN else DEFAULT
+
+  /** Guion de ejemplo en el idioma efectivo de Nexo (preferencia o idioma del sistema). */
+  fun defaultFor(context: Context): String = defaultForLanguage(NexoLocale.effectiveCode(context))
 
   enum class Fit { CORTO, IDEAL, LARGO }
 

@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.io.File
 
 /** Tipo de modelo de voz: Pocket (clona una muestra), Pocket MediaPipe, Kokoro y Supertonic. */
@@ -57,7 +58,7 @@ object TtsModels {
     val out = mutableListOf<TtsModelInfo>()
     val legacy = dirOf(context, LEGACY_ID)
     if (legacy.isDirectory && legacy.listFiles()?.any { PocketModelFiles.isPart(it.name) } == true) {
-      out.add(info(LEGACY_ID, legacy, "Modelo anterior"))
+      out.add(info(LEGACY_ID, legacy, context.getString(R.string.ttsx_model_legacy)))
     }
     root(context).listFiles { f -> f.isDirectory }?.sortedBy { it.name }?.forEach {
       out.add(info(it.name, it, it.name))

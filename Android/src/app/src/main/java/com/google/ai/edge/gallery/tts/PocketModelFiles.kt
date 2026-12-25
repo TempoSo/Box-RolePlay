@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.io.File
 
 /**
@@ -33,6 +35,14 @@ data class PocketModelFiles(
      * esperados y, si se reconocen nombres del formato v2 (`flow_lm_*`, `mimi_*`, `tokenizer.model`),
      * explica que esa carpeta cruda no vale y que hay que descargar el modelo desde la app.
      */
+    /** Como [noPartsMessage] pero con el texto en el idioma de [context]. */
+    fun noPartsMessage(context: Context, foundNames: List<String> = emptyList()): String {
+      val v2 = foundNames.any { it.startsWith("flow_lm_") || it.startsWith("mimi_") || it == "tokenizer.model" || it == "bundle.json" }
+      val expected = EXPECTED_NAMES.joinToString(", ")
+      return if (v2) context.getString(R.string.ttsx_pocket_v2_folder, expected)
+      else context.getString(R.string.ttsx_pocket_no_parts, expected)
+    }
+
     fun noPartsMessage(foundNames: List<String> = emptyList()): String {
       val v2 = foundNames.any { it.startsWith("flow_lm_") || it.startsWith("mimi_") || it == "tokenizer.model" || it == "bundle.json" }
       val expected = EXPECTED_NAMES.joinToString(", ")

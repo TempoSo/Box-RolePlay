@@ -2,6 +2,7 @@ package com.google.ai.edge.gallery.data.characters
 
 import android.content.Context
 import androidx.core.content.edit
+import com.google.ai.edge.gallery.R
 import java.io.File
 
 /**
@@ -53,6 +54,29 @@ class CharacterAppearanceStore(context: Context) {
         "forest" -> "Bosque"
         CUSTOM -> "Imagen propia"
         else -> "Ninguno"
+      }
+
+    /** Nombre visible del fondo en el idioma de la interfaz. */
+    fun labelsFor(context: Context, id: String): String =
+      when (id) {
+        "nebula" -> context.getString(R.string.appearance_wallpaper_nebula)
+        "aurora" -> context.getString(R.string.appearance_wallpaper_aurora)
+        "rain" -> context.getString(R.string.appearance_wallpaper_rain)
+        "forest" -> context.getString(R.string.appearance_wallpaper_forest)
+        CUSTOM -> context.getString(R.string.rpmain_custom_image)
+        else -> context.getString(R.string.rpmain_none)
+      }
+
+    /** Nombre visible de una expresión; el valor guardado (`Neutral`, `Feliz`…) no cambia. */
+    fun expressionLabel(context: Context, value: String): String =
+      when (value) {
+        "Neutral" -> context.getString(R.string.appearance_expression_neutral)
+        "Feliz" -> context.getString(R.string.appearance_expression_happy)
+        "Triste" -> context.getString(R.string.appearance_expression_sad)
+        "Enojada" -> context.getString(R.string.appearance_expression_angry)
+        "Sorprendida" -> context.getString(R.string.appearance_expression_surprised)
+        "Celosa" -> context.getString(R.string.appearance_expression_jealous)
+        else -> value
       }
 
     fun imagesDir(context: Context): File =

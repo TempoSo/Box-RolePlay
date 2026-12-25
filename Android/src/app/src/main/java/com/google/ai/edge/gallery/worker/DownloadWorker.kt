@@ -16,6 +16,8 @@
 
 package com.google.ai.edge.gallery.worker
 
+import com.google.ai.edge.gallery.R
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -80,11 +82,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
       val channel =
         NotificationChannel(
             FOREGROUND_NOTIFICATION_CHANNEL_ID,
-            "Descarga de modelos",
+            context.getString(R.string.sys_download_channel),
             // Make it silent.
             NotificationManager.IMPORTANCE_LOW,
           )
-          .apply { description = "Avisos de descarga de modelos" }
+          .apply { description = context.getString(R.string.sys_download_channel_desc) }
       notificationManager.createNotificationChannel(channel)
       channelCreated = true
     }
@@ -103,7 +105,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     }
 
     val fileUrl = inputData.getString(KEY_MODEL_URL)
-    val modelName = inputData.getString(KEY_MODEL_NAME) ?: "Modelo"
+    val modelName = inputData.getString(KEY_MODEL_NAME) ?: applicationContext.getString(R.string.sys_model_generic)
     val version = inputData.getString(KEY_MODEL_COMMIT_HASH)!!
     val fileName = inputData.getString(KEY_MODEL_DOWNLOAD_FILE_NAME)
     val modelDir = inputData.getString(KEY_MODEL_DOWNLOAD_MODEL_DIR)!!
@@ -343,11 +345,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
    */
   private fun createForegroundInfo(progress: Int, modelName: String? = null): ForegroundInfo {
     // Create a notification for the foreground service
-    var title = "Descargando modelo"
-    if (modelName != null) {
-      title = "Descargando \"$modelName\""
-    }
-    val content = "Descargando: $progress %"
+    val title =
+      if (modelName != null) applicationContext.getString(R.string.sys_downloading_named, modelName)
+      else applicationContext.getString(R.string.sys_downloading_model)
+    val content = applicationContext.getString(R.string.sys_downloading_progress, progress)
 
     val intent =
       Intent(applicationContext, Class.forName("com.temposo.nexo.MainActivity")).apply {

@@ -55,7 +55,7 @@ class HfBrowserViewModel @Inject constructor(@ApplicationContext private val con
         viewModelScope.launch(Dispatchers.IO) {
             _loading.value = true; _repo.value = null
             try {
-                _results.value = HfClient.search(q).also {
+                _results.value = HfClient.search(q, context).also {
                     if (it.isEmpty()) _message.value = context.getString(R.string.misc1_hf_no_results, q)
                 }
             } catch (e: Exception) {
@@ -72,7 +72,7 @@ class HfBrowserViewModel @Inject constructor(@ApplicationContext private val con
         viewModelScope.launch(Dispatchers.IO) {
             _loading.value = true
             try {
-                val f = HfClient.files(id)
+                val f = HfClient.files(id, context)
                 _files.value = f; _repo.value = id
                 if (f.isEmpty()) _message.value = context.getString(R.string.misc1_hf_empty_repo)
             } catch (e: Exception) {

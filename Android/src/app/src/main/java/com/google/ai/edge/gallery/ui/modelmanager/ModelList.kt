@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.TaskText
 import com.google.ai.edge.gallery.ui.common.ClickableLink
 import com.google.ai.edge.gallery.ui.common.RevealingText
 import com.google.ai.edge.gallery.ui.common.TaskIcon
@@ -94,6 +95,9 @@ fun ModelList(
 ) {
   // This is just to update "models" list when task.updateTrigger is updated so that the UI can
   // be properly updated.
+  val taskLabel = TaskText.label(task)
+  val taskDescription = TaskText.description(task)
+
   val models by
     remember(task) {
       derivedStateOf {
@@ -181,11 +185,11 @@ fun ModelList(
           Box(
             modifier =
               Modifier.offset(x = (20f * (1f - taskIconProgress)).dp).semantics {
-                contentDescription = task.label
+                contentDescription = taskLabel
               }
           ) {
             RevealingText(
-              text = task.label,
+              text = taskLabel,
               style =
                 headlineLargeMedium.copy(
                   brush = Brush.linearGradient(getTaskBgGradientColors(task = task))
@@ -194,7 +198,7 @@ fun ModelList(
               animationProgress = taskIconProgress,
             )
             RevealingText(
-              text = task.label,
+              text = taskLabel,
               style = headlineLargeMedium,
               textAlign = TextAlign.Center,
               animationProgress = taskLabelProgress,
@@ -224,7 +228,7 @@ fun ModelList(
 
           // Description.
           Text(
-            task.description,
+            taskDescription,
             textAlign = TextAlign.Center,
             style = bodyLargeNarrow,
             modifier =

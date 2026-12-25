@@ -16,6 +16,7 @@
 
 package com.google.ai.edge.gallery.ui.llmsingleturn
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Brush.Companion.linearGradient
 import androidx.compose.ui.graphics.Color
@@ -97,26 +98,25 @@ private val GEMINI_GRADIENT_STYLE =
 enum class PromptTemplateType(
   @StringRes val labelRes: Int,
   val config: PromptTemplateConfig,
-  val genFullPrompt: (userInput: String, inputEditorValues: Map<String, Any>) -> AnnotatedString =
-    { _, _ ->
-      AnnotatedString("")
+  val genFullPrompt: (Context, userInput: String, inputEditorValues: Map<String, Any>) -> AnnotatedString =
+    { _, userInput, _ ->
+      AnnotatedString(userInput)
     },
-  val examplePrompts: List<String> = listOf(),
+  @StringRes val examplePromptRes: List<Int> = emptyList(),
 ) {
   FREE_FORM(
     labelRes = R.string.misc1_template_free_form,
     config = PromptTemplateConfig(),
-    genFullPrompt = { userInput, _ -> AnnotatedString(userInput) },
-    examplePrompts =
+    examplePromptRes =
       listOf(
-        "Propón 3 temas para un pódcast sobre «amistades a los 20».",
-        "Esboza las secciones clave que necesita un encargo básico de diseño de logotipo.",
-        "Enumera 3 ventajas y 3 desventajas que tener en cuenta antes de comprar un reloj inteligente.",
-        "Escribe una frase breve y optimista sobre el futuro de la tecnología.",
-        "Genera 3 nombres posibles para una app móvil que ayuda a identificar plantas.",
-        "Explica en 2 frases la diferencia entre IA y aprendizaje automático.",
-        "Crea un haiku sencillo sobre un gato durmiendo al sol.",
-        "Enumera 3 formas de que los fideos instantáneos sepan mejor usando ingredientes habituales de cocina.",
+        R.string.misc1_example_free_form_1,
+        R.string.misc1_example_free_form_2,
+        R.string.misc1_example_free_form_3,
+        R.string.misc1_example_free_form_4,
+        R.string.misc1_example_free_form_5,
+        R.string.misc1_example_free_form_6,
+        R.string.misc1_example_free_form_7,
+        R.string.misc1_example_free_form_8,
       ),
   ),
   REWRITE_TONE(
@@ -134,22 +134,22 @@ enum class PromptTemplateType(
             )
           )
       ),
-    genFullPrompt = { userInput, inputEditorValues ->
+    genFullPrompt = { context, userInput, inputEditorValues ->
       val tone = inputEditorValues[InputEditorLabel.TONE.name] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
-          append("Reescribe el siguiente texto con un tono ${tone.lowercase()}: ")
+          append(context.getString(R.string.misc1_prompt_rewrite_prefix, tone.lowercase()))
         }
         append(userInput)
       }
     },
-    examplePrompts =
+    examplePromptRes =
       listOf(
-        "Hola, equipo: solo quería recordar a todos que mañana hay reunión a las 10. ¡Venid!",
-        "Nuestra nueva actualización de software incluye varias correcciones de errores y mejoras de rendimiento.",
-        "Debido a que el tiempo fue malo, decidimos posponer el evento.",
-        "Te adjunto la documentación solicitada para que la revises.",
-        "Bienvenido al equipo. Revisa los materiales de incorporación.",
+        R.string.misc1_example_rewrite_1,
+        R.string.misc1_example_rewrite_2,
+        R.string.misc1_example_rewrite_3,
+        R.string.misc1_example_rewrite_4,
+        R.string.misc1_example_rewrite_5,
       ),
   ),
   SUMMARIZE_TEXT(
@@ -168,19 +168,19 @@ enum class PromptTemplateType(
             )
           )
       ),
-    genFullPrompt = { userInput, inputEditorValues ->
+    genFullPrompt = { context, userInput, inputEditorValues ->
       val style = inputEditorValues[InputEditorLabel.STYLE.name] as String
       buildAnnotatedString {
         withStyle(GEMINI_GRADIENT_STYLE) {
-          append("Resume lo siguiente en este formato: ${style.lowercase()}: ")
+          append(context.getString(R.string.misc1_prompt_summarize_prefix, style.lowercase()))
         }
         append(userInput)
       }
     },
-    examplePrompts =
+    examplePromptRes =
       listOf(
-        "El nuevo teléfono Pixel cuenta con un sistema de cámara avanzado, con mejor rendimiento con poca luz y herramientas de edición con IA. La pantalla es más brillante y eficiente energéticamente. Funciona con el último chip Tensor, que ofrece un procesamiento más rápido y mejores funciones de seguridad. La batería también dura más y ofrece energía para todo el día a la mayoría de los usuarios.",
-        "Desde este viernes 24 de enero, los osos pandas gigantes Bao Li y Qing Bao pueden visitarse públicamente en el Parque Zoológico Nacional y el Instituto de Biología de la Conservación Smithsonian (NZCBI). Los dos osos, de 3 años, llegaron a Washington el pasado mes de octubre y pasaron un período de cuarentena antes de debutar. Según el nuevo acuerdo del NZCBI con la CWCA, Qing Bao y Bao Li permanecerán en Estados Unidos diez años, hasta abril de 2034, a cambio de una cuota anual de \$1 millón. La pareja aún es demasiado joven para reproducirse, ya que los pandas alcanzan la madurez sexual entre los 4 y los 7 años. «Ahora mismo son como adolescentes incómodos», declaró Lally a WUSA9. «Todavía faltan unos dos años para empezar a ver señales de que estén listos para aparearse».",
+        R.string.misc1_example_summarize_1,
+        R.string.misc1_example_summarize_2,
       ),
   ),
   CODE_SNIPPET(
@@ -197,19 +197,25 @@ enum class PromptTemplateType(
             )
           )
       ),
-    genFullPrompt = { userInput, inputEditorValues ->
+    genFullPrompt = { context, userInput, inputEditorValues ->
       val language = inputEditorValues[InputEditorLabel.LANGUAGE.name] as String
       buildAnnotatedString {
-        withStyle(GEMINI_GRADIENT_STYLE) { append("Escribe un fragmento de código en $language para ") }
+        withStyle(GEMINI_GRADIENT_STYLE) {
+          append(context.getString(R.string.misc1_prompt_code_prefix, language))
+        }
         append(userInput)
       }
     },
-    examplePrompts =
+    examplePromptRes =
       listOf(
-        "Crear un cuadro de alerta que diga \"¡Hola, mundo!\"",
-        "Declarar una variable inmutable llamada 'appName' con el valor \"Galería de IA\"",
-        "Imprimir los números del 1 al 5 usando un bucle for.",
-        "Escribir una función que devuelva el cuadrado de un número entero.",
+        R.string.misc1_example_code_1,
+        R.string.misc1_example_code_2,
+        R.string.misc1_example_code_3,
+        R.string.misc1_example_code_4,
       ),
-  ),
+  );
+
+  /** Ejemplos visibles en el idioma de la interfaz. */
+  fun examplePrompts(context: Context): List<String> =
+    examplePromptRes.map { context.getString(it) }
 }

@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.asr
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import android.net.Uri
 import android.util.Log
 import com.google.ai.edge.gallery.data.Model
@@ -47,11 +48,11 @@ class WhisperTranscriber(private val context: Context) {
         }
       if (motor == null) {
         return@withLock Result.failure(
-          IllegalStateException("No se pudo cargar el modelo Whisper. Descárgalo de nuevo en «Modelos».")
+          IllegalStateException(context.getString(R.string.asr_err_load_whisper))
         )
       }
       if (audio.samples.isEmpty()) {
-        return@withLock Result.failure(IllegalStateException("El audio está vacío."))
+        return@withLock Result.failure(AsrEmptyTranscriptionException(context.getString(R.string.asr_err_empty_audio)))
       }
 
       val ventanas = WhisperAudio.windows(audio.samples)
@@ -73,7 +74,7 @@ class WhisperTranscriber(private val context: Context) {
 
       val salida = texto.toString().trim()
       if (salida.isEmpty()) {
-        Result.failure(IllegalStateException("No se entendió nada en el audio."))
+        Result.failure(AsrEmptyTranscriptionException(context.getString(R.string.asr_err_empty_audio_result)))
       } else {
         Result.success(salida)
       }
@@ -90,7 +91,7 @@ class WhisperTranscriber(private val context: Context) {
     val audio =
       withContext(Dispatchers.IO) { WhisperAudio.decodeTo16k(context, uri) }
         ?: return Result.failure(
-          IllegalStateException("No se pudo abrir ese audio. Prueba con un .wav, .mp3 o .m4a.")
+          IllegalStateException(context.getString(R.string.asr_err_open_audio))
         )
     return transcribe(model, audio, language, onProgress)
   }

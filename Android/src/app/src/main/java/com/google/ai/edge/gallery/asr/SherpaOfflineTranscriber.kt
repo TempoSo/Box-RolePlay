@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.asr
 
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
     onProgress: (Float) -> Unit = {},
   ): Result<String> = withContext(Dispatchers.Default) {
     if (audio.samples.isEmpty()) {
-      return@withContext Result.failure(IllegalStateException("El audio está vacío."))
+      return@withContext Result.failure(AsrEmptyTranscriptionException(context.getString(R.string.asr_err_empty_audio)))
     }
 
     val trozos =
@@ -59,7 +60,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
           }
         if (motor == null) {
           return@synchronized Result.failure(
-            IllegalStateException("No se pudo cargar Parakeet. Descárgalo de nuevo en «Modelos».")
+            IllegalStateException(context.getString(R.string.asr_err_load_parakeet_models))
           )
         }
 
@@ -67,7 +68,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
         trozos.forEachIndexed { i, trozo ->
           // El README del export avisa de que las grabaciones bajas fallan: se normaliza cada trozo.
           val parte =
-            SherpaOffline.transcribe(motor, OfflineAudio.normalizeGain(trozo), audio.sampleRate)
+            SherpaOffline.transcribe(motor, OfflineAudio.normalizeGain(trozo), audio.sampleRate, context)
           if (parte.isNotEmpty()) {
             if (texto.isNotEmpty()) texto.append(' ')
             texto.append(parte)
@@ -77,7 +78,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
 
         val salida = texto.toString().trim()
         if (salida.isEmpty()) {
-          Result.failure(IllegalStateException("No se entendió nada en el audio."))
+          Result.failure(AsrEmptyTranscriptionException(context.getString(R.string.asr_err_empty_audio_result)))
         } else {
           Result.success(salida)
         }
@@ -99,7 +100,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
     val audio =
       withContext(Dispatchers.IO) { WhisperAudio.decodeTo16k(context, uri) }
         ?: return Result.failure(
-          IllegalStateException("No se pudo abrir ese audio. Prueba con un .wav, .mp3 o .m4a.")
+          IllegalStateException(context.getString(R.string.asr_err_open_audio))
         )
     return transcribe(model, audio, onProgress)
   }
@@ -114,7 +115,7 @@ class SherpaOfflineTranscriber(private val context: Context) {
     }
     recognizer = null
     key = null
-    return SherpaOffline.load(dir, threads).also {
+    return SherpaOffline.load(dir, threads, context).also {
       recognizer = it
       key = dir.absolutePath
     }

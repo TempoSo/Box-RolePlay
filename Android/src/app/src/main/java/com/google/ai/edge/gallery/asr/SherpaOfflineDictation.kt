@@ -1,6 +1,7 @@
 package com.google.ai.edge.gallery.asr
 
 import android.Manifest
+import com.google.ai.edge.gallery.R
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
@@ -86,13 +87,13 @@ class SherpaOfflineDictation(
     val t =
       Thread(
         {
-          onStatus("Cargando Parakeet (la primera vez tarda)…")
+          onStatus(appContext.getString(R.string.asr_status_loading_parakeet))
           try {
             cargar()
             onStatus("")
           } catch (e: Throwable) {
             Log.e(TAG, "No se pudo precargar Parakeet", e)
-            onError("No se pudo cargar Parakeet: ${msg(e)}")
+            onError(appContext.getString(R.string.asr_err_load_parakeet, msg(e)))
           }
         },
         "nexo-parakeet-preload",
@@ -187,23 +188,23 @@ class SherpaOfflineDictation(
   @SuppressLint("MissingPermission")
   private fun grabar(myGen: Int) {
     if (!tienePermiso()) {
-      terminar(myGen, Result.failure(IllegalStateException("Falta el permiso de micrófono.")))
+      terminar(myGen, Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_permission))))
       return
     }
     val inicial = listener ?: return
-    if (recognizer == null) inicial.onStatus("Cargando Parakeet (la primera vez tarda)…")
+    if (recognizer == null) inicial.onStatus(appContext.getString(R.string.asr_status_loading_parakeet))
     try {
       cargar()
     } catch (e: Throwable) {
       Log.e(TAG, "No se pudo cargar Parakeet", e)
       terminar(
         myGen,
-        Result.failure(IllegalStateException("No se pudo cargar Parakeet: ${msg(e)}")),
+        Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_load_parakeet, msg(e)))),
       )
       return
     }
     if (myGen != generation) return
-    listener?.onStatus("Escuchando… habla y calla para transcribir.")
+    listener?.onStatus(appContext.getString(R.string.asr_status_listening_offline))
 
     val minBuf =
       AudioRecord.getMinBufferSize(
@@ -223,13 +224,13 @@ class SherpaOfflineDictation(
       } catch (e: Throwable) {
         terminar(
           myGen,
-          Result.failure(IllegalStateException("No se pudo abrir el micrófono: ${msg(e)}")),
+          Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_open, msg(e)))),
         )
         return
       }
     if (record.state != AudioRecord.STATE_INITIALIZED) {
       runCatching { record.release() }
-      terminar(myGen, Result.failure(IllegalStateException("El micrófono no está disponible.")))
+      terminar(myGen, Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_unavailable))))
       return
     }
 
@@ -253,7 +254,7 @@ class SherpaOfflineDictation(
         if (n < 0) {
           terminar(
             myGen,
-            Result.failure(IllegalStateException("No se pudo leer del micrófono ($n).")),
+            Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_read, n))),
           )
           return
         }
@@ -289,13 +290,13 @@ class SherpaOfflineDictation(
               }
             } else {
               // Un golpe, una tos o una palabra suelta: se descarta y se sigue escuchando.
-              if (!continuo) aviso.onStatus("Se oyó muy poco; sigo escuchando…")
+              if (!continuo) aviso.onStatus(appContext.getString(R.string.asr_status_heard_little))
               fill = 0
               gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
               speechNotified = false
             }
           SpeechGate.Decision.NO_SPEECH -> {
-            if (!continuo) aviso.onStatus("No se oyó nada; sigo escuchando…")
+            if (!continuo) aviso.onStatus(appContext.getString(R.string.asr_status_heard_nothing))
             fill = 0
             gate = SpeechGate(maxSpeechMs = MAX_TURN_MS)
             speechNotified = false
@@ -342,18 +343,18 @@ class SherpaOfflineDictation(
       return
     }
 
-    listener?.onStatus("Transcribiendo el turno con Parakeet…")
+    listener?.onStatus(appContext.getString(R.string.asr_status_transcribing_parakeet))
     val rec = recognizer
     val resultado =
       try {
         if (rec == null) {
-          Result.failure(IllegalStateException("Parakeet no está cargado."))
+          Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_parakeet_not_loaded)))
         } else {
           // Parakeet es sensible a las grabaciones bajas: se normaliza el pico antes de decodificar.
           val audio = OfflineAudio.normalizeGain(audio)
-          val texto = synchronized(ioLock) { SherpaOffline.transcribe(rec, audio) }
+          val texto = synchronized(ioLock) { SherpaOffline.transcribe(rec, audio, context = appContext) }
           if (texto.isBlank()) {
-            Result.failure(IllegalStateException("No se entendió nada en el turno."))
+            Result.failure(AsrEmptyTranscriptionException(appContext.getString(R.string.asr_err_empty_turn)))
           } else {
             Result.success(texto)
           }
@@ -373,12 +374,12 @@ class SherpaOfflineDictation(
       val resultado =
         try {
           if (rec == null) {
-            Result.failure(IllegalStateException("Parakeet no está cargado."))
+            Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_parakeet_not_loaded)))
           } else {
             val audio = OfflineAudio.normalizeGain(samples)
-            val texto = synchronized(ioLock) { SherpaOffline.transcribe(rec, audio) }
+            val texto = synchronized(ioLock) { SherpaOffline.transcribe(rec, audio, context = appContext) }
             if (texto.isBlank()) {
-              Result.failure(IllegalStateException("No se entendió nada en el turno."))
+              Result.failure(AsrEmptyTranscriptionException(appContext.getString(R.string.asr_err_empty_turn)))
             } else {
               Result.success(texto)
             }
@@ -392,8 +393,8 @@ class SherpaOfflineDictation(
       resultado
         .onSuccess { texto -> if (texto.isNotBlank()) aviso.onUtterance(texto) }
         .onFailure { e ->
-          val mensaje = e.message ?: "No se pudo transcribir el turno."
-          if (!mensaje.contains("No se entendió", ignoreCase = true)) aviso.onError(mensaje)
+          val mensaje = e.message ?: appContext.getString(R.string.asr_err_transcribe_turn)
+          if (e !is AsrEmptyTranscriptionException) aviso.onError(mensaje)
         }
     }
   }
@@ -408,8 +409,8 @@ class SherpaOfflineDictation(
     resultado
       .onSuccess { texto -> if (texto.isNotBlank()) aviso.onUtterance(texto) }
       .onFailure { e ->
-        val mensaje = e.message ?: "No se pudo transcribir el turno."
-        if (!(continuo && mensaje.contains("No se entendió", ignoreCase = true))) {
+        val mensaje = e.message ?: appContext.getString(R.string.asr_err_transcribe_turn)
+        if (!(continuo && e is AsrEmptyTranscriptionException)) {
           aviso.onError(mensaje)
         }
       }
@@ -417,7 +418,7 @@ class SherpaOfflineDictation(
 
   private fun cargar() {
     synchronized(ioLock) {
-      if (recognizer == null) recognizer = SherpaOffline.load(model.dir, threads)
+      if (recognizer == null) recognizer = SherpaOffline.load(model.dir, threads, appContext)
     }
   }
 

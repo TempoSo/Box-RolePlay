@@ -278,8 +278,9 @@ object MediaPipePocketModelFiles {
     bytes: ByteArray,
     wantedId: String,
     displayName: String = wantedId,
+    context: Context? = null,
   ): String {
-    PocketPktv.validate(bytes)?.let { error(it) }
+    (if (context != null) PocketPktv.validate(context, bytes) else PocketPktv.validate(bytes))?.let { error(it) }
     val dir = voicesDir(modelDir)
     val base = voiceIdFromName(wantedId)
     var id = base

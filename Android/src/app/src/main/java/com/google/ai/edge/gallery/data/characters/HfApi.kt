@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.data.characters
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
 import java.net.URLEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -23,7 +26,21 @@ enum class HfFit {
   TOO_BIG,
   UNKNOWN;
 
-  /** Texto corto de la etiqueta de ajuste, igual en Descargas y en Hugging Face. */
+  /** Recurso del texto corto de la etiqueta de ajuste (Descargas y Hugging Face). */
+  @get:StringRes
+  val labelRes: Int
+    get() =
+      when (this) {
+        GOOD -> R.string.fit_label_good
+        TIGHT -> R.string.fit_label_tight
+        TOO_BIG -> R.string.fit_label_too_big
+        UNKNOWN -> R.string.fit_label_unknown
+      }
+
+  /** Texto corto con el idioma del contexto actual. */
+  fun label(context: Context): String = context.getString(labelRes)
+
+  /** Texto corto heredado sin contexto (pruebas y respaldos). */
   val label: String
     get() =
       when (this) {
@@ -118,16 +135,23 @@ object HfApi {
      * pegado. Ej.: "unsloth/gemma-4-E4B-it-GGUF" + "gemma-4-E4B-it-UD-Q4_K_M.gguf" se muestra como
      * "Gemma 4 E4B · Q4_K_M". Los proyectores se resumen como "Visión (mmproj F16)".
      */
-    fun prettyTitle(repoId: String, path: String): String {
+    fun prettyTitle(repoId: String, path: String, context: Context? = null): String {
       val fileName = path.substringAfterLast('/')
       val quant = quant(fileName)
       val isMmproj = fileName.lowercase().contains("mmproj")
       val stem = titleStem(fileName.substringBeforeLast('.'))
       val repoStem = titleStem(repoId.substringAfterLast('/'))
       val base = if (stem.length >= 3 && !stem.equals("model", ignoreCase = true)) stem else repoStem
-      val title = capitalizeWords(base.ifBlank { "Modelo" })
+      val fallback = context?.getString(R.string.hf_model_fallback) ?: "Modelo"
+      val title = capitalizeWords(base.ifBlank { fallback })
       return when {
-        isMmproj -> if (quant != null) "Visión (mmproj $quant)" else "Visión (mmproj)"
+        isMmproj ->
+          when {
+            context != null && quant != null -> context.getString(R.string.hf_vision_mmproj, quant)
+            context != null -> context.getString(R.string.hf_vision_mmproj_no_quant)
+            quant != null -> "Visión (mmproj $quant)"
+            else -> "Visión (mmproj)"
+          }
         quant != null && !title.contains(quant, ignoreCase = true) -> "$title · $quant"
         else -> title
       }

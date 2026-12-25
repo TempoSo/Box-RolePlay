@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
@@ -96,6 +97,7 @@ import com.google.ai.edge.gallery.tts.KokoroVoiceMix
 import com.google.ai.edge.gallery.tts.KokoroVoices
 import com.google.ai.edge.gallery.tts.MediaPipePocketModelFiles
 import com.google.ai.edge.gallery.tts.PocketPktv
+import com.google.ai.edge.gallery.tts.TtsSamples
 import com.google.ai.edge.gallery.tts.SupertonicVoiceStyle
 import com.google.ai.edge.gallery.tts.SupertonicVoices
 import com.google.ai.edge.gallery.tts.TtsManager
@@ -499,7 +501,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         return@launch
       }
       val (data, directWav) = loaded
-      val base = VoiceLibrary.nameFromFileName(name)
+      val base = VoiceLibrary.nameFromFileName(context, name)
       ingest(data, if (directWav) name else "$base.wav", asTake)
     }
   }
@@ -612,7 +614,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
           Toast.makeText(context, context.getString(R.string.vs_toast_style_convert_failed), Toast.LENGTH_LONG).show()
           return@launch
         }
-        val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_supertonic_name)) }
+        val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(context, display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_supertonic_name)) }
         val saved =
           withContext(Dispatchers.IO) {
             store.addSupertonicStyle(bytes, name, parseTags(importTags), importNotes, importLanguage)
@@ -647,7 +649,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         if (bytes == null) {
           Toast.makeText(context, context.getString(R.string.vs_toast_file_read_failed), Toast.LENGTH_LONG).show()
         } else {
-          val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_pktv_voice_name)) }
+          val name = importName.trim().ifBlank { VoiceLibrary.nameFromFileName(context, display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_pktv_voice_name)) }
           val saved =
             withContext(Dispatchers.IO) {
               store.addMediaPipeVoice(bytes, name, parseTags(importTags), importNotes, importLanguage)
@@ -702,8 +704,8 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         val preparado =
           withContext(Dispatchers.IO) {
             runCatching {
-              val recipe = KokoroVoiceMix.parseJson(json, available)
-              val bytes = KokoroVoiceMix.mezclarDesdeArchivo(files.voices, recipe)
+              val recipe = KokoroVoiceMix.parseJson(json, available, context)
+              val bytes = KokoroVoiceMix.mezclarDesdeArchivo(files.voices, recipe, context)
               recipe to bytes
             }
           }
@@ -716,7 +718,7 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
         val (recipe, bytes) = par
         val name =
           importName.trim().ifBlank {
-            recipe.name.ifBlank { VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_kokoro_mix_name)) }
+            recipe.name.ifBlank { VoiceLibrary.nameFromFileName(context, display ?: uri.lastPathSegment ?: context.getString(R.string.vs_default_kokoro_mix_name)) }
           }
         val notes = importNotes.trim().ifBlank { context.getString(R.string.vs_kokoro_mix_notes, recipe.summary()) }
         val saved =
@@ -1181,9 +1183,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                   },
                 modifier = Modifier.weight(1f),
               )
-              TextButton(onClick = { changeConfig(config.copy(script = VoiceScript.DEFAULT)) }) {
-                Icon(Icons.Rounded.Delete, null)
-                Text(stringResource(R.string.vs_delete))
+              TextButton(onClick = { changeConfig(config.copy(script = VoiceScript.defaultFor(context))) }) {
+                Icon(Icons.Rounded.Refresh, null)
+                Text(stringResource(R.string.vs_script_restore_default))
               }
             }
             Text(
@@ -1351,9 +1353,9 @@ fun VoiceStudioScreen(onBack: () -> Unit) {
                             playing = key
                             val sample =
                               when (voice.engine) {
-                                Voice.ENGINE_SUPERTONIC -> SupertonicVoices.sample(defaultVoiceStore.supertonicLang())
+                                Voice.ENGINE_SUPERTONIC -> SupertonicVoices.sample(voice.language.ifBlank { defaultVoiceStore.supertonicLang() })
                                 Voice.ENGINE_KOKORO -> KokoroVoices.sample(TtsVoiceRef.kokoroFileLang(voice.ref).orEmpty())
-                                else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+                                else -> TtsSamples.forVoice(context, voice.language)
                               }
                             TtsManager.speakAs(context, sample, voiceRef)
                           }

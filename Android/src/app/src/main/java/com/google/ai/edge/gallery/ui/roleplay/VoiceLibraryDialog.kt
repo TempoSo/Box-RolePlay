@@ -112,7 +112,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                 val display =
                     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-                setPending(Pending(bytes, VoiceLibrary.nameFromFileName(display ?: uri.lastPathSegment), (pcm.seconds * 1000).toLong()))
+                setPending(Pending(bytes, VoiceLibrary.nameFromFileName(context, display ?: uri.lastPathSegment), (pcm.seconds * 1000).toLong()))
             }
         }
 
@@ -281,7 +281,7 @@ fun VoiceLibraryDialog(onDismiss: () -> Unit, currentPath: String? = null, onPic
                             Text(
                                 buildList {
                                     add(VoiceLibrary.formatDuration(v.durationMs))
-                                    VoiceLibrary.languageName(v.language).takeIf { it.isNotEmpty() }?.let { add(it) }
+                                    VoiceLibrary.languageName(context, v.language).takeIf { it.isNotEmpty() }?.let { add(it) }
                                     addAll(v.tags.map { VoiceLibrary.tagLabel(context, it) })
                                 }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,

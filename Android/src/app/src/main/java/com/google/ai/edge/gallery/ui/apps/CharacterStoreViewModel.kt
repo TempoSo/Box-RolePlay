@@ -113,7 +113,7 @@ constructor(
     val q = StoreQuery(text = text.value, sort = _sort.value, page = target, nsfw = _nsfw.value)
     viewModelScope.launch {
       try {
-        val res = withContext(Dispatchers.IO) { CharacterStore.searchPage(q) }
+        val res = withContext(Dispatchers.IO) { CharacterStore.searchPage(q, appContext) }
         _results.value = res.cards
         _page.value = target
         _totalPages.value = StorePager.totalPages(res.total, q.pageSize)
@@ -137,7 +137,7 @@ constructor(
     val q = StoreQuery(text = text.value, sort = _sort.value, page = target, nsfw = _nsfw.value)
     viewModelScope.launch {
       try {
-        val res = withContext(Dispatchers.IO) { CharacterStore.searchPage(q) }
+        val res = withContext(Dispatchers.IO) { CharacterStore.searchPage(q, appContext) }
         _results.value = res.cards
         _page.value = target
         _totalPages.value = StorePager.totalPages(res.total, q.pageSize)
@@ -158,12 +158,16 @@ constructor(
     _busyId.value = card.id
     viewModelScope.launch {
       try {
-        val bytes = withContext(Dispatchers.IO) { CharacterStore.download(card) }
-        _preview.value = CharacterStore.preview(card, bytes)
+        val bytes = withContext(Dispatchers.IO) { CharacterStore.download(card, appContext) }
+        _preview.value = CharacterStore.preview(card, bytes, appContext)
       } catch (e: CharacterCardException) {
-        _message.value = e.message ?: "La tarjeta no es válida"
+        _message.value = e.message ?: appContext.getString(R.string.sys_store_invalid_card)
       } catch (e: Exception) {
-        _message.value = "No se pudo descargar: ${e.message ?: "error"}"
+        _message.value =
+          appContext.getString(
+            R.string.sys_store_download_failed,
+            e.message ?: appContext.getString(R.string.sys_store_error),
+          )
       } finally {
         _busyId.value = null
       }
@@ -187,11 +191,15 @@ constructor(
         val c = repository.importFromBytes(bytes)
         prefs.markAdded(card.id)
         _added.value = prefs.added()
-        _message.value = "Añadido: ${c.name}"
+        _message.value = appContext.getString(R.string.sys_store_added, c.name)
       } catch (e: CharacterCardException) {
-        _message.value = e.message ?: "La tarjeta no es válida"
+        _message.value = e.message ?: appContext.getString(R.string.sys_store_invalid_card)
       } catch (e: Exception) {
-        _message.value = "No se pudo importar: ${e.message ?: "error"}"
+        _message.value =
+          appContext.getString(
+            R.string.sys_store_import_failed,
+            e.message ?: appContext.getString(R.string.sys_store_error),
+          )
       } finally {
         _busyId.value = null
       }
@@ -203,18 +211,23 @@ constructor(
     _busyId.value = "link"
     viewModelScope.launch {
       try {
-        val first = CharacterStore.resolve(link)
+        val first = CharacterStore.resolve(link, appContext)
         if (first.site == LinkTarget.Site.CHUB_LORE) {
-          _pendingLore.value = withContext(Dispatchers.IO) { CharacterStore.downloadLorebook(first.id) }
+          _pendingLore.value = withContext(Dispatchers.IO) { CharacterStore.downloadLorebook(first.id, appContext) }
         } else {
-          val (target, bytes) = withContext(Dispatchers.IO) { CharacterStore.downloadLink(link) }
+          val (target, bytes) = withContext(Dispatchers.IO) { CharacterStore.downloadLink(link, appContext) }
           val c = repository.importFromBytes(bytes)
-          _message.value = "Añadido desde ${target.site.label}: ${c.name}"
+          _message.value =
+            appContext.getString(R.string.sys_store_added_from, target.site.label, c.name)
         }
       } catch (e: CharacterCardException) {
-        _message.value = e.message ?: "La tarjeta no es válida"
+        _message.value = e.message ?: appContext.getString(R.string.sys_store_invalid_card)
       } catch (e: Exception) {
-        _message.value = "No se pudo descargar: ${e.message ?: "error"}"
+        _message.value =
+          appContext.getString(
+            R.string.sys_store_download_failed,
+            e.message ?: appContext.getString(R.string.sys_store_error),
+          )
       } finally {
         _busyId.value = null
       }
@@ -231,9 +244,14 @@ constructor(
       try {
         val c = repository.getById(characterId) ?: return@launch
         repository.save(c.copy(characterBookJson = LorebookConvert.merge(c.characterBookJson, lore)))
-        _message.value = "Libro de contexto «${lore.name}» (${lore.entryCount} entradas) añadido a ${c.name}"
+        _message.value =
+          appContext.getString(R.string.sys_store_lore_added, lore.name, lore.entryCount, c.name)
       } catch (e: Exception) {
-        _message.value = "No se pudo añadir el libro de contexto: ${e.message ?: "error"}"
+        _message.value =
+          appContext.getString(
+            R.string.sys_store_lore_failed,
+            e.message ?: appContext.getString(R.string.sys_store_error),
+          )
       }
     }
   }

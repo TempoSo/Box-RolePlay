@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
+
 import android.content.res.AssetManager
 import android.util.Log
 
@@ -16,6 +20,7 @@ class SherpaKokoroEngine(
   private val lang: String,
   /** La voz es china (activa las reglas de normalización de números/fechas en chino). */
   private val chinese: Boolean = false,
+  private val context: Context? = null,
 ) {
   private val pkg = "com.k2fsa.sherpa.onnx."
   private var tts: Any? = null
@@ -43,7 +48,14 @@ class SherpaKokoroEngine(
   private fun Any.set(property: String, value: Any?) {
     val setter = "set" + property.replaceFirstChar { it.uppercase() }
     val m = javaClass.methods.firstOrNull { it.name == setter && it.parameterCount == 1 }
-      ?: error("sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)")
+      ?: error(
+        nexoText(
+          context,
+          R.string.ttsx_err_engine_outdated,
+          "sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)",
+          "$setter en ${javaClass.simpleName}",
+        )
+      )
     m.invoke(this, value)
   }
 
@@ -59,7 +71,15 @@ class SherpaKokoroEngine(
   @Synchronized
   fun load() {
     if (tts != null) return
-    if (!isLibraryAvailable()) error("Falta la librería sherpa-onnx con soporte de Kokoro (app/libs/sherpa-onnx.aar).")
+    if (!isLibraryAvailable()) {
+      error(
+        nexoText(
+          context,
+          R.string.ttsx_err_kokoro_library,
+          "Falta la librería sherpa-onnx con soporte de Kokoro (app/libs/sherpa-onnx.aar).",
+        )
+      )
+    }
     // Los lexicon del modelo cubren inglés y chino. Para español se generan fonemas en [generate]; el
     // lexicon se pasa igualmente para que la vía antigua siga funcionando si el fonemizador no está listo.
     val attempts = if (lang.isNotEmpty()) listOf(false, true) else listOf(true)
@@ -80,7 +100,16 @@ class SherpaKokoroEngine(
         tts = null
       }
     }
-    throw IllegalStateException("No se pudo cargar Kokoro: ${last?.message ?: last}", last)
+    val detail = last?.message ?: last.toString()
+    throw IllegalStateException(
+      nexoText(
+        context,
+        R.string.ttsx_err_kokoro_load,
+        "No se pudo cargar Kokoro: $detail",
+        detail,
+      ),
+      last,
+    )
   }
 
   private fun create(withLexicon: Boolean) {
@@ -111,7 +140,11 @@ class SherpaKokoroEngine(
 
   /** Genera [text] con la voz [sid]; [onSamples] recibe trozos de audio y devuelve false para parar. */
   fun generate(text: String, sid: Int, speed: Float, onSamples: (FloatArray) -> Boolean) {
-    val engine = tts ?: error("El motor de voz no está cargado")
+    val engine =
+      tts
+        ?: error(
+          nexoText(context, R.string.ttsx_err_not_loaded, "El motor de voz no está cargado")
+        )
     val safeSid = if (numSpeakers > 0) sid.coerceIn(0, numSpeakers - 1) else sid
     var total = 0
     val callback = ChunkCallback { samples -> total += samples.size; onSamples(samples) }
@@ -131,7 +164,14 @@ class SherpaKokoroEngine(
         engine.javaClass.methods.firstOrNull {
           it.name == "generateWithConfigAndCallback" && it.parameterCount == 3
         }
-          ?: error("sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)")
+          ?: error(
+            nexoText(
+              context,
+              R.string.ttsx_err_engine_outdated,
+              "sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)",
+              "generateWithConfigAndCallback",
+            )
+          )
       val ipa = buildString { phonemes.forEach { appendCodePoint(it) } }
       Log.i("AGLTts", "Kokoro fonemas: «${text.take(80)}» → $ipa")
       method.invoke(engine, text, config, callback)
@@ -139,7 +179,14 @@ class SherpaKokoroEngine(
     } else {
       val method =
         engine.javaClass.methods.firstOrNull { it.name == "generateWithCallback" && it.parameterCount == 4 }
-          ?: error("sherpa-onnx: falta generateWithCallback (¿versión de la librería antigua?)")
+          ?: error(
+            nexoText(
+              context,
+              R.string.ttsx_err_engine_outdated,
+              "sherpa-onnx: falta generateWithCallback (¿versión de la librería antigua?)",
+              "generateWithCallback",
+            )
+          )
       method.invoke(engine, text, safeSid, speed, callback)
     }
 

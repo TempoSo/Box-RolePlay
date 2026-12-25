@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.data.characters
 
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,12 +17,12 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** Qué partes de la app puede llevar una copia de seguridad (BUG-038). */
-enum class BackupSection(val id: String, val label: String) {
-    CHARACTERS("characters", "Personajes"),
-    MEMORIES("memories", "Recuerdos"),
-    PERSONAS("personas", "Personas"),
-    PRESETS("presets", "Presets (motor y muestreo)"),
-    SCENES("scenes", "Escenas"),
+enum class BackupSection(val id: String, val label: String, @StringRes val labelRes: Int) {
+    CHARACTERS("characters", "Personajes", R.string.backup_section_characters),
+    MEMORIES("memories", "Recuerdos", R.string.backup_section_memories),
+    PERSONAS("personas", "Personas", R.string.backup_section_personas),
+    PRESETS("presets", "Presets (motor y muestreo)", R.string.backup_section_presets),
+    SCENES("scenes", "Escenas", R.string.backup_section_scenes),
 }
 
 data class MemoryDto(val id: String, val characterId: String, val content: String, val createdAt: Long)

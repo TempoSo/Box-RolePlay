@@ -158,10 +158,10 @@ object DownloadLinkFormat {
   }
 
   /** Texto de la tarjeta: "42% · 1.240 de 2.583 MB · 8,2 MB/s · ETA 3 min". */
-  fun progress(link: DownloadLink): String =
+  fun progress(link: DownloadLink, ofLabel: String = "de"): String =
     buildString {
       val percent = (link.fraction * 100f).toInt()
-      append("$percent% · ${mb(link.receivedBytes)} de ${mb(link.sizeBytes)}")
+      append("$percent% · ${mb(link.receivedBytes)} $ofLabel ${mb(link.sizeBytes)}")
       if (link.state == LinkState.DOWNLOADING) {
         append(" · ${speed(link.bytesPerSecond)} · ETA ${eta(link.remainingMs)}")
       }

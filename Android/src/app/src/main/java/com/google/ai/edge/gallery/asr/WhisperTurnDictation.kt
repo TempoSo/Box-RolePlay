@@ -3,6 +3,7 @@ package com.google.ai.edge.gallery.asr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import com.google.ai.edge.gallery.R
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -113,7 +114,7 @@ class WhisperTurnDictation(
   @SuppressLint("MissingPermission")
   private fun grabar(myToken: Int) {
     if (!tienePermiso()) {
-      terminar(Result.failure(IllegalStateException("Falta el permiso de micrófono.")), myToken)
+      terminar(Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_permission))), myToken)
       return
     }
 
@@ -133,12 +134,12 @@ class WhisperTurnDictation(
           maxOf(minBuf, CHUNK_SAMPLES * 2 * 3),
         )
       } catch (e: Throwable) {
-        terminar(Result.failure(IllegalStateException("No se pudo abrir el micrófono: ${msg(e)}")), myToken)
+        terminar(Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_open, msg(e)))), myToken)
         return
       }
     if (record.state != AudioRecord.STATE_INITIALIZED) {
       runCatching { record.release() }
-      terminar(Result.failure(IllegalStateException("El micrófono no está disponible.")), myToken)
+      terminar(Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_unavailable))), myToken)
       return
     }
 
@@ -164,7 +165,7 @@ class WhisperTurnDictation(
         val aviso = listener ?: break
         val n = record.read(shorts, 0, shorts.size)
         if (n < 0) {
-          terminar(Result.failure(IllegalStateException("No se pudo leer del micrófono ($n).")), myToken)
+          terminar(Result.failure(IllegalStateException(appContext.getString(R.string.asr_err_mic_read, n))), myToken)
           return
         }
         if (n == 0) continue
@@ -206,14 +207,14 @@ class WhisperTurnDictation(
               }
             } else {
               // Un golpe, una tos o una palabra suelta: se descarta y se sigue escuchando.
-              if (!continuo) aviso.onStatus("Se oyó muy poco; sigo escuchando…")
+              if (!continuo) aviso.onStatus(appContext.getString(R.string.asr_status_heard_little))
               fill = 0
               gate = SpeechGate()
               speechNotified = false
             }
           SpeechGate.Decision.NO_SPEECH -> {
             // Silencio largo: se reinicia la ventana sin cerrar el micrófono.
-            if (!continuo) aviso.onStatus("No se oyó nada; sigo escuchando…")
+            if (!continuo) aviso.onStatus(appContext.getString(R.string.asr_status_heard_nothing))
             fill = 0
             gate = SpeechGate()
             speechNotified = false
@@ -254,7 +255,7 @@ class WhisperTurnDictation(
       return
     }
 
-    listener?.onStatus("Transcribiendo el turno con Whisper…")
+    listener?.onStatus(appContext.getString(R.string.asr_status_transcribing_whisper))
     val resultado = runBlocking { transcriber.transcribe(modelo, audio, idiomaFinal) }
     // Si el usuario canceló o empezó otro turno mientras se transcribía, el resultado ya no interesa.
     if (running && myToken == token) terminar(resultado, myToken)
@@ -268,7 +269,7 @@ class WhisperTurnDictation(
   ) {
     txExecutor().execute {
       synchronized(lock) { if (!running || myToken != token) return@execute }
-      listener?.onStatus("Transcribiendo el turno con Whisper…")
+      listener?.onStatus(appContext.getString(R.string.asr_status_transcribing_whisper))
       val resultado =
         try {
           runBlocking { transcriber.transcribe(model, audio, language) }

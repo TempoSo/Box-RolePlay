@@ -25,28 +25,32 @@ object DownloadLinkStore {
 
   @Volatile
   private var ready = false
+  @Volatile
+  private var appliedLocale: String? = null
   private var prefs: android.content.SharedPreferences? = null
 
-  /** Se llama desde la app, el ViewModel y el worker; idempotente. */
+  /** Se llama desde la app, el ViewModel y el worker; refresca el idioma del catálogo si cambió. */
   fun attach(context: Context) {
-    if (ready) return
-    DownloadLinkCatalog.attach(context)
+    val localeTag = context.resources.configuration.locales[0]?.toLanguageTag() ?: ""
+    if (ready && appliedLocale == localeTag) return
     synchronized(this) {
-      if (ready) return
+      if (ready && appliedLocale == localeTag) return
+      DownloadLinkCatalog.attach(context)
       prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-      val stored = load().map(::sanitize)
-      val needsCatalogRefresh =
+      val stored = if (ready) _links.value else load().map(::sanitize)
+      val catalogChanged =
         prefs?.getInt(KEY_CATALOG_VERSION, 0) != DownloadLinkCatalog.VERSION
-      _links.value =
-        if (needsCatalogRefresh) {
-          // El catálogo cambió (proyectores F16, nuevos modelos…): las entradas fijas se sustituyen,
-          // pero se conserva el progreso si el archivo enlazado sigue siendo el mismo, y los enlaces
-          // que el usuario añadió desde HF se mantienen intactos.
-          val storedById = stored.associateBy { it.id }
-          val refreshed =
-            DownloadLinkCatalog.base.map { fresh ->
-              val old = storedById[fresh.id]
-              if (old != null && old.url == fresh.url && old.fileName == fresh.fileName) {
+      val storedById = stored.associateBy { it.id }
+      val refreshed =
+        DownloadLinkCatalog.base.map { fresh ->
+          val old = storedById[fresh.id]
+          when {
+            old == null -> fresh
+            catalogChanged ->
+              // El catálogo cambió (proyectores F16, nuevos modelos…): las entradas fijas se
+              // sustituyen, pero se conserva el progreso si el archivo enlazado sigue siendo el
+              // mismo, y los enlaces que el usuario añadió desde HF se mantienen intactos.
+              if (old.url == fresh.url && old.fileName == fresh.fileName) {
                 fresh.copy(
                   state = old.state,
                   receivedBytes = old.receivedBytes,
@@ -57,15 +61,17 @@ object DownloadLinkStore {
               } else {
                 fresh
               }
-            }
-          refreshed + stored.filter { !it.pinned }
-        } else {
-          val byId = stored.associateBy { it.id }
-          DownloadLinkCatalog.base.map { byId[it.id] ?: it } + stored.filter { !it.pinned }
+            // Mismo catálogo y otro idioma: solo se refrescan los textos visibles; la variante
+            // elegida y el progreso guardado se conservan tal cual.
+            else -> old.copy(label = fresh.label, note = fresh.note)
+          }
         }
-      if (needsCatalogRefresh) {
+      _links.value = refreshed + stored.filter { !it.pinned }
+      if (catalogChanged) {
         prefs?.edit { putInt(KEY_CATALOG_VERSION, DownloadLinkCatalog.VERSION) }
       }
+      save()
+      appliedLocale = localeTag
       ready = true
     }
   }

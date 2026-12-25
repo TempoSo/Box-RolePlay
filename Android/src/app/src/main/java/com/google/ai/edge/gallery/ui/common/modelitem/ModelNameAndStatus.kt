@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -43,6 +44,7 @@ import com.google.ai.edge.gallery.data.MODEL_INFO_ICON_SIZE
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatus
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
+import com.google.ai.edge.gallery.data.ModelText
 import com.google.ai.edge.gallery.data.RuntimeType
 import com.google.ai.edge.gallery.data.Task
 import com.google.ai.edge.gallery.data.downloads.DownloadLinkFormat
@@ -98,7 +100,7 @@ fun ModelNameAndStatus(
 
     // Model name and action buttons.
     Text(
-      model.displayName.ifEmpty { model.name },
+      ModelText.displayName(LocalContext.current, model),
       maxLines = 1,
       overflow = TextOverflow.MiddleEllipsis,
       style = MaterialTheme.typography.titleMedium,

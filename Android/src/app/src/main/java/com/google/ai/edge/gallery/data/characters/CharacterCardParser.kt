@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.data.characters
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.DataFormatException
@@ -32,31 +35,53 @@ object CharacterCardParser {
     private val json = Json { isLenient = true }
 
     /** Lee una tarjeta desde los bytes de un archivo .json o .png. */
-    fun parse(bytes: ByteArray): ParsedCharacterCard {
-        if (bytes.isEmpty()) throw CharacterCardException("El archivo está vacío")
-        if (bytes.size > MAX_FILE_BYTES) throw CharacterCardException("El archivo es demasiado grande")
+    fun parse(bytes: ByteArray): ParsedCharacterCard = parse(bytes, null)
+
+    /** Lee una tarjeta con los errores en el idioma de [context]. */
+    fun parse(context: Context, bytes: ByteArray): ParsedCharacterCard = parse(bytes, context)
+
+    private fun parse(bytes: ByteArray, context: Context?): ParsedCharacterCard {
+        if (bytes.isEmpty()) {
+            throw CharacterCardException(nexoText(context, R.string.card_err_empty, "El archivo está vacío"))
+        }
+        if (bytes.size > MAX_FILE_BYTES) {
+            throw CharacterCardException(nexoText(context, R.string.card_err_too_large, "El archivo es demasiado grande"))
+        }
         return if (isPng(bytes)) {
-            val text = extractPngCardJson(bytes)
-                ?: throw CharacterCardException("El PNG no contiene datos de personaje")
-            ParsedCharacterCard(parseJson(text), bytes)
+            val text = extractPngCardJson(bytes, context)
+                ?: throw CharacterCardException(
+                    nexoText(context, R.string.card_err_png_no_data, "El PNG no contiene datos de personaje")
+                )
+            ParsedCharacterCard(parseJson(text, context), bytes)
         } else {
-            ParsedCharacterCard(parseJson(bytes.toString(Charsets.UTF_8)), null)
+            ParsedCharacterCard(parseJson(bytes.toString(Charsets.UTF_8), context), null)
         }
     }
 
     /** Lee una tarjeta desde texto JSON (v1 plano, o v2/v3 con el envoltorio "data"). */
-    fun parseJson(text: String): CharacterCard {
+    fun parseJson(text: String): CharacterCard = parseJson(text, null)
+
+    /** Lee una tarjeta desde texto JSON con los errores en el idioma de [context]. */
+    fun parseJson(context: Context, text: String): CharacterCard = parseJson(text, context)
+
+    private fun parseJson(text: String, context: Context?): CharacterCard {
         val root = try {
             json.parseToJsonElement(text.trim().removePrefix("﻿"))
         } catch (e: Exception) {
-            throw CharacterCardException("El archivo no es un JSON válido", e)
+            throw CharacterCardException(
+                nexoText(context, R.string.card_err_invalid_json, "El archivo no es un JSON válido"), e
+            )
         }
         val rootObj = root as? JsonObject
-            ?: throw CharacterCardException("El JSON de la tarjeta debe ser un objeto")
+            ?: throw CharacterCardException(
+                nexoText(context, R.string.card_err_not_object, "El JSON de la tarjeta debe ser un objeto")
+            )
         val data = (rootObj["data"] as? JsonObject) ?: rootObj
 
         val name = data.str("name").trim()
-        if (name.isEmpty()) throw CharacterCardException("La tarjeta no tiene nombre")
+        if (name.isEmpty()) {
+            throw CharacterCardException(nexoText(context, R.string.card_err_no_name, "La tarjeta no tiene nombre"))
+        }
 
         return CharacterCard(
             name = name,
@@ -114,7 +139,7 @@ object CharacterCardParser {
         b.size >= 8 && PNG_SIGNATURE.indices.all { b[it] == PNG_SIGNATURE[it] }
 
     /** Recorre los chunks del PNG y devuelve el JSON de la tarjeta (prefiere ccv3 sobre chara). */
-    private fun extractPngCardJson(png: ByteArray): String? {
+    private fun extractPngCardJson(png: ByteArray, context: Context?): String? {
         var charaV2: String? = null
         var charaV3: String? = null
         var pos = 8
@@ -126,7 +151,7 @@ object CharacterCardParser {
             if (length < 0 || length > png.size - dataStart) break
             val dataEnd = dataStart + length
             if (type == "tEXt" || type == "zTXt" || type == "iTXt") {
-                val entry = readTextChunk(type, png, dataStart, dataEnd)
+                val entry = readTextChunk(type, png, dataStart, dataEnd, context)
                 if (entry != null) {
                     when (entry.first.lowercase()) {
                         "ccv3" -> charaV3 = entry.second
@@ -142,7 +167,7 @@ object CharacterCardParser {
     }
 
     /** Devuelve (clave, texto) de un chunk tEXt/zTXt/iTXt, o null si está mal formado. */
-    private fun readTextChunk(type: String, b: ByteArray, start: Int, end: Int): Pair<String, String>? {
+    private fun readTextChunk(type: String, b: ByteArray, start: Int, end: Int, context: Context?): Pair<String, String>? {
         val keyEnd = indexOfZero(b, start, end)
         if (keyEnd < 0) return null
         val keyword = String(b, start, keyEnd - start, Charsets.ISO_8859_1)
@@ -153,7 +178,7 @@ object CharacterCardParser {
                 "zTXt" -> {
                     // clave \0 método(1) datos comprimidos
                     if (keyEnd + 2 > end) return null
-                    Pair(keyword, String(inflate(b, keyEnd + 2, end), Charsets.ISO_8859_1))
+                    Pair(keyword, String(inflate(b, keyEnd + 2, end, context), Charsets.ISO_8859_1))
                 }
                 else -> {
                     // iTXt: clave \0 comprimido(1) método(1) idioma \0 clave traducida \0 texto
@@ -165,7 +190,7 @@ object CharacterCardParser {
                     if (translatedEnd < 0) return null
                     val textStart = translatedEnd + 1
                     val bytes =
-                        if (compressed) inflate(b, textStart, end) else b.copyOfRange(textStart, end)
+                        if (compressed) inflate(b, textStart, end, context) else b.copyOfRange(textStart, end)
                     Pair(keyword, String(bytes, Charsets.UTF_8))
                 }
             }
@@ -185,7 +210,7 @@ object CharacterCardParser {
         }
     }
 
-    private fun inflate(data: ByteArray, from: Int, end: Int): ByteArray {
+    private fun inflate(data: ByteArray, from: Int, end: Int, context: Context?): ByteArray {
         val inflater = Inflater()
         try {
             inflater.setInput(data, from, end - from)
@@ -196,7 +221,7 @@ object CharacterCardParser {
                 if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
                 out.write(buffer, 0, n)
                 if (out.size() > MAX_TEXT_BYTES) {
-                    throw CharacterCardException("Los datos del personaje son demasiado grandes")
+                    throw CharacterCardException(nexoText(context, R.string.card_err_data_too_large, "Los datos del personaje son demasiado grandes"))
                 }
             }
             return out.toByteArray()

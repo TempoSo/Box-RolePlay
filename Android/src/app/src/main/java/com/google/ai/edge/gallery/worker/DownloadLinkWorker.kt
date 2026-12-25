@@ -95,6 +95,7 @@ class DownloadLinkWorker(context: Context, params: WorkerParameters) :
             store.update(id) { it.withProgress(received, speed, remaining).copy(state = LinkState.DOWNLOADING) }
           },
           isCancelled = { isStopped },
+          context = applicationContext,
         )
         // BUG-046: el proyector descargado se selecciona solo para que Visión lo vea de inmediato.
         if (kind == LinkKind.MMPROJ && target == LinkTarget.MMPROJ) {

@@ -42,6 +42,109 @@
 
 ## 📝 Registro
 
+### 2026-12-25 — Textos visibles 100 % es/en, Configuración de Nexo y pulido de apariencia
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - **Configuración de Nexo**: nueva tarjeta «Configuración de Nexo» en Configuración que abre una pantalla propia con Apariencia e Idioma de Nexo (con la misma estética); se quitaron Apariencia e Idioma de la raíz. Las etiquetas de fondos y expresiones (`CharacterAppearanceStore.labelsFor/expressionLabel`) y las paletas (`NexoPaletteMode.labelRes/label(context)`) se resuelven con el idioma actual. En inglés las plantillas/listas muestran «Free chat» y la cabecera de chat nuevo «Chat with AI».
+  - **Catálogo, descargas y RAM**: `DownloadLinkCatalog.localized(context, link)` recalcula etiquetas/notas al pintar y `DownloadLinkStore.attach` refresca el catálogo al cambiar el idioma; `DownloadLinkFormat.progress(link, ofLabel)` y `DownloadsScreen` usan `common_of`. `DeviceProfile.warningFor(context, link, groupBytes)`, `HfFit.labelRes` y `HfApi.prettyTitle(repoId, path, context)` localizan avisos de RAM, modelos y proyectores (`Modelo/Model`, `Visión (mmproj…)`). `DownloadWorker` y `DownloadLinkWorker` localizan canal, notificación y progreso (`sys_download_*`, `sys_downloading_*`, `sys_model_generic`).
+  - **Modelos y Hugging Face**: `data/ModelText.kt` centraliza nombre/descripción visibles de modelos (`WhisperCatalog` y los archivos de `model_allowlist.json` con claves `model_info_*`) y se aplica en gestor, selector, ficha, edición, lista y barra de app; `data/TaskText.kt` hace lo mismo con las tareas integradas Tiny Garden y Mobile Actions. `HfClient`/`HfApi`/`HfBrowserViewModel`/navegador localizan errores y estados (`hf_err_*`).
+  - **Voz/TTS**: `TtsModels.languagesOf` y `Voice.language` filtran voces por idioma (con «Todos los idiomas»), `VoiceLibrary` gana overloads con `Context` (`languageName`, `nameFromFileName`, `uniqueName`, `legacyVoices`, `decode`, `tagLabel`, `engineLabel`), y Kokoro/Supertonic/MediaPipe/Pocket resuelven nombres y errores de importación (`KokoroModelFiles`, `SupertonicModelFiles`, `MediaPipePocketModelFiles`, `PocketHfSelect`, `PocketPktv`, `PocketModelFiles`). `TtsSamples` elige la frase de muestra según el idioma de la voz; etiquetas/estados siguen el idioma de Nexo. `VoiceScript` gana guion inglés de Tomas (`DEFAULT_EN`, `defaultFor(context)`), `VoiceLabSettings.load` migra el guion español guardado y el Estudio de voz ofrece restaurar el de ejemplo. `KokoroVoiceMix`, `PocketBosPatch`, `SentencePieceModel`, `TtsManager` y los motores Sherpa/MediaPipe reciben contexto opcional y localizan sus errores (`ttsx_err_*`) sin romper las firmas puras de los tests.
+  - **ASR y dictado**: excepciones y avisos localizados (`asr/AsrErrors.kt`, claves `asr_*`), `SherpaOffline.load/transcribe`, dictados/transcriptores y ViewModel de Whisper pasan contexto para mostrar el motivo en el idioma de la interfaz.
+  - **Tarjetas, tienda y respaldo**: `CharacterCardParser`, `CharacterRepository`, `CharacterStore`, `StoreHttp`, `HfClient` y `OfflineMode` localizan excepciones y avisos con contexto (`card_err_*`, `store_err_*`, `store_http_*`, `hf_err_*`, `sys_offline_blocked_network`); `BackupSection.labelRes` y `RestoreBackupDialog` traducen secciones de copia de seguridad (`backup_section_*`); `GalleryAppTopBar` usa `stringResource(R.string.done)`; `LogExporter` localiza el título/asunto al compartir logs (`logs_share_*`).
+  - **Resto**: plantillas de prompts y habilidades (`prompt_template_label_*`, `skill_*`), `BenchRunner` (`bench_status_*`, `bench_err_*`), grupos del cajón (`DrawerGroup.nameRes`), exportación de chats (`chat_export_*`) y helper genérico `i18n/NexoText.kt` (`nexoText(context?, @StringRes, fallback, args)`; sin contexto mantiene el texto español heredado para pruebas y fallbacks). `analisis/IDIOMAS.md` documenta dónde se localiza cada texto/dato y los nuevos catálogos.
+  - **Verificación**: `compileDebugKotlin` y `testDebugUnitTest` en verde; catálogos es/en con 2468 `string` y 13 `plurals` cada uno, mismas claves y placeholders.
+- **Archivos**:
+```
+Android/src/app/src/main/java/com/google/ai/edge/gallery/GalleryAppTopBar.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/AsrErrors.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOffline.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineDictation.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaOfflineTranscriber.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/SherpaStreamingDictation.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperDictationViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTranscriber.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/asr/WhisperTurnDictation.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/agentchat/SkillManagerViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/customtasks/mobileactions/MobileActionsScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/ModelText.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/TaskText.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/BackupFormat.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterAppearance.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterCardParser.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/CharacterRepository.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/HfApi.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/HfClient.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/characters/LogExporter.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLink.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkCatalog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/data/downloads/DownloadLinkStore.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/engine/LlamaCppEngine.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/i18n/NexoText.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/runtime/LlamaCppModelHelper.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/store/CharacterStore.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/store/StoreHttp.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/KokoroVoiceMix.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketEngine.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/MediaPipePocketModelFiles.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PocketBosPatch.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PocketModelFiles.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/PocketPktv.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SentencePieceModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaKokoroEngine.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaPocketEngine.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/SherpaSupertonicEngine.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsManager.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsModels.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/TtsSamples.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLabSettings.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceLibrary.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceScript.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/tts/VoiceStore.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/AsrModelDownloadDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/BenchRunner.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/CharacterStoreViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/apps/VoiceStudioScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/FitLabel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPageAppBar.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPicker.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/ModelPickerChip.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/ModelItem.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/common/modelitem/ModelNameAndStatus.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/downloads/DownloadsScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/ChatHistoryViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/HomeScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoAppearanceScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoDrawer.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoSettingsScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/PromptTemplateConfigs.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmsingleturn/PromptTemplatesPanel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/GlobalModelManager.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/HfBrowserScreen.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/HfBrowserViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelEditDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelList.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/modelmanager/ModelManager.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/CharacterShare.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RestoreBackupDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayScreens.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/RoleplayViewModel.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsModelDownloadDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/TtsSettingsDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/roleplay/VoiceLibraryDialog.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/theme/NexoPalette.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/worker/DownloadLinkWorker.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/worker/DownloadWorker.kt
+Android/src/app/src/main/java/com/temposo/nexo/GalleryApplication.kt
+Android/src/app/src/main/res/values-en/strings.xml
+AGENTS.md
+Android/src/app/src/main/res/values/strings.xml
+Android/src/app/src/test/java/com/google/ai/edge/gallery/tts/VoiceScriptTest.kt
+analisis/CAMBIOS.md
+analisis/IDIOMAS.md
+```
+- **Motivo**: con la interfaz en inglés aún quedaban textos visibles en español en catálogo/descargas, modelos, tareas, voz, errores y avisos, y se pidió reunir Apariencia e Idioma en «Configuración de Nexo» manteniendo la misma estética.
+
 ### 2026-12-24 — Inglés completo con selector de idioma y modelo TTS por personaje
 
 - **Rama**: `desarrollo`.

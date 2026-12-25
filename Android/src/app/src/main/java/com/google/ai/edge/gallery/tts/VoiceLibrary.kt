@@ -62,6 +62,13 @@ data class Voice(
 object VoiceLibrary {
     val FIXED_TAGS = listOf("hombre", "mujer", "narrador", "personaje", "calmado", "enérgico", "grave", "suave", "robótico", "cálido")
 
+    /** Nombre visible de un idioma en el idioma de la interfaz (fallback al nombre nativo). */
+    fun languageName(context: Context, code: String?): String {
+        val c = cleanLanguage(code)
+        if (c.isEmpty()) return ""
+        return ttsLanguageName(context, c, languageName(c))
+    }
+
     /** Nombre visible de una etiqueta fija; la clave guardada en [Voice.tags] no cambia. */
     fun tagLabel(context: Context, tag: String): String =
         when (tag) {
@@ -123,14 +130,26 @@ object VoiceLibrary {
         active != null && activeComplete && modelType(voice) == active
 
     /** «Mi voz.wav» -> «Mi voz» (el nombre propuesto al subir un archivo). */
-    fun nameFromFileName(fileName: String?): String {
+    fun nameFromFileName(fileName: String?): String = nameFromFileName(fileName, "Voz")
+
+    /** Igual que [nameFromFileName] pero con el nombre por defecto en el idioma de [context]. */
+    fun nameFromFileName(context: Context, fileName: String?): String =
+        nameFromFileName(fileName, context.getString(R.string.ttsx_voice_default_name))
+
+    private fun nameFromFileName(fileName: String?, fallback: String): String {
         val base = fileName.orEmpty().trim().substringAfterLast('/').substringBeforeLast('.', fileName.orEmpty().trim().substringAfterLast('/'))
-        return base.trim().ifBlank { "Voz" }
+        return base.trim().ifBlank { fallback }
     }
 
     /** Evita dos voces con el mismo nombre: «Ana», «Ana (2)», «Ana (3)»… */
-    fun uniqueName(existing: List<Voice>, wanted: String): String {
-        val base = wanted.trim().ifBlank { "Voz" }
+    fun uniqueName(existing: List<Voice>, wanted: String): String = uniqueName(existing, wanted, "Voz")
+
+    /** Igual que [uniqueName] pero con el nombre por defecto en el idioma de [context]. */
+    fun uniqueName(context: Context, existing: List<Voice>, wanted: String): String =
+        uniqueName(existing, wanted, context.getString(R.string.ttsx_voice_default_name))
+
+    private fun uniqueName(existing: List<Voice>, wanted: String, fallback: String): String {
+        val base = wanted.trim().ifBlank { fallback }
         val taken = existing.map { it.name.lowercase(Locale.ROOT) }.toSet()
         if (base.lowercase(Locale.ROOT) !in taken) return base
         var n = 2
@@ -166,13 +185,27 @@ object VoiceLibrary {
      * están en la biblioteca pasan a ser voces con nombre. Devuelve (id, nombre) de cada uno.
      */
     fun legacyVoices(knownIds: Set<String>, fileStems: List<String>): List<Pair<String, String>> =
+        legacyVoices(knownIds, fileStems, "Predeterminada") { "Voz de personaje $it" }
+
+    /** Igual que [legacyVoices] con los nombres en el idioma de [context]. */
+    fun legacyVoices(context: Context, knownIds: Set<String>, fileStems: List<String>): List<Pair<String, String>> =
+        legacyVoices(knownIds, fileStems, context.getString(R.string.ttsx_voice_legacy_default)) {
+            context.getString(R.string.ttsx_voice_legacy_character, it)
+        }
+
+    private fun legacyVoices(
+        knownIds: Set<String>,
+        fileStems: List<String>,
+        defaultName: String,
+        characterName: (String) -> String,
+    ): List<Pair<String, String>> =
         fileStems
             .filter { it !in knownIds && (it == "default" || it.startsWith("char_")) }
             .sorted()
             .map { stem ->
                 stem to
-                    if (stem == "default") "Predeterminada"
-                    else "Voz de personaje " + stem.removePrefix("char_").take(4)
+                    if (stem == "default") defaultName
+                    else characterName(stem.removePrefix("char_").take(4))
             }
 
     fun encode(list: List<Voice>): String =
@@ -195,14 +228,20 @@ object VoiceLibrary {
             }
         }.toString()
 
-    fun decode(text: String): List<Voice> =
+    fun decode(text: String): List<Voice> = decode(text, "Voz")
+
+    /** Decodifica con el nombre por defecto en el idioma de [context]. */
+    fun decode(context: Context, text: String): List<Voice> =
+        decode(text, context.getString(R.string.ttsx_voice_default_name))
+
+    private fun decode(text: String, fallbackName: String): List<Voice> =
         runCatching {
             Json.parseToJsonElement(text).jsonArray.mapNotNull { e ->
                 val o = e.jsonObject
                 val id = o["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 Voice(
                     id = id,
-                    name = o["name"]?.jsonPrimitive?.contentOrNull ?: "Voz",
+                    name = o["name"]?.jsonPrimitive?.contentOrNull ?: fallbackName,
                     tags = o["tags"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty(),
                     createdAt = o["createdAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                     durationMs = o["durationMs"]?.jsonPrimitive?.longOrNull ?: 0L,

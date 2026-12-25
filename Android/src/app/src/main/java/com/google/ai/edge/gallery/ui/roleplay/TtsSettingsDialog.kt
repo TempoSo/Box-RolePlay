@@ -79,6 +79,7 @@ import com.google.ai.edge.gallery.tts.Voice
 import com.google.ai.edge.gallery.tts.VoiceLibrary
 import com.google.ai.edge.gallery.tts.VoiceStore
 import com.google.ai.edge.gallery.tts.ttsLanguageName
+import com.google.ai.edge.gallery.tts.TtsSamples
 import com.google.ai.edge.gallery.tts.ttsKokoroLanguageName
 import com.google.ai.edge.gallery.ui.common.chat.VoiceVisualizer
 import com.google.ai.edge.gallery.ui.home.NexoScaffold
@@ -135,7 +136,7 @@ fun TtsSettingsPanel(
                     // BUG-014: el error lista los archivos esperados (y avisa si la carpeta es del formato v2).
                     if (copied.isEmpty()) context.getString(
                         R.string.tts_import_extra_formats,
-                        PocketModelFiles.noPartsMessage(listFolderNames(context, uri)),
+                        PocketModelFiles.noPartsMessage(context, listFolderNames(context, uri)),
                         SupertonicModelFiles.EXPECTED_NAMES.joinToString(", "),
                         MediaPipePocketModelFiles.MODEL_FILE,
                     )
@@ -540,7 +541,7 @@ fun TtsSettingsPanel(
                 OutlinedButton(
                     onClick = {
                         TtsManager.currentCharacterId = ""
-                        TtsManager.speak(context, "\"Hola, esta es mi voz. ¿Qué te parece cómo suena?\"")
+                        TtsManager.speak(context, "\"" + TtsSamples.forVoice(context, null) + "\"")
                     },
                     enabled =
                         (if (isMediaPipe) MediaPipePocketEngine.isLibraryAvailable() else libOk) &&
@@ -608,7 +609,7 @@ fun PocketVoiceList(
                 Text(
                     buildList {
                         add(VoiceLibrary.formatDuration(v.durationMs))
-                        VoiceLibrary.languageName(v.language).takeIf { it.isNotEmpty() }?.let { add(it) }
+                        VoiceLibrary.languageName(context, v.language).takeIf { it.isNotEmpty() }?.let { add(it) }
                         addAll(v.tags)
                     }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -706,16 +707,7 @@ fun KokoroVoiceList(
 }
 
 /** Frase de prueba para una voz MediaPipe según el idioma de la voz seleccionada. */
-private fun mediaPipeSample(locale: String): String =
-    when {
-        locale.startsWith("en") -> "Hello, this is my voice. How does it sound?"
-        locale.startsWith("fr") -> "Bonjour, voici ma voix. Qu'en penses-tu ?"
-        locale.startsWith("pt") -> "Olá, esta é a minha voz. O que você achou?"
-        locale.startsWith("de") -> "Hallo, das ist meine Stimme. Wie klingt sie?"
-        locale.startsWith("it") -> "Ciao, questa è la mia voce. Come suona?"
-        locale.startsWith("nl") -> "Hallo, dit is mijn stem. Hoe klinkt het?"
-        else -> "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
-    }
+private fun mediaPipeSample(locale: String): String = TtsSamples.forLanguage(locale)
 
 /** Lista genérica de voces por referencia (estilos Supertonic importados o laterales MediaPipe). */
 @Composable
@@ -823,7 +815,7 @@ private fun buildCharacterVoiceChoices(
                     (0 until SupertonicVoices.COUNT).map { sid ->
                         CharacterVoiceChoice(
                             TtsVoiceRef.supertonic(sid, lang),
-                            context.getString(R.string.tts_voice_number_lang, sid, VoiceLibrary.languageName(lang).ifEmpty { lang }),
+                            context.getString(R.string.tts_voice_number_lang, sid, VoiceLibrary.languageName(context, lang).ifEmpty { lang }),
                             "\"" + SupertonicVoices.sample(lang) + "\"",
                         )
                     }
@@ -860,10 +852,8 @@ private fun buildCharacterVoiceChoices(
                 .filter { it.engine == Voice.ENGINE_POCKET }
                 .filter { v -> langFilter.isEmpty() || v.language == langFilter }
                 .map { v ->
-                    val langTag = if (v.language.isNotBlank()) " · ${VoiceLibrary.languageName(v.language)}" else ""
-                    val sample =
-                        if ((v.language.ifBlank { langFilter }) == "en") "Hello, this is my voice. How does it sound?"
-                        else "Hola, esta es mi voz. ¿Qué te parece cómo suena?"
+                    val langTag = if (v.language.isNotBlank()) " · ${VoiceLibrary.languageName(context, v.language)}" else ""
+                    val sample = TtsSamples.forVoice(context, v.language, langFilter)
                     CharacterVoiceChoice(
                         VoiceStore(context).pathOf(v.id),
                         "${v.name} · ${VoiceLibrary.formatDuration(v.durationMs)}$langTag",
@@ -961,7 +951,7 @@ fun CharacterVoiceRow(characterId: String) {
         }
         val langOptions =
             listOf("" to context.getString(R.string.tts_all_languages)) +
-                availableLangs.map { code -> code to VoiceLibrary.languageName(code).ifEmpty { code } }
+                availableLangs.map { code -> code to VoiceLibrary.languageName(context, code).ifEmpty { code } }
         val modelChoices =
             buildList {
                 add(

@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.characters.ShareFileName
 import java.io.File
 
@@ -26,6 +27,6 @@ object CharacterShare {
                 clipData = ClipData.newRawUri(file.name, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-        context.startActivity(Intent.createChooser(send, "Compartir personaje"))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_character_title)))
     }
 }

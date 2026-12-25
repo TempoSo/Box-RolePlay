@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
+
 import android.content.res.AssetManager
 
 /**
@@ -7,7 +11,11 @@ import android.content.res.AssetManager
  * la app compila aunque el AAR no esté presente y avisa con un mensaje claro. Supertonic no clona
  * una muestra: sus voces son índices (`sid`) dentro de voice.bin y el idioma se pasa en `extra`.
  */
-class SherpaSupertonicEngine(private val files: SupertonicModelFiles, private val threads: Int) {
+class SherpaSupertonicEngine(
+  private val files: SupertonicModelFiles,
+  private val threads: Int,
+  private val context: Context? = null,
+) {
   private val pkg = "com.k2fsa.sherpa.onnx."
   private var tts: Any? = null
 
@@ -29,7 +37,14 @@ class SherpaSupertonicEngine(private val files: SupertonicModelFiles, private va
   private fun Any.set(property: String, value: Any?) {
     val setter = "set" + property.replaceFirstChar { it.uppercase() }
     val m = javaClass.methods.firstOrNull { it.name == setter && it.parameterCount == 1 }
-      ?: error("sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)")
+      ?: error(
+        nexoText(
+          context,
+          R.string.ttsx_err_engine_outdated,
+          "sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)",
+          "$setter en ${javaClass.simpleName}",
+        )
+      )
     m.invoke(this, value)
   }
 
@@ -39,7 +54,13 @@ class SherpaSupertonicEngine(private val files: SupertonicModelFiles, private va
   fun load() {
     if (tts != null) return
     if (!isLibraryAvailable()) {
-      error("Falta la librería sherpa-onnx con soporte de Supertonic TTS. Añade el .aar en app/libs/sherpa-onnx.aar.")
+      error(
+        nexoText(
+          context,
+          R.string.ttsx_err_supertonic_library,
+          "Falta la librería sherpa-onnx con soporte de Supertonic TTS. Añade el .aar en app/libs/sherpa-onnx.aar.",
+        )
+      )
     }
     val config = cls("OfflineTtsConfig").getDeclaredConstructor().newInstance()
     val model = config.get("model")
@@ -70,7 +91,11 @@ class SherpaSupertonicEngine(private val files: SupertonicModelFiles, private va
     lang: String,
     onSamples: (FloatArray) -> Boolean,
   ) {
-    val engine = tts ?: error("El motor de voz no está cargado")
+    val engine =
+      tts
+        ?: error(
+          nexoText(context, R.string.ttsx_err_not_loaded, "El motor de voz no está cargado")
+        )
     val gen = cls("GenerationConfig").getDeclaredConstructor().newInstance()
     gen.set("speed", speed)
     gen.set("sid", sid)
@@ -78,7 +103,14 @@ class SherpaSupertonicEngine(private val files: SupertonicModelFiles, private va
     gen.set("extra", mapOf("lang" to lang.lowercase()))
     val method =
       engine.javaClass.methods.firstOrNull { it.name == "generateWithConfigAndCallback" && it.parameterCount == 3 }
-        ?: error("sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)")
+        ?: error(
+          nexoText(
+            context,
+            R.string.ttsx_err_engine_outdated,
+            "sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)",
+            "generateWithConfigAndCallback",
+          )
+        )
     method.invoke(engine, text, gen, ChunkCallback(onSamples))
   }
 

@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
+
 import android.content.res.AssetManager
 import android.util.Log
 
@@ -10,7 +14,11 @@ import android.util.Log
  * (Tts.kt): OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig, OfflineTtsPocketModelConfig,
  * GenerationConfig.
  */
-class SherpaPocketEngine(private val files: PocketModelFiles, private val threads: Int) {
+class SherpaPocketEngine(
+  private val files: PocketModelFiles,
+  private val threads: Int,
+  private val context: Context? = null,
+) {
   private val pkg = "com.k2fsa.sherpa.onnx."
   private var tts: Any? = null
 
@@ -33,7 +41,14 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
   private fun Any.set(property: String, value: Any?) {
     val setter = "set" + property.replaceFirstChar { it.uppercase() }
     val m = javaClass.methods.firstOrNull { it.name == setter && it.parameterCount == 1 }
-      ?: error("sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)")
+      ?: error(
+        nexoText(
+          context,
+          R.string.ttsx_err_engine_outdated,
+          "sherpa-onnx: falta $setter en ${javaClass.simpleName} (¿versión de la librería antigua?)",
+          "$setter en ${javaClass.simpleName}",
+        )
+      )
     m.invoke(this, value)
   }
 
@@ -47,8 +62,12 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     if (tts != null) return
     if (!isLibraryAvailable()) {
       error(
-        "Falta la librería sherpa-onnx con soporte de Pocket TTS. Añade el .aar en app/libs/sherpa-onnx.aar " +
-          "(ver las instrucciones de la pantalla de voz)."
+        nexoText(
+          context,
+          R.string.ttsx_err_pocket_library,
+          "Falta la librería sherpa-onnx con soporte de Pocket TTS. Añade el .aar en app/libs/sherpa-onnx.aar " +
+            "(ver las instrucciones de la pantalla de voz).",
+        )
       )
     }
     val config = cls("OfflineTtsConfig").getDeclaredConstructor().newInstance()
@@ -89,7 +108,11 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     numSteps: Int,
     onSamples: (FloatArray) -> Boolean,
   ) {
-    val engine = tts ?: error("El motor de voz no está cargado")
+    val engine =
+      tts
+        ?: error(
+          nexoText(context, R.string.ttsx_err_not_loaded, "El motor de voz no está cargado")
+        )
     val gen = cls("GenerationConfig").getDeclaredConstructor().newInstance()
     gen.set("speed", speed)
     gen.set("referenceAudio", referenceAudio)
@@ -119,7 +142,14 @@ class SherpaPocketEngine(private val files: PocketModelFiles, private val thread
     val callback = ChunkCallback(onSamples)
     val method =
       engine.javaClass.methods.firstOrNull { it.name == "generateWithConfigAndCallback" && it.parameterCount == 3 }
-        ?: error("sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)")
+        ?: error(
+          nexoText(
+            context,
+            R.string.ttsx_err_engine_outdated,
+            "sherpa-onnx: falta generateWithConfigAndCallback (¿versión de la librería antigua?)",
+            "generateWithConfigAndCallback",
+          )
+        )
     method.invoke(engine, clean, gen, callback)
   }
 

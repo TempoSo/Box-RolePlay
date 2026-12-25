@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.asr
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+
 import android.content.res.AssetManager
 import android.os.SystemClock
 import android.util.Log
@@ -67,13 +70,13 @@ internal object SherpaOffline {
    * Carga el transducer desde [dir] (encoder.onnx, decoder.onnx, joiner.onnx y tokens.txt). El
    * llamante conserva el objeto devuelto y lo libera con [release] al terminar.
    */
-  fun load(dir: File, threads: Int): Any {
+  fun load(dir: File, threads: Int, context: Context? = null): Any {
     val encoder = File(dir, "encoder.onnx")
     val decoder = File(dir, "decoder.onnx")
     val joiner = File(dir, "joiner.onnx")
     val tokens = File(dir, "tokens.txt")
     for (f in listOf(encoder, decoder, joiner, tokens)) {
-      if (!f.isFile) throw IllegalStateException("falta ${f.name}")
+      if (!f.isFile) throw IllegalStateException(context?.getString(R.string.asr_err_missing_file, f.name) ?: "falta ${f.name}")
     }
 
     val t0 = SystemClock.elapsedRealtime()
@@ -119,7 +122,7 @@ internal object SherpaOffline {
   }
 
   /** Transcribe un bloque completo de audio mono a 16 kHz. Devuelve el texto ya recortado. */
-  fun transcribe(recognizer: Any, samples: FloatArray, sampleRate: Int = SAMPLE_RATE): String {
+  fun transcribe(recognizer: Any, samples: FloatArray, sampleRate: Int = SAMPLE_RATE, context: Context? = null): String {
     if (samples.isEmpty()) return ""
     val stream = invocar("createStream", recognizer)!!
     try {
@@ -129,7 +132,7 @@ internal object SherpaOffline {
       val texto = resultado.javaClass.getMethod("getText").invoke(resultado) as String
       return texto.trim()
     } catch (e: Throwable) {
-      throw IllegalStateException("Parakeet no pudo transcribir: ${msg(e)}", e)
+      throw IllegalStateException(context?.getString(R.string.asr_err_parakeet_transcribe, msg(e)) ?: "Parakeet no pudo transcribir: ${msg(e)}", e)
     } finally {
       runCatching { invocar("release", stream) }
     }

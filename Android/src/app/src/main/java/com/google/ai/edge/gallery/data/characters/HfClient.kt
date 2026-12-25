@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.data.characters
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -15,11 +18,11 @@ object HfClient {
     private const val MAX_REDIRECTS = 5
 
     /** GET que sigue redirecciones a mano (el CDN de descargas está en otro dominio). */
-    private fun open(url: String, rangeStart: Long = 0, timeoutMs: Int = 20_000): HttpURLConnection {
+    private fun open(url: String, rangeStart: Long = 0, timeoutMs: Int = 20_000, context: Context? = null): HttpURLConnection {
         var current = url
         repeat(MAX_REDIRECTS + 1) {
             val u = URL(current)
-            require(u.protocol == "https") { "Solo se permiten enlaces https" }
+            if (u.protocol != "https") throw IOException(nexoText(context, R.string.hf_err_https_only, "Solo se permiten enlaces https"))
             val c = u.openConnection() as HttpURLConnection
             c.instanceFollowRedirects = false
             c.connectTimeout = timeoutMs
@@ -28,31 +31,35 @@ object HfClient {
             if (rangeStart > 0) c.setRequestProperty("Range", "bytes=$rangeStart-")
             val code = c.responseCode
             if (code in 300..399) {
-                val loc = c.getHeaderField("Location") ?: throw IOException("Redirección sin destino")
+                val loc = c.getHeaderField("Location") ?: throw IOException(nexoText(context, R.string.hf_err_redirect_no_target, "Redirección sin destino"))
                 c.disconnect()
                 current = URL(u, loc).toString()
             } else return c
         }
-        throw IOException("Demasiadas redirecciones")
+        throw IOException(nexoText(context, R.string.hf_err_too_many_redirects, "Demasiadas redirecciones"))
     }
 
-    private fun getText(url: String): String {
-        val c = open(url)
+    private fun getText(url: String, context: Context? = null): String {
+        val c = open(url, context = context)
         try {
-            if (c.responseCode == 404) throw IOException("No encontrado (¿repositorio privado o nombre incorrecto?)")
-            if (c.responseCode !in 200..299) throw IOException("Hugging Face respondió ${c.responseCode}")
+            if (c.responseCode == 404) throw IOException(
+                nexoText(context, R.string.hf_err_not_found, "No encontrado (¿repositorio privado o nombre incorrecto?)")
+            )
+            if (c.responseCode !in 200..299) throw IOException(
+                nexoText(context, R.string.hf_err_hf_responded, "Hugging Face respondió ${c.responseCode}", c.responseCode)
+            )
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()
         }
     }
 
-    fun search(query: String): List<HfRepo> = HfApi.parseRepos(getText(HfApi.searchUrl(query)))
+    fun search(query: String, context: Context? = null): List<HfRepo> = HfApi.parseRepos(getText(HfApi.searchUrl(query), context))
 
-    fun files(repoId: String): List<HfFile> = HfApi.parseFiles(getText(HfApi.treeUrl(repoId)))
+    fun files(repoId: String, context: Context? = null): List<HfFile> = HfApi.parseFiles(getText(HfApi.treeUrl(repoId), context))
 
     /** BUG-013: listado completo (sin filtro de extensión) para los repositorios de Pocket TTS. */
-    fun treeFiles(repoId: String): List<HfFile> = HfApi.parseTreeFiles(getText(HfApi.treeUrl(repoId)))
+    fun treeFiles(repoId: String, context: Context? = null): List<HfFile> = HfApi.parseTreeFiles(getText(HfApi.treeUrl(repoId), context))
 
     /**
      * Descarga [url] en [dest] (reanudando si ya hay un .part). [onProgress] recibe (bytes, total).
@@ -64,18 +71,27 @@ object HfClient {
         expectedSize: Long,
         onProgress: (Long, Long) -> Unit,
         isCancelled: () -> Boolean,
+        context: Context? = null,
     ) {
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
         var have = if (part.exists()) part.length() else 0L
         if (expectedSize > 0 && have > expectedSize) { part.delete(); have = 0 }
         if (expectedSize > 0 && dest.parentFile!!.usableSpace < expectedSize - have + 200L * 1024 * 1024) {
-            throw IOException("No hay espacio suficiente (se necesitan ${(expectedSize - have) / (1024 * 1024)} MB libres)")
+            throw IOException(
+                nexoText(
+                    context, R.string.hf_err_no_space,
+                    "No hay espacio suficiente (se necesitan ${(expectedSize - have) / (1024 * 1024)} MB libres)",
+                    ((expectedSize - have) / (1024 * 1024)).toInt(),
+                )
+            )
         }
-        val c = open(url, rangeStart = have, timeoutMs = 30_000)
+        val c = open(url, rangeStart = have, timeoutMs = 30_000, context = context)
         try {
             val code = c.responseCode
-            if (code != 200 && code != 206) throw IOException("Hugging Face respondió $code")
+            if (code != 200 && code != 206) throw IOException(
+                nexoText(context, R.string.hf_err_hf_responded, "Hugging Face respondió $code", code)
+            )
             // 200 = el servidor ignoró el rango: se empieza de cero.
             if (code == 200 && have > 0) { part.delete(); have = 0 }
             val total = if (expectedSize > 0) expectedSize else (have + c.contentLengthLong).coerceAtLeast(0)
@@ -86,7 +102,7 @@ object HfClient {
                 var lastReport = 0L
                 c.inputStream.use { input ->
                     while (true) {
-                        if (isCancelled()) throw IOException("Descarga cancelada")
+                        if (isCancelled()) throw IOException(nexoText(context, R.string.hf_err_cancelled, "Descarga cancelada"))
                         val n = input.read(buf)
                         if (n < 0) break
                         raf.write(buf, 0, n)
@@ -101,9 +117,15 @@ object HfClient {
             c.disconnect()
         }
         if (expectedSize > 0 && part.length() != expectedSize) {
-            throw IOException("Descarga incompleta (${part.length()} de $expectedSize bytes). Vuelve a intentarlo para reanudar.")
+            throw IOException(
+                nexoText(
+                    context, R.string.hf_err_incomplete,
+                    "Descarga incompleta (${part.length()} de $expectedSize bytes). Vuelve a intentarlo para reanudar.",
+                    part.length(), expectedSize,
+                )
+            )
         }
         if (dest.exists()) dest.delete()
-        if (!part.renameTo(dest)) throw IOException("No se pudo guardar el archivo")
+        if (!part.renameTo(dest)) throw IOException(nexoText(context, R.string.hf_err_save_failed, "No se pudo guardar el archivo"))
     }
 }

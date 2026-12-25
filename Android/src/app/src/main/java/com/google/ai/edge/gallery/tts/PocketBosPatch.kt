@@ -1,5 +1,8 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -47,23 +50,35 @@ object PocketBosPatch {
   /** Campo ya codificado (sin la etiqueta); [wire] 2 guarda el contenido de un mensaje/string. */
   private data class Field(val number: Int, val wire: Int, val data: ByteArray)
 
+  private fun msg(context: Context?, res: Int, fallback: String, vararg args: Any): String =
+    nexoText(context, res, fallback, *args)
+
   /** Añade el BOS a [encoder] si aún no está; si ya fue parcheado, devuelve los bytes sin cambios. */
-  fun patch(encoder: ByteArray, bos: ByteArray): ByteArray {
-    val model = readFields(encoder)
+  fun patch(encoder: ByteArray, bos: ByteArray, context: Context? = null): ByteArray {
+    val model = readFields(encoder, context)
     val graphIndex = model.indexOfFirst { it.number == MODEL_GRAPH && it.wire == 2 }
-    require(graphIndex >= 0) { "El archivo no es un modelo ONNX (falta graph)" }
-    val graph = readFields(model[graphIndex].data)
-    val outputIndex = graph.indexOfFirst { it.number == GRAPH_NODE && it.wire == 2 && nodeHasBos(it.data) }
+    require(graphIndex >= 0) {
+      msg(context, R.string.ttsx_err_onnx_no_graph, "El archivo no es un modelo ONNX (falta graph)")
+    }
+    val graph = readFields(model[graphIndex].data, context)
+    val outputIndex = graph.indexOfFirst { it.number == GRAPH_NODE && it.wire == 2 && nodeHasBos(it.data, context) }
     if (outputIndex >= 0) return encoder
 
     val output = graph.firstOrNull { it.number == GRAPH_OUTPUT && it.wire == 2 }
-      ?: error("El codificador no declara salida")
-    val oldName = stringField(readFields(output.data), VALUE_INFO_NAME)
-    require(oldName.isNotEmpty()) { "La salida del codificador no tiene nombre" }
+      ?: error(msg(context, R.string.ttsx_err_onnx_no_output, "El codificador no declara salida"))
+    val oldName = stringField(readFields(output.data, context), VALUE_INFO_NAME)
+    require(oldName.isNotEmpty()) {
+      msg(context, R.string.ttsx_err_onnx_output_no_name, "La salida del codificador no tiene nombre")
+    }
     val withoutBos = "${oldName}_without_bos"
-    val floats = readNpyFloat32(bos)
+    val floats = readNpyFloat32(bos, context)
     require(floats.size in setOf(256, 512, 1024, 2048)) {
-      "bos_before_voice.npy no tiene el ancho esperado (${floats.size})"
+      msg(
+        context,
+        R.string.ttsx_err_npy_bos_width,
+        "bos_before_voice.npy no tiene el ancho esperado (${floats.size})",
+        floats.size,
+      )
     }
 
     val patchedGraph = ArrayList<Field>(graph.size + 2)
@@ -71,10 +86,10 @@ object PocketBosPatch {
     for (f in graph) {
       patchedGraph.add(
         when {
-          f.number == GRAPH_NODE && f.wire == 2 -> field(GRAPH_NODE, 2, renameNode(f.data, oldName, withoutBos))
+          f.number == GRAPH_NODE && f.wire == 2 -> field(GRAPH_NODE, 2, renameNode(f.data, oldName, withoutBos, context))
           f.number == GRAPH_OUTPUT && f.wire == 2 && !outputSeen -> {
             outputSeen = true
-            field(GRAPH_OUTPUT, 2, rewriteOutputShape(f.data))
+            field(GRAPH_OUTPUT, 2, rewriteOutputShape(f.data, context))
           }
           else -> f
         }
@@ -89,9 +104,11 @@ object PocketBosPatch {
   }
 
   /** Lee `bos_before_voice.npy` (float32, forma (1, 1, ancho)) sin dependencias. */
-  fun readNpyFloat32(bytes: ByteArray): FloatArray {
+  fun readNpyFloat32(bytes: ByteArray, context: Context? = null): FloatArray {
     val magic = byteArrayOf(0x93.toByte(), 'N'.code.toByte(), 'U'.code.toByte(), 'M'.code.toByte(), 'P'.code.toByte(), 'Y'.code.toByte())
-    require(bytes.size > 10 && magic.indices.all { bytes[it] == magic[it] }) { "No es un archivo .npy" }
+    require(bytes.size > 10 && magic.indices.all { bytes[it] == magic[it] }) {
+      msg(context, R.string.ttsx_err_npy_invalid, "No es un archivo .npy")
+    }
     val version = bytes[6].toInt() and 0xff
     val headerStart: Int
     val headerLength: Int
@@ -102,21 +119,27 @@ object PocketBosPatch {
       headerStart = 12
       headerLength = u32(bytes, 8)
     } else {
-      error("Versión de .npy no soportada: $version")
+      error(msg(context, R.string.ttsx_err_npy_version, "Versión de .npy no soportada: $version", version))
     }
-    require(headerStart + headerLength <= bytes.size) { "Cabecera .npy truncada" }
+    require(headerStart + headerLength <= bytes.size) {
+      msg(context, R.string.ttsx_err_npy_header_truncated, "Cabecera .npy truncada")
+    }
     val header = String(bytes, headerStart, headerLength, Charsets.US_ASCII)
     val shape =
       Regex("""'shape'\s*:\s*\(([^)]*)\)""").find(header)?.groupValues?.get(1)
-        ?: error("El .npy no declara shape")
+        ?: error(msg(context, R.string.ttsx_err_npy_no_shape, "El .npy no declara shape"))
     val dims = shape.split(',').mapNotNull { it.trim().takeIf { s -> s.isNotEmpty() }?.toIntOrNull() }
     require(dims.size == 3 && dims[0] == 1 && dims[1] == 1 && dims[2] > 0) {
-      "El BOS debe tener forma (1, 1, ancho): $shape"
+      msg(context, R.string.ttsx_err_npy_shape, "El BOS debe tener forma (1, 1, ancho): $shape", shape)
     }
     val descr = Regex("""'descr'\s*:\s*'([^']+)'""").find(header)?.groupValues?.get(1)
-    require(descr == "<f4" || descr == "=f4" || descr == "f4") { "El BOS debe ser float32: $descr" }
+    require(descr == "<f4" || descr == "=f4" || descr == "f4") {
+      msg(context, R.string.ttsx_err_npy_not_float, "El BOS debe ser float32: $descr", descr ?: "")
+    }
     val dataStart = headerStart + headerLength
-    require(bytes.size - dataStart == dims[2] * 4) { "Datos del BOS incompletos" }
+    require(bytes.size - dataStart == dims[2] * 4) {
+      msg(context, R.string.ttsx_err_npy_incomplete, "Datos del BOS incompletos")
+    }
     val littleEndian = descr != ">f4"
     return FloatArray(dims[2]) { i ->
       ByteBuffer.wrap(bytes, dataStart + i * 4, 4)
@@ -161,14 +184,14 @@ object PocketBosPatch {
     )
   }
 
-  private fun nodeHasBos(node: ByteArray): Boolean =
-    readFields(node).any { it.number == NODE_INPUT && it.wire == 2 && string(it.data) == BOS_NAME }
+  private fun nodeHasBos(node: ByteArray, context: Context?): Boolean =
+    readFields(node, context).any { it.number == NODE_INPUT && it.wire == 2 && string(it.data) == BOS_NAME }
 
-  private fun renameNode(node: ByteArray, old: String, new: String): ByteArray {
+  private fun renameNode(node: ByteArray, old: String, new: String, context: Context?): ByteArray {
     val newBytes = new.toByteArray()
     val oldBytes = old.toByteArray()
     return writeFields(
-      readFields(node).map { f ->
+      readFields(node, context).map { f ->
         if (f.wire == 2 && (f.number == NODE_INPUT || f.number == NODE_OUTPUT) && f.data.contentEquals(oldBytes)) {
           field(f.number, 2, newBytes)
         } else {
@@ -179,21 +202,29 @@ object PocketBosPatch {
   }
 
   /** La salida pasa de tener un número de frames fijo a `"frames_with_bos"` (una más). */
-  private fun rewriteOutputShape(valueInfo: ByteArray): ByteArray {
-    val value = readFields(valueInfo)
+  private fun rewriteOutputShape(valueInfo: ByteArray, context: Context?): ByteArray {
+    val value = readFields(valueInfo, context)
     val typeIndex = value.indexOfFirst { it.number == VALUE_INFO_TYPE && it.wire == 2 }
-    require(typeIndex >= 0) { "La salida no declara tipo" }
-    val type = readFields(value[typeIndex].data)
+    require(typeIndex >= 0) {
+      msg(context, R.string.ttsx_err_onnx_output_no_type, "La salida no declara tipo")
+    }
+    val type = readFields(value[typeIndex].data, context)
     val tensorIndex = type.indexOfFirst { it.number == TYPE_TENSOR && it.wire == 2 }
-    require(tensorIndex >= 0) { "La salida no es un tensor" }
-    val tensor = readFields(type[tensorIndex].data)
+    require(tensorIndex >= 0) {
+      msg(context, R.string.ttsx_err_onnx_output_not_tensor, "La salida no es un tensor")
+    }
+    val tensor = readFields(type[tensorIndex].data, context)
     val shapeIndex = tensor.indexOfFirst { it.number == TENSOR_SHAPE && it.wire == 2 }
-    require(shapeIndex >= 0) { "La salida no declara forma" }
-    val shape = readFields(tensor[shapeIndex].data)
+    require(shapeIndex >= 0) {
+      msg(context, R.string.ttsx_err_onnx_output_no_shape, "La salida no declara forma")
+    }
+    val shape = readFields(tensor[shapeIndex].data, context)
     val dimIndexes = shape.withIndex().filter { it.value.number == SHAPE_DIM && it.value.wire == 2 }.map { it.index }
-    require(dimIndexes.size > 1) { "La salida del codificador no tiene 3 dimensiones" }
+    require(dimIndexes.size > 1) {
+      msg(context, R.string.ttsx_err_onnx_output_dims, "La salida del codificador no tiene 3 dimensiones")
+    }
     val oldDim = dimIndexes[1]
-    val dim = readFields(shape[oldDim].data)
+    val dim = readFields(shape[oldDim].data, context)
     val newDim =
       if (dim.any { it.number == DIM_PARAM && it.wire == 2 }) dim
       else dim.filterNot { it.number == DIM_VALUE } + field(DIM_PARAM, 2, "frames_with_bos".toByteArray())
@@ -221,41 +252,51 @@ object PocketBosPatch {
     return out.toByteArray()
   }
 
-  private fun readFields(bytes: ByteArray): List<Field> {
+  private fun readFields(bytes: ByteArray, context: Context? = null): List<Field> {
     val out = ArrayList<Field>()
     var pos = 0
     while (pos < bytes.size) {
-      val (tag, afterTag) = readVarint(bytes, pos)
+      val (tag, afterTag) = readVarint(bytes, pos, context)
       pos = afterTag
       val number = (tag ushr 3).toInt()
       val wire = (tag and 7).toInt()
-      require(number > 0) { "Tag protobuf inválido" }
+      require(number > 0) {
+        msg(context, R.string.ttsx_err_proto_tag, "Tag protobuf inválido")
+      }
       when (wire) {
         0 -> {
           val start = pos
-          val (_, afterValue) = readVarint(bytes, pos)
+          val (_, afterValue) = readVarint(bytes, pos, context)
           pos = afterValue
           out.add(field(number, wire, bytes.copyOfRange(start, pos)))
         }
         1 -> {
-          require(pos + 8 <= bytes.size) { "Campo f64 truncado" }
+          require(pos + 8 <= bytes.size) {
+            msg(context, R.string.ttsx_err_proto_f64, "Campo f64 truncado")
+          }
           out.add(field(number, wire, bytes.copyOfRange(pos, pos + 8)))
           pos += 8
         }
         2 -> {
-          val (lengthLong, afterLength) = readVarint(bytes, pos)
+          val (lengthLong, afterLength) = readVarint(bytes, pos, context)
           pos = afterLength
           val length = lengthLong.toInt()
-          require(length >= 0 && pos + length <= bytes.size) { "Campo length-delimited truncado" }
+          require(length >= 0 && pos + length <= bytes.size) {
+            msg(context, R.string.ttsx_err_proto_len, "Campo length-delimited truncado")
+          }
           out.add(field(number, wire, bytes.copyOfRange(pos, pos + length)))
           pos += length
         }
         5 -> {
-          require(pos + 4 <= bytes.size) { "Campo f32 truncado" }
+          require(pos + 4 <= bytes.size) {
+            msg(context, R.string.ttsx_err_proto_f32, "Campo f32 truncado")
+          }
           out.add(field(number, wire, bytes.copyOfRange(pos, pos + 4)))
           pos += 4
         }
-        else -> error("Wire type $wire no soportado en ONNX")
+        else -> error(
+          msg(context, R.string.ttsx_err_onnx_wire, "Wire type $wire no soportado en ONNX", wire)
+        )
       }
     }
     return out
@@ -272,7 +313,11 @@ object PocketBosPatch {
   }
 
   /** Lee un varint desde [start] y devuelve el valor y la posición siguiente. */
-  private fun readVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
+  private fun readVarint(
+    bytes: ByteArray,
+    start: Int,
+    context: Context? = null,
+  ): Pair<Long, Int> {
     var result = 0L
     var shift = 0
     var i = start
@@ -282,7 +327,7 @@ object PocketBosPatch {
       if (b and 0x80 == 0) return result to i
       shift += 7
     }
-    error("Varint truncado")
+    error(msg(context, R.string.ttsx_err_proto_varint, "Varint truncado"))
   }
 
   private fun u16(bytes: ByteArray, at: Int): Int = (bytes[at].toInt() and 0xff) or ((bytes[at + 1].toInt() and 0xff) shl 8)

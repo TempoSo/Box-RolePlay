@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,7 +34,7 @@ fun fitColor(fit: HfFit): Color =
  * pastilla suave para que destaque en la tarjeta sin parecer un botón.
  */
 @Composable
-fun FitBadge(fit: HfFit, modifier: Modifier = Modifier, text: String = fit.label) {
+fun FitBadge(fit: HfFit, modifier: Modifier = Modifier, text: String = stringResource(fit.labelRes)) {
   val color = fitColor(fit)
   Box(
     modifier =

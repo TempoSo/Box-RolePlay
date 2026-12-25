@@ -1,7 +1,10 @@
 package com.google.ai.edge.gallery.engine
 
-import com.jegly.offlineLLM.smollm.SmolLM
+import android.content.Context
 import android.util.Log
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
+import com.jegly.offlineLLM.smollm.SmolLM
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +27,7 @@ import kotlin.time.measureTime
  * Provides the same lifecycle (load → generate → unload) as LiteRT
  * but backed by llama.cpp via the smollm JNI module.
  */
-class LlamaCppEngine {
+class LlamaCppEngine(private val context: Context? = null) {
 
     companion object {
         /** Al pasar de este porcentaje del contexto se limpian los mensajes más viejos... */
@@ -309,7 +312,13 @@ class LlamaCppEngine {
                             false
                         }
                     if (!terminaron) {
-                        throw IllegalStateException("El motor sigue ocupado; no se puede reiniciar la conversación ahora")
+                        throw IllegalStateException(
+                            nexoText(
+                                context,
+                                R.string.rp_err_engine_busy_reset,
+                                "El motor sigue ocupado; no se puede reiniciar la conversación ahora",
+                            )
+                        )
                     }
                     // Close and reopen — this clears the KV cache and message history
                     // but the OS keeps model pages in memory so reload is fast
@@ -523,7 +532,11 @@ class LlamaCppEngine {
                     gateHeld = nativeGate.tryAcquire(GATE_WAIT_MS, TimeUnit.MILLISECONDS)
                     if (!gateHeld) {
                         throw IllegalStateException(
-                            "El motor sigue ocupado con la respuesta anterior; inténtalo de nuevo en unos segundos.",
+                            nexoText(
+                                context,
+                                R.string.rp_err_engine_busy_generate,
+                                "El motor sigue ocupado con la respuesta anterior; inténtalo de nuevo en unos segundos.",
+                            ),
                         )
                     }
                     ensureActive()

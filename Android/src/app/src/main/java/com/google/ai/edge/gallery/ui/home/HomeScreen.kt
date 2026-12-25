@@ -119,6 +119,7 @@ import com.google.ai.edge.gallery.data.AppBarActionType
 import com.google.ai.edge.gallery.data.Category
 import com.google.ai.edge.gallery.data.CategoryInfo
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.TaskText
 import com.google.ai.edge.gallery.ui.common.RevealingText
 import com.google.ai.edge.gallery.ui.common.SwipingText
 import com.google.ai.edge.gallery.ui.common.TaskIcon
@@ -963,7 +964,7 @@ private fun TaskCard(
       )
     else 1f
 
-  val cbTask = stringResource(R.string.cd_task_card, task.label, task.models.size)
+  val cbTask = stringResource(R.string.cd_task_card, TaskText.label(task), task.models.size)
   Card(
     modifier =
       modifier
@@ -996,12 +997,12 @@ private fun TaskCard(
             modifier = Modifier.clearAndSetSemantics {},
           )
           Text(
-            task.label,
+            TaskText.label(task),
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
           )
           Text(
-            task.shortDescription,
+            TaskText.shortDescription(task),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 14.sp),
             modifier = Modifier.clearAndSetSemantics {},
@@ -1030,7 +1031,7 @@ private fun TaskCard(
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Text(
-                task.label,
+                TaskText.label(task),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
               )
@@ -1049,7 +1050,7 @@ private fun TaskCard(
           Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
-                task.label,
+                TaskText.label(task),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.titleMedium,
               )

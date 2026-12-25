@@ -68,56 +68,55 @@ fun getTryoutChips(context: Context): List<SkillTryOutChip> =
     SkillTryOutChip(
       icon = Icons.Outlined.Map,
       label = context.getString(R.string.ct_tryout_map_label),
-      prompt = "Muéstrame Googleplex en el mapa interactivo.",
+      prompt = context.getString(R.string.ct_tryout_map_prompt),
       skillName = "interactive-map",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Password,
       label = context.getString(R.string.ct_tryout_password_label),
-      prompt = "Genera una contraseña segura de 20 caracteres con símbolos",
+      prompt = context.getString(R.string.ct_tryout_password_prompt),
       skillName = "password-generator",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Tag,
       label = context.getString(R.string.ct_tryout_hash_label),
-      prompt = "¿Cuál es el hash sha1 de \"gemma\"?",
+      prompt = context.getString(R.string.ct_tryout_hash_prompt),
       skillName = "calculate-hash",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Savings,
       label = context.getString(R.string.ct_tryout_budget_label),
-      prompt = "Apunta 12 $ de café hoy y muéstrame mi panel de presupuesto",
+      prompt = context.getString(R.string.ct_tryout_budget_prompt),
       skillName = "budget-tracker",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Translate,
       label = context.getString(R.string.ct_tryout_translator_label),
-      prompt = "Traduce 'Buenos días, ¿qué tal?' al japonés",
+      prompt = context.getString(R.string.ct_tryout_translator_prompt),
       skillName = "translator",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.Email,
       label = context.getString(R.string.ct_tryout_email_label),
-      prompt = "Envía un correo con 'Buenos días' a abc@example.com. Contenido: '¿Planes para esta noche?'",
+      prompt = context.getString(R.string.ct_tryout_email_prompt),
       skillName = "send-email",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.SentimentVerySatisfied,
       label = context.getString(R.string.ct_tryout_mood_label),
-      prompt =
-        "Apunta el ánimo de ayer como 2 porque llovió bastante y el de hoy como 9 porque me lo pasé genial jugando al pickleball. Luego muéstrame mi panel de ánimo.",
+      prompt = context.getString(R.string.ct_tryout_mood_prompt),
       skillName = "mood-tracker",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.LocalLibrary,
       label = context.getString(R.string.ct_tryout_wikipedia_label),
-      prompt = "Consulta Wikipedia sobre los Óscar 2026. Dime quién ganó a mejor película.",
+      prompt = context.getString(R.string.ct_tryout_wikipedia_prompt),
       skillName = "query-wikipedia",
     ),
     SkillTryOutChip(
       icon = Icons.Outlined.QrCode,
       label = context.getString(R.string.ct_tryout_qr_label),
-      prompt = "Generate QR code for https://deepmind.google/models/gemma/",
+      prompt = context.getString(R.string.ct_tryout_qr_prompt),
       skillName = "qr-code",
     ),
   )
@@ -249,7 +248,7 @@ constructor(
         Log.d(TAG, "Fetching skill allowlist from: $url")
         val result =
           getJsonResponse<SkillAllowlist>(url)
-            ?: throw Exception("Failed to fetch or parse JSON from $url")
+            ?: throw Exception(context.getString(R.string.skill_error_fetch_json, url))
 
         val allowlist = result.jsonObj
         Log.d(TAG, "Successfully loaded ${allowlist.featuredSkills.size} featured skills.")
@@ -265,7 +264,7 @@ constructor(
         _uiState.update { currentState ->
           currentState.copy(
             loadingSkillAllowlist = false,
-            skillAllowlistError = "Failed to load skill list: ${e.message}",
+            skillAllowlistError = context.getString(R.string.skill_error_load_list, e.message ?: ""),
           )
         }
       }
@@ -302,14 +301,14 @@ constructor(
             InputStreamReader(connection.getInputStream()).use { reader -> reader.readText() }
           } catch (e: Exception) {
             Log.e(TAG, "Error fetching SKILL.md from $skillMdUrl", e)
-            val error = "Failed to fetch SKILL.md: ${e.message}"
+            val error = context.getString(R.string.skill_error_fetch_md, e.message ?: "")
             setValidationError(error)
             onValidationError(error)
             return@launch
           }
 
         if (mdContent.isEmpty()) {
-          val error = "SKILL.md is empty at $skillMdUrl"
+          val error = context.getString(R.string.skill_error_empty_md_url, skillMdUrl)
           setValidationError(error)
           onValidationError(error)
           return@launch
@@ -326,7 +325,7 @@ constructor(
 
         // 4. If conversion failed, report error.
         if (errors.isNotEmpty()) {
-          val error = "Error parsing SKILL.md from $skillMdUrl: ${errors.joinToString(", ")}"
+          val error = context.getString(R.string.skill_error_parse_md_url, skillMdUrl, errors.joinToString(", "))
           setValidationError(error)
           onValidationError(error)
           return@launch
@@ -335,7 +334,7 @@ constructor(
         skillProto?.let { skill ->
           // 5. Check if the name already exists. If so, report error.
           if (_uiState.value.skills.any { curSkill -> curSkill.skill.name == skill.name }) {
-            val error = "A skill with the name '${skill.name}' already exists."
+            val error = context.getString(R.string.skill_error_exists, skill.name)
             setValidationError(error)
             onValidationError(error)
             return@launch
@@ -417,7 +416,7 @@ constructor(
     val directoryUri = _uiState.value.importDirectoryUri
     if (directoryUri == null) {
       setValidating(false)
-      val error = "No directory URI set."
+      val error = context.getString(R.string.skill_error_no_dir)
       setValidationError(error)
       onValidationError(error)
       return
@@ -434,7 +433,7 @@ constructor(
         val skillMdFile = rootFile?.findFile("SKILL.md")
 
         if (skillMdFile == null || !skillMdFile.exists()) {
-          val error = "SKILL.md not found in the selected directory."
+          val error = context.getString(R.string.skill_error_md_not_found)
           setValidationError(error)
           onValidationError(error)
           return@launch
@@ -448,7 +447,7 @@ constructor(
             }
           } catch (e: Exception) {
             Log.e(TAG, "Error reading SKILL.md", e)
-            val error = "Failed to read SKILL.md: ${e.message}"
+            val error = context.getString(R.string.skill_error_read_md, e.message ?: "")
             setValidationError(error)
             onValidationError(error)
             return@launch
@@ -458,7 +457,7 @@ constructor(
           convertSkillMdToProto(mdContent, builtIn = false, selected = true)
 
         if (errors.isNotEmpty()) {
-          val error = "Error parsing SKILL.md: ${errors.joinToString(", ")}"
+          val error = context.getString(R.string.skill_error_parse_md, errors.joinToString(", "))
           setValidationError(error)
           onValidationError(error)
           return@launch
@@ -482,7 +481,7 @@ constructor(
           // Check if the skill already exists.
           if (_uiState.value.skills.any { curSkill -> curSkill.skill.name == skillProto.name }) {
             setValidating(false)
-            val error = "A skill with the name '${skillProto.name}' already exists."
+            val error = context.getString(R.string.skill_error_exists, skillProto.name)
             setValidationError(error)
             onValidationError(error)
             return@launch
@@ -491,7 +490,7 @@ constructor(
           val sourceDocumentFile = DocumentFile.fromTreeUri(context, directoryUri)
           if (sourceDocumentFile == null) {
             Log.e(TAG, "Failed to get DocumentFile from URI: $directoryUri")
-            val error = "Failed to access the selected directory."
+            val error = context.getString(R.string.skill_error_access_dir)
             setValidationError(error)
             onValidationError(error)
             return@launch
@@ -529,7 +528,7 @@ constructor(
         }
           ?: run {
             // Should not happen if errors is empty, but good to handle.
-            val error = "Unknown error during SKILL.md conversion."
+            val error = context.getString(R.string.skill_error_unknown_conversion)
             setValidationError(error)
             onValidationError(error)
           }
@@ -864,7 +863,7 @@ constructor(
 
           // Check for name conflict
           if (_uiState.value.skills.any { it.skill.name == name }) {
-            val error = "A skill with the name '${name}' already exists."
+            val error = context.getString(R.string.skill_error_exists, name)
             Log.w(TAG, error)
             onError(error)
             return@launch
@@ -920,7 +919,7 @@ constructor(
           val newSkillMdFile = File(newSkillDestDir, "SKILL.md")
 
           if (existingSkill.builtIn) {
-            onError("Cannot edit built-in skills.")
+            onError(context.getString(R.string.skill_error_cannot_edit_builtin))
             return@launch
           }
 
@@ -931,7 +930,7 @@ constructor(
 
             // Check for name conflict with the new name
             if (_uiState.value.skills.any { it.skill.name == normalizedNewName }) {
-              val error = "A skill with the name '${normalizedNewName}' already exists."
+              val error = context.getString(R.string.skill_error_exists, normalizedNewName)
               Log.w(TAG, error)
               onError(error)
               return@launch
@@ -945,7 +944,11 @@ constructor(
               )
               if (!oldSkillDestDir.renameTo(newSkillDestDir)) {
                 val error =
-                  "Failed to rename skill directory from ${oldSkillDestDir.name} to ${newSkillDestDir.name}."
+                  context.getString(
+                    R.string.skill_error_rename_dir,
+                    oldSkillDestDir.name,
+                    newSkillDestDir.name,
+                  )
                 Log.e(TAG, error)
                 onError(error)
                 return@launch
@@ -991,7 +994,7 @@ constructor(
         }
       } catch (e: Exception) {
         Log.e(TAG, "Error saving skill edit", e)
-        onError("Failed to save skill: ${e.message}")
+        onError(context.getString(R.string.skill_error_save, e.message ?: ""))
       }
     }
   }

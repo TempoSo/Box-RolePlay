@@ -1,5 +1,7 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import com.google.ai.edge.gallery.R
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -20,6 +22,21 @@ object PocketPktv {
   const val HEADER_BYTES = 8
   const val FRAME_BYTES = 24_576
   private const val MAX_FRAMES = 4_096
+
+  /** Motivo (en el idioma de [context]) por el que [bytes] no es un PKTV válido, o null. */
+  fun validate(context: Context, bytes: ByteArray): String? {
+    if (bytes.size < HEADER_BYTES) return context.getString(R.string.ttsx_pktv_too_small)
+    if (String(bytes, 0, 4, Charsets.US_ASCII) != MAGIC) {
+      return context.getString(R.string.ttsx_pktv_bad_magic)
+    }
+    val frames = ByteBuffer.wrap(bytes, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+    if (frames <= 0 || frames > MAX_FRAMES) return context.getString(R.string.ttsx_pktv_bad_frames, frames)
+    val expected = HEADER_BYTES.toLong() + frames.toLong() * FRAME_BYTES
+    if (bytes.size.toLong() != expected) {
+      return context.getString(R.string.ttsx_pktv_bad_size, frames, expected, bytes.size)
+    }
+    return null
+  }
 
   /** Motivo por el que [bytes] no es un PKTV válido, o null si lo es. */
   fun validate(bytes: ByteArray): String? {

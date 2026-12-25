@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,9 @@ import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.data.ModelDownloadStatusType
 import com.google.ai.edge.gallery.data.RuntimeType
+import com.google.ai.edge.gallery.data.ModelText
 import com.google.ai.edge.gallery.data.Task
+import com.google.ai.edge.gallery.data.TaskText
 import com.google.ai.edge.gallery.ui.common.modelitem.StatusIcon
 import com.google.ai.edge.gallery.ui.modelmanager.ModelManagerViewModel
 import com.google.ai.edge.gallery.ui.theme.labelSmallNarrow
@@ -91,7 +94,7 @@ fun ModelPicker(
         contentDescription = null,
       )
       Text(
-        stringResource(R.string.common_models_of, task.label),
+        stringResource(R.string.common_models_of, TaskText.label(task)),
         modifier = Modifier.fillMaxWidth(),
         style = MaterialTheme.typography.titleMedium,
         color = getTaskIconColor(task = task),
@@ -117,7 +120,7 @@ fun ModelPicker(
         Spacer(modifier = Modifier.width(24.dp))
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            model.displayName.ifEmpty { model.name },
+            ModelText.displayName(LocalContext.current, model),
             style = MaterialTheme.typography.bodyMedium,
           )
           if (model.runtimeType != RuntimeType.AICORE) {

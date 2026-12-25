@@ -2,6 +2,8 @@ package com.google.ai.edge.gallery.tts
 
 import android.content.Context
 import android.util.Log
+import com.google.ai.edge.gallery.R
+import com.google.ai.edge.gallery.i18n.nexoText
 import com.google.mediapipe.tasks.audio.texttospeech.SynthesisOptions
 import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech
 import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeechOptions
@@ -68,9 +70,18 @@ class MediaPipePocketEngine(
   fun load() {
     if (tts != null) return
     if (!isLibraryAvailable()) {
-      error("Falta la librería MediaPipe Tasks Audio en esta compilación.")
+      error(nexoText(context, R.string.ttsx_err_mediapipe_library, "Falta la librería MediaPipe Tasks Audio en esta compilación."))
     }
-    if (!modelPath.isFile) error("No se encontró el modelo Pocket MediaPipe: ${modelPath.name}")
+    if (!modelPath.isFile) {
+      error(
+        nexoText(
+          context,
+          R.string.ttsx_err_mediapipe_model,
+          "No se encontró el modelo Pocket MediaPipe: ${modelPath.name}",
+          modelPath.name,
+        )
+      )
+    }
     val cache = File(context.cacheDir, "tts_mediapipe").apply { mkdirs() }
     val base = BaseOptions.builder().setModelAssetPath(modelPath.absolutePath).build()
     val options =
@@ -127,7 +138,11 @@ class MediaPipePocketEngine(
     speed: Float,
     onSamples: (FloatArray) -> Boolean,
   ) {
-    val engine = tts ?: error("El motor de voz no está cargado")
+    val engine =
+      tts
+        ?: error(
+          nexoText(context, R.string.ttsx_err_not_loaded, "El motor de voz no está cargado")
+        )
     cancelRequested = false
     val wanted = voiceId.ifBlank { effectiveDefaultVoice }
     val matched = bundledVoices.entries.firstOrNull { it.key.equals(wanted, ignoreCase = true) }
@@ -150,7 +165,7 @@ class MediaPipePocketEngine(
     val future =
       worker.submit<Pair<FloatArray, Int>> {
         try {
-          if (cancelRequested) throw IllegalStateException("Síntesis cancelada.")
+          if (cancelRequested) throw IllegalStateException(context.getString(R.string.ttsx_err_mediapipe_cancelled))
           val result = engine.synthesize(text, options)
           result.samples to result.sampleRateHz
         } catch (e: Throwable) {
@@ -165,7 +180,7 @@ class MediaPipePocketEngine(
             )
           }
           throw IllegalStateException(
-            "Pocket MediaPipe falló al sintetizar la voz «$resolvedVoice».",
+            context.getString(R.string.ttsx_err_mediapipe_synth, resolvedVoice),
             e,
           )
         }
@@ -179,12 +194,12 @@ class MediaPipePocketEngine(
         // El hilo auxiliar puede quedar atascado en el nativo: el próximo trozo usa uno nuevo.
         runCatching { worker.shutdownNow() }
         worker = newWorker()
-        error("Pocket MediaPipe tardó demasiado en sintetizar y se canceló.")
+        error(context.getString(R.string.ttsx_err_mediapipe_timeout))
       } catch (e: ExecutionException) {
         val cause = e.cause ?: e
         if (cause is IllegalStateException) throw cause
         throw IllegalStateException(
-          "Pocket MediaPipe falló al sintetizar la voz «$resolvedVoice».",
+          context.getString(R.string.ttsx_err_mediapipe_synth, resolvedVoice),
           cause,
         )
       }

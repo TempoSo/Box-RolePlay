@@ -74,6 +74,7 @@ fun AsrModelDownloadDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
               expectedSize = f.bytes,
               onProgress = { done, _ -> progress = ((base + done).toFloat() / total).coerceIn(0f, 1f) },
               isCancelled = { cancelled },
+              context = context,
             )
             base += f.bytes
           }

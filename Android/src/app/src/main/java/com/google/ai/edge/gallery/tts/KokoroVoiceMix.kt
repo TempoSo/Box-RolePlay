@@ -1,5 +1,9 @@
 package com.google.ai.edge.gallery.tts
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.google.ai.edge.gallery.R
+
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
@@ -41,17 +45,49 @@ object KokoroVoiceMix {
       weights.joinToString(" + ") { (v, w) -> "${(w * 100f).roundToInt()} % ${v.displayName}" }
   }
 
-  fun parseJson(json: String, available: List<KokoroVoice> = KokoroVoices.all): Recipe {
-    require(json.length in 1..MAX_JSON_CHARS) { "El JSON de mezcla está vacío o es demasiado grande." }
+  private fun msg(
+    context: Context?,
+    @StringRes res: Int,
+    fallback: String,
+    vararg args: Any,
+  ): String =
+    if (context != null) context.getString(res, *args)
+    else if (args.isEmpty()) fallback else fallback.format(*args)
+
+  fun parseJson(
+    json: String,
+    available: List<KokoroVoice> = KokoroVoices.all,
+    context: Context? = null,
+  ): Recipe {
+    require(json.length in 1..MAX_JSON_CHARS) {
+      msg(context, R.string.ttsx_err_mix_empty, "El JSON de mezcla está vacío o es demasiado grande.")
+    }
     val raiz =
-      runCatching { JsonParser.parseString(json) }.getOrElse { error("El archivo no es un JSON válido.") }
-    require(raiz.isJsonObject) { "El JSON de mezcla debe ser un objeto." }
+      runCatching { JsonParser.parseString(json) }.getOrElse {
+        error(msg(context, R.string.ttsx_err_json_invalid, "El archivo no es un JSON válido."))
+      }
+    require(raiz.isJsonObject) {
+      msg(context, R.string.ttsx_err_mix_not_object, "El JSON de mezcla debe ser un objeto.")
+    }
     val obj = raiz.asJsonObject
     val name = obj.get("name")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
     val bloque =
       obj.get("voices")?.takeIf { it.isJsonObject }?.asJsonObject
-        ?: error("Falta el bloque «voices» con las voces y sus pesos.")
-    require(bloque.size() in 1..MAX_VOICES) { "Indica entre 1 y $MAX_VOICES voces de Kokoro en «voices»." }
+        ?: error(
+          msg(
+            context,
+            R.string.ttsx_err_mix_voices_block,
+            "Falta el bloque «voices» con las voces y sus pesos.",
+          )
+        )
+    require(bloque.size() in 1..MAX_VOICES) {
+      msg(
+        context,
+        R.string.ttsx_err_mix_count,
+        "Indica entre 1 y $MAX_VOICES voces de Kokoro en «voices».",
+        MAX_VOICES,
+      )
+    }
 
     val porSid = LinkedHashMap<Int, Pair<KokoroVoice, Double>>()
     for ((clave, valor) in bloque.entrySet()) {
@@ -59,36 +95,83 @@ object KokoroVoiceMix {
       val voice =
         available.firstOrNull { it.id.equals(key, ignoreCase = true) }
           ?: key.toIntOrNull()?.let { sid -> available.firstOrNull { it.sid == sid } }
-          ?: error("La voz «$key» no existe en este modelo Kokoro.")
+          ?: error(
+            msg(
+              context,
+              R.string.ttsx_err_mix_unknown_voice,
+              "La voz «$key» no existe en este modelo Kokoro.",
+              key,
+            )
+          )
       require(valor.isJsonPrimitive && valor.asJsonPrimitive.isNumber) {
-        "El peso de «$key» debe ser un número."
+        msg(
+          context,
+          R.string.ttsx_err_mix_weight_number,
+          "El peso de «$key» debe ser un número.",
+          key,
+        )
       }
       val w = valor.asDouble
-      require(w.isFinite() && w > 0.0) { "El peso de «$key» debe ser mayor que 0." }
+      require(w.isFinite() && w > 0.0) {
+        msg(
+          context,
+          R.string.ttsx_err_mix_weight_positive,
+          "El peso de «$key» debe ser mayor que 0.",
+          key,
+        )
+      }
       val prev = porSid[voice.sid]
       porSid[voice.sid] = voice to ((prev?.second ?: 0.0) + w)
     }
-    require(porSid.isNotEmpty()) { "No hay voces válidas en la mezcla." }
+    require(porSid.isNotEmpty()) {
+      msg(context, R.string.ttsx_err_mix_no_voices, "No hay voces válidas en la mezcla.")
+    }
 
     val lang = porSid.values.first().first.langCode
     val otra = porSid.values.firstOrNull { it.first.langCode != lang }
     require(otra == null) {
-      "Solo se pueden mezclar voces del mismo idioma; «${otra!!.first.id}» es de otro idioma."
+      msg(
+        context,
+        R.string.ttsx_err_mix_same_lang,
+        "Solo se pueden mezclar voces del mismo idioma; «${otra!!.first.id}» es de otro idioma.",
+        otra!!.first.id,
+      )
     }
     val total = porSid.values.sumOf { it.second }
-    require(total > 0.0) { "La suma de los pesos debe ser mayor que 0." }
+    require(total > 0.0) {
+      msg(context, R.string.ttsx_err_mix_sum_positive, "La suma de los pesos debe ser mayor que 0.")
+    }
     val weights =
       porSid.values.map { (v, w) -> v to (w / total).toFloat() }
     return Recipe(weights, lang, name)
   }
 
   /** Mezcla los vectores ya cargados (útil para pruebas y para composición pura). */
-  fun mezclar(voices: Map<KokoroVoice, ByteArray>, recipe: Recipe): ByteArray {
+  fun mezclar(
+    voices: Map<KokoroVoice, ByteArray>,
+    recipe: Recipe,
+    context: Context? = null,
+  ): ByteArray {
     val out = ByteBuffer.allocate(VOICE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
     val acc = FloatArray(VOICE_FLOATS)
     for ((voice, weight) in recipe.weights) {
-      val bytes = voices[voice] ?: error("Falta el vector de la voz «${voice.id}».")
-      require(bytes.size == VOICE_BYTES) { "La voz «${voice.id}» no mide ${VOICE_BYTES} bytes." }
+      val bytes = voices[voice] ?: error(
+        msg(
+          context,
+          R.string.ttsx_err_mix_missing_vector,
+          "Falta el vector de la voz «${voice.id}».",
+          voice.id,
+        )
+      )
+      require(bytes.size == VOICE_BYTES) {
+        msg(
+          context,
+          R.string.ttsx_err_mix_voice_size,
+          "La voz «${voice.id}» no mide ${VOICE_BYTES} bytes.",
+          voice.id,
+          VOICE_BYTES,
+        )
+      }
       val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
       for (i in acc.indices) acc[i] += buf.getFloat() * weight
     }
@@ -97,11 +180,17 @@ object KokoroVoiceMix {
   }
 
   /** Lee las voces de [baseVoices] (`voices.bin`) y devuelve el vector mezclado de una voz. */
-  fun mezclarDesdeArchivo(baseVoices: File, recipe: Recipe): ByteArray {
-    require(baseVoices.isFile) { "No se encontró voices.bin del modelo Kokoro activo." }
+  fun mezclarDesdeArchivo(baseVoices: File, recipe: Recipe, context: Context? = null): ByteArray {
+    require(baseVoices.isFile) {
+      msg(context, R.string.ttsx_err_mix_no_base, "No se encontró voices.bin del modelo Kokoro activo.")
+    }
     val total = baseVoices.length()
     require(total > 0 && total % VOICE_BYTES == 0L) {
-      "voices.bin no tiene el formato esperado de voces Kokoro."
+      msg(
+        context,
+        R.string.ttsx_err_mix_base_format,
+        "voices.bin no tiene el formato esperado de voces Kokoro.",
+      )
     }
     val count = (total / VOICE_BYTES).toInt()
     val acc = FloatArray(VOICE_FLOATS)
@@ -109,7 +198,13 @@ object KokoroVoiceMix {
     RandomAccessFile(baseVoices, "r").use { raf ->
       for ((voice, weight) in recipe.weights) {
         require(voice.sid in 0 until count) {
-          "El modelo Kokoro activo solo tiene $count voces y no incluye «${voice.id}»."
+          msg(
+            context,
+            R.string.ttsx_err_mix_voice_missing_model,
+            "El modelo Kokoro activo solo tiene $count voces y no incluye «${voice.id}».",
+            count,
+            voice.id,
+          )
         }
         raf.seek(voice.sid.toLong() * VOICE_BYTES)
         raf.readFully(slice)

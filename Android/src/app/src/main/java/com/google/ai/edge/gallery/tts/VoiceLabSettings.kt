@@ -57,6 +57,16 @@ object VoiceLabSettings {
     val default = VoiceFx.Chain()
     val migrated = p.getBoolean(K_LEVEL_FIX, false)
     val refFixed = p.getBoolean(K_REF_FIX, false)
+    val defaultScript = VoiceScript.defaultFor(context)
+    val savedScript = p.getString(K_SCRIPT, null)
+    // Migración: instalaciones en inglés que solo tenían guardado el guion por defecto español
+    // (lo escribía cualquier guardado de ajustes) pasan al guion inglés equivalente.
+    val script =
+      when {
+        savedScript == null -> defaultScript
+        savedScript == VoiceScript.DEFAULT && defaultScript == VoiceScript.DEFAULT_EN -> defaultScript
+        else -> savedScript
+      }
     return VoiceLabConfig(
       rnnoise = p.getBoolean(K_RNNOISE, true),
       dpdfnetReference = if (refFixed) p.getBoolean(K_DPDFNET, true) else true,
@@ -67,7 +77,7 @@ object VoiceLabSettings {
       autoAnalyze = p.getBoolean(K_AUTO, true),
       keepOriginal = p.getBoolean(K_KEEP, true),
       preset = p.getString(K_PRESET, "Natural") ?: "Natural",
-      script = p.getString(K_SCRIPT, VoiceScript.DEFAULT) ?: VoiceScript.DEFAULT,
+      script = script,
       fx =
         VoiceFx.Chain(
           gateDb = p.getFloat(K_GATE, default.gateDb),

@@ -633,7 +633,7 @@ object TtsManager {
           supertonicEngine?.release(); supertonicEngine = null
           existing?.release()
           val engineFiles = if (voicesFile == baseVoices) kf else kf.copy(voices = voicesFile)
-          SherpaKokoroEngine(engineFiles, engineThreads, lang, chinese).also {
+          SherpaKokoroEngine(engineFiles, engineThreads, lang, chinese, context = app).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Kokoro cargado en ${System.currentTimeMillis() - t0} ms")
@@ -692,7 +692,7 @@ object TtsManager {
           kokoroEngine?.release(); kokoroEngine = null
           mediaPipeEngine?.release(); mediaPipeEngine = null
           existing?.release()
-          SherpaSupertonicEngine(sf, engineThreads).also {
+          SherpaSupertonicEngine(sf, engineThreads, context = app).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Supertonic cargado en ${System.currentTimeMillis() - t0} ms")
@@ -704,7 +704,13 @@ object TtsManager {
       Ready(eng.sampleRate) { chunk, chunkSteps, cb -> eng.generate(chunk, sid, speed, chunkSteps, lang, cb) }
     } else {
       val pf = inputs.pocketFiles!!
-      val wav = WavReader.parse(File(inputs.voiceRef!!).readBytes()) ?: error("La muestra de voz no es un WAV válido")
+      val wav =
+        WavReader.parse(File(inputs.voiceRef!!).readBytes())
+          ?: error(
+            com.google.ai.edge.gallery.i18n.nexoText(
+              app, R.string.ttsx_err_wav_invalid, "La muestra de voz no es un WAV válido"
+            )
+          )
       val key = "pocket|" + pf.lmMain.absolutePath + "|t$engineThreads"
       val existing = engine
       val eng: SherpaPocketEngine =
@@ -714,7 +720,7 @@ object TtsManager {
           supertonicEngine?.release(); supertonicEngine = null
           mediaPipeEngine?.release(); mediaPipeEngine = null
           existing?.release()
-          SherpaPocketEngine(pf, engineThreads).also {
+          SherpaPocketEngine(pf, engineThreads, context = app).also {
             val t0 = System.currentTimeMillis()
             it.load()
             Log.i(TAG, "Pocket TTS cargado en ${System.currentTimeMillis() - t0} ms (sr=${it.sampleRate}, hilos=$engineThreads)")
