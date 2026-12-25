@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,7 @@ fun NexoSettingsScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var showTts by remember { mutableStateOf(false) }
-  var showNexoSettings by remember { mutableStateOf(false) }
+  var showNexoSettings by rememberSaveable { mutableStateOf(false) }
   var showAppearance by remember { mutableStateOf(false) }
   var showSampler by remember { mutableStateOf(false) }
   var showPerf by remember { mutableStateOf(false) }

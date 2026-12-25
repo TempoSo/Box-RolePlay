@@ -8,8 +8,8 @@ roleplay** (escenas, prompts, personajes) y del **idioma de la voz** (TTS/STT).
 
 | Ruta | Idioma | Notas |
 |---|---|---|
-| `Android/src/app/src/main/res/values/strings.xml` | Español (por defecto) | Fallback para cualquier idioma no traducido. 2468 `string` y 13 `plurals`. |
-| `Android/src/app/src/main/res/values-en/strings.xml` | Inglés | Mismas 2468 `string` y 13 `plurals`, con los mismos placeholders. |
+| `Android/src/app/src/main/res/values/strings.xml` | Español (por defecto) | Fallback para cualquier idioma no traducido. 2483 `string` y 13 `plurals`. |
+| `Android/src/app/src/main/res/values-en/strings.xml` | Inglés | Mismas 2483 `string` y 13 `plurals`, con los mismos placeholders. |
 | `Android/src/app/src/main/res/xml/locales_config.xml` | — | Declara `es` y `en` para el selector de idioma por app de Android 13+. |
 | `Android/src/app/src/main/AndroidManifest.xml` | — | `<application android:localeConfig="@xml/locales_config">`. |
 | `Android/src/app/src/main/res/values-night/themes.xml` | — | Solo temas del splash; no contiene textos. |
@@ -30,7 +30,8 @@ traducen: solo se traduce su texto visible mediante recursos o helpers.
     `com.temposo.nexo.GalleryApplication.attachBaseContext` y
     `com.temposo.nexo.MainActivity.attachBaseContext`, de modo que funciona también en Android 11/12
     sin selector de idioma por app. Al cambiarlo se recrea la actividad con
-    `NexoLocale.recreate(context)`.
+    `NexoLocale.recreate(context)`; `showNexoSettings` en `NexoSettingsScreen.kt` usa
+    `rememberSaveable` para seguir en «Configuración de Nexo» en lugar de volver a la raíz.
   - En Android 13+ se respeta el idioma por app del sistema (`LocaleManager.applicationLocales`).
   - Si el sistema está en un idioma sin traducción, se usa español y el selector lo avisa.
 - **UI:** `Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoSettingsScreen.kt`
@@ -48,7 +49,7 @@ traducen: solo se traduce su texto visible mediante recursos o helpers.
 | Tareas integradas (`Task.label`, `description`, `shortDescription`) | Recursos `common_llm_chat_*`, `common_ask_image_*`, `common_ask_audio_*`, `ct_agent_task_*`, `misc1_task_*`, `misc2_whisper_task_*`, `misc2_imagegen_task_*`, `tiny_garden_task_*`, `mobile_actions_task_*` | `com.google.ai.edge.gallery.data.TaskText` (`label`, `description`, `shortDescription`, con `Context` o `@Composable`). Si la tarea no es integrada, usa los campos originales. |
 | Apariencia: fondos y expresiones | `appearance_wallpaper_*`, `appearance_expression_*` | `CharacterAppearanceStore.labelsFor(context, id)` y `expressionLabel(context, value)`; el id guardado (`nebula`, `Feliz`…) no cambia. |
 | Paletas de tema | `NexoPaletteMode.labelRes` / `label(context)` | La `label` del enum queda como fallback; la UI usa `stringResource(mode.labelRes)` o `mode.label(context)`. |
-| Errores y avisos de excepción (tarjetas, tienda, HF, descargas, ASR, TTS, benchmark, motor ocupado) | `card_err_*`, `store_err_*`, `store_http_*`, `hf_err_*`, `asr_*`, `ttsx_err_*`, `ttsx_pktv_*`, `bench_*`, `rp_err_*`, `sys_offline_blocked_network` | Helper `com.google.ai.edge.gallery.i18n.nexoText(context, @StringRes, fallback, args)` y overloads con `Context? = null` en parsers/helpers puros; con contexto resuelven recurso y sin contexto conservan el texto español para pruebas. |
+| Errores y avisos de excepción (tarjetas, tienda, HF, descargas, ASR, TTS, benchmark, motor ocupado, AICore y fallbacks de carga/inferencia GGUF) | `card_err_*`, `store_err_*`, `store_http_*`, `hf_err_*`, `asr_*`, `ttsx_err_*`, `ttsx_pktv_*`, `bench_*`, `rp_err_*`, `aicore_*`, `sys_offline_blocked_network` | Helper `com.google.ai.edge.gallery.i18n.nexoText(context, @StringRes, fallback, args)` y overloads con `Context? = null` en parsers/helpers puros; con contexto resuelven recurso y sin contexto conservan el texto español para pruebas. `AICoreModelHelper` guarda `appContext` para `runInference` y `LlamaCppModelHelper` resuelve sus fallbacks `rp_err_model_load_failed`/`rp_err_inference_failed`. |
 | Importación/exportación de copia de seguridad | `backup_section_*` | `BackupSection.labelRes` y `RestoreBackupDialog`; el `id` de la sección es estable. |
 | Importación/exportación de chats | `chat_export_*` | `ChatHistoryViewModel` arma el encabezado y las etiquetas con `context.getString`. |
 | Compartir logs | `logs_share_title`, `logs_share_subject` | `LogExporter.share(context)` usa `context.getString`; el contenido técnico del reporte no se traduce. |

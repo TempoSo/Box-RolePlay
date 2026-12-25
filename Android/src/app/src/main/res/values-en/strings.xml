@@ -2623,4 +2623,19 @@ Any use of an Agent Skill is subject to the applicable terms for that Skill.</st
   <string name="ttsx_err_sp_empty">Empty vocabulary</string>
   <string name="logs_share_title">Send logs</string>
   <string name="logs_share_subject">Nexo logs</string>
+  <string name="aicore_err_scope_init">Initialization failed: CoroutineScope is null</string>
+  <string name="aicore_status_available">Feature is available</string>
+  <string name="aicore_status_downloading">Downloading (%1$d bytes)</string>
+  <string name="aicore_status_download_failed">Download failed: %1$s</string>
+  <string name="aicore_status_download_completed">Download completed</string>
+  <string name="aicore_status_unavailable">Feature is unavailable on this device.</string>
+  <string name="aicore_status_unknown">Unknown feature status: %1$s</string>
+  <string name="aicore_err_unknown">Unknown error</string>
+  <string name="aicore_err_download_unknown">Unknown download error</string>
+  <string name="aicore_err_unavailable">AICore model is unavailable on this device.</string>
+  <string name="aicore_err_not_initialized">AICore model instance is not initialized.</string>
+  <string name="aicore_err_scope_inference">Inference failed: CoroutineScope is null</string>
+  <string name="aicore_err_inference">Error: %1$s</string>
+  <string name="rp_err_model_load_failed">Failed to load GGUF model</string>
+  <string name="rp_err_inference_failed">Inference error</string>
 </resources>

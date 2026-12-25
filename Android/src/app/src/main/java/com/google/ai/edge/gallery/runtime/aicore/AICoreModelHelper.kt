@@ -19,6 +19,7 @@ package com.google.ai.edge.gallery.runtime.aicore
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.google.ai.edge.gallery.R
 import com.google.ai.edge.gallery.common.cleanUpMediapipeTaskErrorMessage
 import com.google.ai.edge.gallery.data.AICoreModelPreference
 import com.google.ai.edge.gallery.data.AICoreModelReleaseStage
@@ -26,6 +27,7 @@ import com.google.ai.edge.gallery.data.ConfigKeys
 import com.google.ai.edge.gallery.data.DEFAULT_TEMPERATURE
 import com.google.ai.edge.gallery.data.DEFAULT_TOPK
 import com.google.ai.edge.gallery.data.Model
+import com.google.ai.edge.gallery.i18n.nexoText
 import com.google.ai.edge.gallery.runtime.CleanUpListener
 import com.google.ai.edge.gallery.runtime.LlmModelHelper
 import com.google.ai.edge.gallery.runtime.ResultListener
@@ -58,6 +60,7 @@ data class AICoreModelInstance(
 object AICoreModelHelper : LlmModelHelper {
 
   private val cleanUpListeners: MutableMap<String, CleanUpListener> = mutableMapOf()
+  private var appContext: Context? = null
 
   override fun initialize(
     context: Context,
@@ -70,10 +73,17 @@ object AICoreModelHelper : LlmModelHelper {
     enableConversationConstrainedDecoding: Boolean,
     coroutineScope: CoroutineScope?,
   ) {
+    appContext = context.applicationContext
     // AICore model helper requires a coroutine scope
     if (coroutineScope == null) {
       Log.e(TAG, "CoroutineScope is required for AICoreModelHelper")
-      onDone("Initialization failed: CoroutineScope is null")
+      onDone(
+        nexoText(
+          context,
+          R.string.aicore_err_scope_init,
+          "Error de inicialización: CoroutineScope es nulo",
+        )
+      )
       return
     }
     val generativeModel = getGenerativeModel(model)
@@ -86,40 +96,84 @@ object AICoreModelHelper : LlmModelHelper {
             generativeModel.warmup()
             updateTokenLimit(model, generativeModel)
             model.instance = AICoreModelInstance(generativeModel)
-            onDone("Feature is available")
+            onDone(nexoText(context, R.string.aicore_status_available, "El modelo está disponible"))
           }
           FeatureStatus.DOWNLOADABLE,
           FeatureStatus.DOWNLOADING -> {
             generativeModel.download().collect { downloadStatus ->
               when (downloadStatus) {
                 is DownloadStatus.DownloadStarted -> {
-                  onDone("Downloading (${downloadStatus.bytesToDownload} bytes)")
+                  onDone(
+                    nexoText(
+                      context,
+                      R.string.aicore_status_downloading,
+                      "Descargando (${downloadStatus.bytesToDownload} bytes)",
+                      downloadStatus.bytesToDownload,
+                    )
+                  )
                 }
                 is DownloadStatus.DownloadProgress -> {
-                  onDone("Downloading (${downloadStatus.totalBytesDownloaded} bytes)")
+                  onDone(
+                    nexoText(
+                      context,
+                      R.string.aicore_status_downloading,
+                      "Descargando (${downloadStatus.totalBytesDownloaded} bytes)",
+                      downloadStatus.totalBytesDownloaded,
+                    )
+                  )
                 }
                 is DownloadStatus.DownloadFailed -> {
-                  onDone("Download failed: ${downloadStatus.e.message}")
+                  onDone(
+                    nexoText(
+                      context,
+                      R.string.aicore_status_download_failed,
+                      "Falló la descarga: ${downloadStatus.e.message}",
+                      downloadStatus.e.message ?: "",
+                    )
+                  )
                 }
                 is DownloadStatus.DownloadCompleted -> {
                   generativeModel.warmup()
                   updateTokenLimit(model, generativeModel)
                   model.instance = AICoreModelInstance(generativeModel)
-                  onDone("Download completed")
+                  onDone(
+                    nexoText(
+                      context,
+                      R.string.aicore_status_download_completed,
+                      "Descarga completada",
+                    )
+                  )
                 }
               }
             }
           }
           FeatureStatus.UNAVAILABLE -> {
-            onDone("Feature is unavailable on this device.")
+            onDone(
+              nexoText(
+                context,
+                R.string.aicore_status_unavailable,
+                "Esta función no está disponible en este dispositivo.",
+              )
+            )
           }
           else -> {
-            onDone("Unknown feature status: $status")
+            onDone(
+              nexoText(
+                context,
+                R.string.aicore_status_unknown,
+                "Estado de función desconocido: $status",
+                status,
+              )
+            )
           }
         }
       } catch (e: Exception) {
         Log.e(TAG, "Initialization failed", e)
-        onDone(cleanUpMediapipeTaskErrorMessage(e.message ?: "Unknown error"))
+        onDone(
+          cleanUpMediapipeTaskErrorMessage(
+            e.message ?: nexoText(context, R.string.aicore_err_unknown, "Error desconocido")
+          )
+        )
       }
     }
   }
@@ -132,6 +186,7 @@ object AICoreModelHelper : LlmModelHelper {
     onDone: () -> Unit,
     onError: (String) -> Unit,
   ) {
+    appContext = context.applicationContext
     val generativeModel = getGenerativeModel(model)
 
     coroutineScope.launch {
@@ -154,7 +209,14 @@ object AICoreModelHelper : LlmModelHelper {
                   onProgress(downloadStatus.totalBytesDownloaded, totalBytesToDownload)
                 }
                 is DownloadStatus.DownloadFailed -> {
-                  onError(downloadStatus.e.message ?: "Unknown download error")
+                  onError(
+                    downloadStatus.e.message
+                      ?: nexoText(
+                        context,
+                        R.string.aicore_err_download_unknown,
+                        "Error de descarga desconocido",
+                      )
+                  )
                 }
                 is DownloadStatus.DownloadCompleted -> {
                   onDone()
@@ -163,15 +225,32 @@ object AICoreModelHelper : LlmModelHelper {
             }
           }
           FeatureStatus.UNAVAILABLE -> {
-            onError("AICore model is unavailable on this device.")
+            onError(
+              nexoText(
+                context,
+                R.string.aicore_err_unavailable,
+                "El modelo AICore no está disponible en este dispositivo.",
+              )
+            )
           }
           else -> {
-            onError("Unknown feature status: $status")
+            onError(
+              nexoText(
+                context,
+                R.string.aicore_status_unknown,
+                "Estado de función desconocido: $status",
+                status,
+              )
+            )
           }
         }
       } catch (e: Exception) {
         Log.e(TAG, "Download failed", e)
-        onError(cleanUpMediapipeTaskErrorMessage(e.message ?: "Unknown error"))
+        onError(
+          cleanUpMediapipeTaskErrorMessage(
+            e.message ?: nexoText(context, R.string.aicore_err_unknown, "Error desconocido")
+          )
+        )
       }
     }
   }
@@ -241,12 +320,24 @@ object AICoreModelHelper : LlmModelHelper {
   ) {
     val instance = model.instance as? AICoreModelInstance
     if (instance == null) {
-      onError("AICore model instance is not initialized.")
+      onError(
+        nexoText(
+          appContext,
+          R.string.aicore_err_not_initialized,
+          "La instancia del modelo AICore no está inicializada.",
+        )
+      )
       return
     }
     if (coroutineScope == null) {
       Log.e(TAG, "CoroutineScope is required for AICoreModelHelper inference")
-      onError("Inference failed: CoroutineScope is null")
+      onError(
+        nexoText(
+          appContext,
+          R.string.aicore_err_scope_inference,
+          "Error de inferencia: CoroutineScope es nulo",
+        )
+      )
       return
     }
 
@@ -329,7 +420,9 @@ object AICoreModelHelper : LlmModelHelper {
       // Skip invoking resultListener to avoid ambiguous cancellation state
     } catch (e: Exception) {
       Log.e(TAG, "onError", e)
-      onError("Error: ${e.message}")
+      onError(
+        nexoText(appContext, R.string.aicore_err_inference, "Error: ${e.message}", e.message ?: "")
+      )
     }
   }
 

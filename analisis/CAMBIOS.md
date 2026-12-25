@@ -42,6 +42,29 @@
 
 ## 📝 Registro
 
+### 2026-12-25 — Idioma en vivo sin salir de Configuración de Nexo, AICore y fallbacks GGUF
+
+- **Rama**: `desarrollo`.
+- **Qué**:
+  - `NexoSettingsScreen.kt`: `showNexoSettings` pasa a `rememberSaveable`; al cambiar el idioma (que recrea la actividad) la app permanece en «Configuración de Nexo» con el idioma nuevo en lugar de volver a la raíz de Configuración.
+  - `AICoreModelHelper.kt`: guarda `appContext` y localiza con `nexoText` los estados/errores visibles de inicialización, descarga e inferencia (`aicore_*`).
+  - `LlamaCppModelHelper.kt`: fallbacks de carga de GGUF e inferencia localizados con `rp_err_model_load_failed` y `rp_err_inference_failed`.
+  - `values/strings.xml` y `values-en/strings.xml`: 15 claves nuevas (`aicore_*`, `rp_err_model_load_failed`, `rp_err_inference_failed`); catálogos es/en con 2483 `string` y 13 `plurals` cada uno, mismas claves y placeholders. `analisis/IDIOMAS.md` actualizado (conteos, `rememberSaveable` y localización de AICore/GGUF).
+  - `analisis/TRASPASO_LINUX.md`: fila del APK release actual con tamaño, MD5 y enlace de descarga.
+- **Archivos**:
+```
+Android/src/app/src/main/java/com/google/ai/edge/gallery/runtime/aicore/AICoreModelHelper.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/runtime/LlamaCppModelHelper.kt
+Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/home/NexoSettingsScreen.kt
+Android/src/app/src/main/res/values-en/strings.xml
+Android/src/app/src/main/res/values/strings.xml
+analisis/CAMBIOS.md
+analisis/IDIOMAS.md
+analisis/TRASPASO_LINUX.md
+```
+- **Verificación**: `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --offline -q` en verde (**84 suites, 576 pruebas, 0 fallos**). APK release arm64 (`Android/src/app/build/intermediates/apk/release/app-release.apk`, 577.787.097 B, MD5 `8ede2d381f7ecabbe86c27e950d3055c`, `com.temposo.nexo`, `localeConfig`, sin `testOnly`, en https://gofile.io/d/MccCJppU, HTTP 200). Instalado en Motorola (`ZE2228SRLN`, Android 11): inicio y Configuración en español, cambio a English desde «Configuración de Nexo» permaneciendo en esa pantalla ya en inglés, vuelta a Español permaneciendo en la pantalla, vuelta a English y a Configuración en inglés, sin crashes en logcat.
+- **Motivo**: al cambiar el idioma desde la nueva subpantalla, la recreación de la actividad perdía su estado y devolvía a la raíz de Configuración; además quedaban mensajes visibles sin localizar en AICore y en los fallbacks de carga/inferencia de llama.cpp.
+
 ### 2026-12-25 — Textos visibles 100 % es/en, Configuración de Nexo y pulido de apariencia
 
 - **Rama**: `desarrollo`.

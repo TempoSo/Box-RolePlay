@@ -2623,4 +2623,19 @@ Cualquier uso de una Habilidad del agente está sujeto a los términos aplicable
   <string name="ttsx_err_sp_empty">Vocabulario vacío</string>
   <string name="logs_share_title">Enviar logs</string>
   <string name="logs_share_subject">Logs de Nexo</string>
+  <string name="aicore_err_scope_init">Error de inicialización: CoroutineScope es nulo</string>
+  <string name="aicore_status_available">El modelo está disponible</string>
+  <string name="aicore_status_downloading">Descargando (%1$d bytes)</string>
+  <string name="aicore_status_download_failed">Falló la descarga: %1$s</string>
+  <string name="aicore_status_download_completed">Descarga completada</string>
+  <string name="aicore_status_unavailable">Esta función no está disponible en este dispositivo.</string>
+  <string name="aicore_status_unknown">Estado de función desconocido: %1$s</string>
+  <string name="aicore_err_unknown">Error desconocido</string>
+  <string name="aicore_err_download_unknown">Error de descarga desconocido</string>
+  <string name="aicore_err_unavailable">El modelo AICore no está disponible en este dispositivo.</string>
+  <string name="aicore_err_not_initialized">La instancia del modelo AICore no está inicializada.</string>
+  <string name="aicore_err_scope_inference">Error de inferencia: CoroutineScope es nulo</string>
+  <string name="aicore_err_inference">Error: %1$s</string>
+  <string name="rp_err_model_load_failed">No se pudo cargar el modelo GGUF</string>
+  <string name="rp_err_inference_failed">Error de inferencia</string>
 </resources>

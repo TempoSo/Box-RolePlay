@@ -11,6 +11,7 @@ import com.google.ai.edge.gallery.data.DEFAULT_TOPK
 import com.google.ai.edge.gallery.data.DEFAULT_TOPP
 import com.google.ai.edge.gallery.data.Model
 import com.google.ai.edge.gallery.engine.LlamaCppEngine
+import com.google.ai.edge.gallery.i18n.nexoText
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ToolProvider
 import com.jegly.offlineLLM.smollm.SmolLM
@@ -118,7 +119,7 @@ object LlamaCppModelHelper : LlmModelHelper {
             },
             onError = { e ->
                 Log.e(TAG, "Failed to load GGUF model", e)
-                onDone(e.message ?: "Failed to load GGUF model")
+                onDone(e.message ?: nexoText(appContext ?: context, R.string.rp_err_model_load_failed, "No se pudo cargar el modelo GGUF"))
             }
         )
     }
@@ -341,7 +342,7 @@ object LlamaCppModelHelper : LlmModelHelper {
             onError = { e ->
                 if (maxResponse != null) engine.restoreMaxResponse()
                 Log.e(TAG, "Inference error", e)
-                onError(e.message ?: "Inference error")
+                onError(e.message ?: nexoText(appContext, R.string.rp_err_inference_failed, "Error de inferencia"))
             }
         )
     }
